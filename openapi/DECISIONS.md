@@ -36,7 +36,7 @@ Design paths are used verbatim. Everything below is my choice; the owner can ove
 - `POST /notices/{id}/send` takes `confirm_recipient_count` from the preview and returns 409 if the count changed. Audience is stored on the notice and may be overridden at preview/send time.
 - Admins may approve their own draft (design: admin-created notices can go straight to approved). A notice moved to `rejected` can be edited and resubmitted (`rejected` added to notice states, as requested).
 - Attendance sync: `accepted`, `duplicate`, `conflict` lists keyed by `client_uuid`; entries for sections outside a teacher's scope are returned as conflicts.
-- Attendance manual save does not overwrite existing entries (duplicates are returned); changes go through `PATCH /attendance/{id}` (admin, reason, audited).
+- Attendance manual save does not overwrite existing entries (duplicates are returned); changes go through `PATCH /attendance/{id}` (admin, or a teacher for their own sections until an admin has corrected the entry; reason, audited).
 - `GET /usage`: admin sees own school; super admin sees all, optionally `schoolId`. `GET /audit-logs`: admin own school, super admin may filter `schoolId`.
 - Webhook GET is secured by the verify token query; POST by the `X-Hub-Signature-256` HMAC scheme (no bearer).
 - Lint: `no-ambiguous-paths` is switched off in `redocly.yaml` because design paths `/messages/batches/{id}` and `/messages/{id}/retry` match textually; ids are UUIDs so there is no runtime clash (routers must register the literal `batches` routes first).

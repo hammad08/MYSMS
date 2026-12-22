@@ -8,6 +8,7 @@ import { createApiTestApp, TestApp } from '../common/testing/test-app';
 import { SystemTx } from '../tenancy/system-tx';
 import { RequestContext } from '../tenancy/request-context';
 import { EnqueueItem, EnqueueService } from './enqueue.service';
+import { PdfNotFoundError } from '../pdf/storage/pdf-storage';
 import { MediaLoaderRegistry } from './media-loader';
 import { META_CLIENT } from './meta/meta-client';
 import { OutboxWorker, MAX_ATTEMPTS } from './outbox.worker';
@@ -290,6 +291,21 @@ describe('worker', () => {
     await enq(A, 'diary', [{ studentId: s2.id, idempotencyKey: 'diary-nomedia-1', templateName: 'daily_diary', language: 'en', variables: diaryVariables({ school: 'A', student: 'S', className: '5', section: 'A', date: 'x' }), media: { ref: 'p.pdf', filename: 'd.pdf' } }]);
     await tickAll();
     expect((await rows())[0]).toMatchObject({ status: 'failed', error_code: 'MEDIA_ERROR' });
+  });
+
+  it('retries when storage is down, and fails at once when the PDF is gone', async () => {
+    const media = t.app.get(MediaLoaderRegistry), s = await addStudent(A);
+    const send = (key: string) => enq(A, 'diary', [{ studentId: s.id, idempotencyKey: key, templateName: 'daily_diary', language: 'en', variables: diaryVariables({ school: 'A', student: 'S', className: '5', section: 'A', date: 'x' }), media: { ref: `${key}.pdf`, filename: 'd.pdf' } }]);
+    media.register({ load: async () => { throw new Error('storage unreachable'); } });
+    await send('diary-outage-1');
+    expect(await worker.tick()).toMatchObject({ retried: 1, failed: 0 });
+    expect((await rows())[0]).toMatchObject({ status: 'pending', error_code: 'MEDIA_ERROR' });
+    media.register({ load: async () => ({ data: Buffer.from('%PDF-1.4 fake') }) });
+    await due(); await worker.tick();
+    expect((await rows())[0].status).toBe('sent'); expect(fake.sendAttempts()).toHaveLength(1);
+    media.register({ load: async () => { throw new PdfNotFoundError(); } });
+    await send('diary-gone-1');
+    expect(await worker.tick()).toMatchObject({ retried: 0, failed: 1 });
   });
 
   it('stops the pass and backs off the rest when Meta rate-limits', async () => {

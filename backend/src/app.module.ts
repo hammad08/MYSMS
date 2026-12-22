@@ -24,6 +24,10 @@ import { ExamsModule } from './exams/exams.module';
 import { MarksModule } from './marks/marks.module';
 import { ResultsModule } from './results/results.module';
 import { PdfModule } from './pdf/pdf.module';
+import { QrModule } from './qr/qr.module';
+import { CardsModule } from './cards/cards.module';
+import { AttendanceModule } from './attendance/attendance.module';
+import { AttendanceReportsModule } from './attendance-reports/reports.module';
 
 /**
  * Feature modules from later tasks are added to `imports` (the spec in app.module.spec.ts fails if a *.module.ts under src is
@@ -49,6 +53,10 @@ import { PdfModule } from './pdf/pdf.module';
     MarksModule,
     ResultsModule,
     PdfModule,
+    QrModule,
+    CardsModule,
+    AttendanceModule,
+    AttendanceReportsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

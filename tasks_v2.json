@@ -165,7 +165,7 @@
    "est_hours": 24,
    "needs_emulator": false,
    "acceptance": "First entry kept and admin edit wins; forged or old QR rejected; leave excluded from percentage; Urdu cards joined and right to left",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {
@@ -180,7 +180,7 @@
    "est_hours": 12,
    "needs_emulator": false,
    "acceptance": "Samples checked by eye; incomplete result refuses to render; purge test",
-   "status": "review",
+   "status": "done",
    "assignee": null
   },
   {
@@ -356,7 +356,7 @@
    "est_hours": 5,
    "needs_emulator": true,
    "acceptance": "Typed models for every endpoint; mock serves all",
-   "status": "blocked",
+   "status": "todo",
    "assignee": null,
    "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },

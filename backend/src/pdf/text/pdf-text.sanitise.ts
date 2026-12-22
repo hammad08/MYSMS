@@ -56,3 +56,12 @@ export function sanitiseForPdf(input: unknown, canEncode: CanEncode = latinOrAra
   }
   return out.replace(/ {2,}/g, ' ').trim();
 }
+
+/**
+ * Numbers people type into notices whose groups must stay in the order typed, also after Urdu words: phone numbers (0300-1234567,
+ * +92 300 1234567) and numbers with two or more hyphens (dates, CNIC). Without this the text rules print 1234567-0300.
+ * A plain range such as 24-25 is left alone, because an Urdu reader reads it from the right.
+ */
+const D = '[0-9\\u0660-\\u0669\\u06F0-\\u06F9]';
+const TYPED_NUMBER = new RegExp(`(?<!${D}|[-+])(?:(?:\\+|[0\\u0660\\u06F0])${D}(?:[ -]?${D}){7,13}|${D}+(?:-${D}+){2,})(?!${D}|-)`, 'g');
+export const keepNumberOrder = (text: string): string => text.replace(TYPED_NUMBER, (n) => isolate(n));

@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { MediaNotFoundError } from '../../whatsapp/media-loader';
 
 export const PDF_STORAGE = Symbol('PDF_STORAGE');
 
@@ -12,7 +13,7 @@ export interface PdfStorage {
   remove(refs: string[]): Promise<void>;
 }
 
-export class PdfNotFoundError extends Error { constructor() { super('The stored PDF no longer exists'); this.name = 'PdfNotFoundError'; } }
+export class PdfNotFoundError extends MediaNotFoundError { constructor() { super('The stored PDF no longer exists'); this.name = 'PdfNotFoundError'; } }
 
 export type PdfKind = 'result' | 'diary' | 'notice';
 

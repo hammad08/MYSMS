@@ -1,0 +1,87 @@
+// Mirrors db/migrations/0007_attendance.sql and 0008_qr.sql (task BD4). Raw-SQL-only: checks, RLS, grants, composite FKs.
+
+model Attendance {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  enrollmentId  String   @map("enrollment_id") @db.Uuid
+  sectionId     String   @map("section_id") @db.Uuid
+  date          DateTime @db.Date
+  status        String
+  source        String
+  markedAt      DateTime @map("marked_at") @db.Timestamptz(6)
+  markedBy      String   @map("marked_by") @db.Uuid
+  markedByName  String?  @map("marked_by_name")
+  clientUuid    String?  @map("client_uuid") @db.Uuid
+  correctedRole String?  @map("corrected_role")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  corrections AttendanceCorrection[]
+  conflicts   AttendanceConflict[]
+
+  @@unique([schoolId, id], map: "attendance_school_id_id")
+  @@unique([schoolId, enrollmentId, date], map: "attendance_one_per_day")
+  @@unique([schoolId, clientUuid], map: "attendance_client_uuid")
+  @@map("attendance")
+}
+
+model AttendanceDay {
+  id          String   @id @default(uuid()) @db.Uuid
+  schoolId    String   @map("school_id") @db.Uuid
+  sectionId   String   @map("section_id") @db.Uuid
+  date        DateTime @db.Date
+  savedAt     DateTime @default(now()) @map("saved_at") @db.Timestamptz(6)
+  savedBy     String   @map("saved_by") @db.Uuid
+  savedByName String?  @map("saved_by_name")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([schoolId, sectionId, date], map: "attendance_days_one")
+  @@map("attendance_days")
+}
+
+model AttendanceCorrection {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @map("school_id") @db.Uuid
+  attendanceId  String   @map("attendance_id") @db.Uuid
+  oldStatus     String   @map("old_status")
+  newStatus     String   @map("new_status")
+  reason        String
+  changedBy     String   @map("changed_by") @db.Uuid
+  changedByName String?  @map("changed_by_name")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  attendance Attendance @relation(fields: [schoolId, attendanceId], references: [schoolId, id])
+
+  @@map("attendance_corrections")
+}
+
+model AttendanceConflict {
+  id             String    @id @default(uuid()) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  attendanceId   String    @map("attendance_id") @db.Uuid
+  clientUuid     String?   @map("client_uuid") @db.Uuid
+  rejectedStatus String    @map("rejected_status")
+  rejectedSource String    @map("rejected_source")
+  rejectedAt     DateTime  @map("rejected_at") @db.Timestamptz(6)
+  rejectedBy     String    @map("rejected_by") @db.Uuid
+  resolvedAt     DateTime? @map("resolved_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  attendance Attendance @relation(fields: [schoolId, attendanceId], references: [schoolId, id])
+
+  @@unique([schoolId, clientUuid], map: "attendance_conflicts_client_uuid")
+  @@map("attendance_conflicts")
+}
+
+model SchoolQrKey {
+  id            String   @id @default(uuid()) @db.Uuid
+  schoolId      String   @unique(map: "school_qr_keys_one_per_school") @map("school_id") @db.Uuid
+  publicKey     String   @map("public_key")
+  privateKeyEnc String   @map("private_key_enc")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("school_qr_keys")
+}
