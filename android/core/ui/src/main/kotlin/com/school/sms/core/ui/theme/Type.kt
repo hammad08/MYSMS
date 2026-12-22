@@ -1,29 +1,41 @@
+@file:OptIn(ExperimentalTextApi::class)
+
 package com.school.sms.core.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.school.sms.core.ui.R
 
-/** Serif headings (a printed-report feel) over a sans-serif body. System fonts only: no downloads. */
-private val Heading = FontFamily.Serif
-private val Body = FontFamily.SansSerif
+private fun family(resId: Int, vararg weights: Int) =
+    FontFamily(weights.map { Font(resId, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) })
 
-val SchoolTypography = Typography(
-    displayLarge = TextStyle(fontFamily = Heading, fontWeight = FontWeight.Bold, fontSize = 52.sp, lineHeight = 60.sp, letterSpacing = (-0.5).sp),
-    displayMedium = TextStyle(fontFamily = Heading, fontWeight = FontWeight.Bold, fontSize = 42.sp, lineHeight = 50.sp),
-    displaySmall = TextStyle(fontFamily = Heading, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 42.sp),
-    headlineLarge = TextStyle(fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = 30.sp, lineHeight = 38.sp),
-    headlineMedium = TextStyle(fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = 26.sp, lineHeight = 34.sp),
-    headlineSmall = TextStyle(fontFamily = Heading, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, lineHeight = 30.sp),
-    titleLarge = TextStyle(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 20.sp, lineHeight = 28.sp),
-    titleMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.15.sp),
-    titleSmall = TextStyle(fontFamily = Body, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-    bodyLarge = TextStyle(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 16.sp, lineHeight = 24.sp, letterSpacing = 0.3.sp),
-    bodyMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.2.sp),
-    bodySmall = TextStyle(fontFamily = Body, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.3.sp),
-    labelLarge = TextStyle(fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 20.sp, letterSpacing = 0.1.sp),
-    labelMedium = TextStyle(fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp),
-    labelSmall = TextStyle(fontFamily = Body, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.5.sp),
-)
+val HankenGrotesk = family(R.font.hanken_grotesk, 400, 600, 700)
+val NotoNastaliq = family(R.font.noto_nastaliq_urdu, 400, 600, 700)
+
+/** Nastaliq letters stand on a slope: with a normal line height they are cut off. */
+private const val URDU_LINE = 1.9f
+
+internal fun registerTypography(urdu: Boolean): Typography {
+    fun style(size: Int, line: Int, weight: FontWeight) = TextStyle(
+        fontFamily = if (urdu) NotoNastaliq else HankenGrotesk,
+        fontWeight = weight,
+        fontSize = size.sp,
+        lineHeight = if (urdu) (size * URDU_LINE).sp else line.sp,
+    )
+    val bold = FontWeight.Bold
+    val medium = FontWeight.SemiBold
+    val normal = FontWeight.Normal
+    return Typography(
+        displayLarge = style(34, 40, bold), displayMedium = style(34, 40, bold), displaySmall = style(34, 40, bold),
+        headlineLarge = style(26, 32, bold), headlineMedium = style(22, 28, bold), headlineSmall = style(20, 26, bold),
+        titleLarge = style(20, 26, bold), titleMedium = style(17, 22, bold), titleSmall = style(15, 20, medium),
+        bodyLarge = style(16, 22, normal), bodyMedium = style(15, 20, normal), bodySmall = style(14, 18, normal),
+        labelLarge = style(17, 22, bold), labelMedium = style(14, 18, medium), labelSmall = style(12, 16, medium),
+    )
+}

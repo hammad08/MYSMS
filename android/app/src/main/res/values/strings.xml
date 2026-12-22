@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">School Management</string>
+    <string name="not_built">This screen is not built yet.</string>
+    <string name="sign_out">Sign out</string>
 </resources>

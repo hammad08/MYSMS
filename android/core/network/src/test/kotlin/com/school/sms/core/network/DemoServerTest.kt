@@ -18,13 +18,13 @@ class DemoServerTest {
         val store = MemoryTokens()
         val retrofit = createRetrofit(url.toHttpUrl(), store)
         val auth = retrofit.create<AuthApi>()
-        suspend fun signIn(who: String): Me = auth.login(LoginRequest("$who@demo.test", "demo-password")).also { store.write(Tokens(it.accessToken, it.refreshToken)) }.user
+        suspend fun signIn(who: String): Me = auth.login(LoginRequest("$who@demo.test", "demo-password")).also { store.tokens = Tokens(it.accessToken, it.refreshToken) }.user
 
         assertEquals(Role.GATE, signIn("gate").role)
         assertEquals(1, signIn("teacher").assignments.size)
         assertEquals(Role.ADMIN, signIn("admin").role)
         // An expired token is replaced without the caller noticing.
-        store.write(store.tokens!!.copy(access = "expired"))
+        store.tokens = store.tokens!!.copy(access = "expired")
         assertEquals("Demo Admin", auth.getMe().name)
 
         val session = retrofit.create<SessionsApi>().listSessions().data.single()

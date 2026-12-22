@@ -1,5 +1,6 @@
 package com.school.sms.core.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.ui.theme.Spacing
 
+/** The one main action of a screen is 54 dp high, other buttons 48. */
+private val MainHeight = 54.dp
 private val MinTouchHeight = 48.dp
 
 @Composable
@@ -29,7 +33,8 @@ fun PrimaryButton(
 ) {
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = MinTouchHeight),
+        modifier = modifier.heightIn(min = MainHeight),
+        shape = MaterialTheme.shapes.small,
         enabled = enabled && !loading,
     ) {
         if (loading) {
@@ -54,13 +59,15 @@ fun SecondaryButton(
     OutlinedButton(
         onClick = onClick,
         modifier = modifier.heightIn(min = MinTouchHeight),
+        shape = MaterialTheme.shapes.small,
+        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary),
         enabled = enabled,
     ) {
         Text(text)
     }
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun ButtonsPreview() {
     PreviewHost {

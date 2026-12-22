@@ -14,7 +14,7 @@ enum class Access {
     /** Admin and teacher. Gate is excluded. */
     STAFF,
 
-    /** Admin only. Hidden from teachers. */
+    /** Admin only. Hidden from teachers; the server refuses them too. */
     ADMIN_ONLY;
 
     fun allows(role: Role): Boolean = when (this) {
@@ -54,13 +54,13 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
 
     // Students
     data object StudentList : Route("students", "Students", Access.STAFF)
-    data object StudentAdd : Route("students/add", "Add student", Access.STAFF)
-    data object StudentImportCsv : Route("students/import", "Import CSV", Access.STAFF)
-    data object StudentBulkCards : Route("students/cards", "Bulk card sheet", Access.STAFF)
+    data object StudentAdd : Route("students/add", "Add student", Access.ADMIN_ONLY)
+    data object StudentImportCsv : Route("students/import", "Import CSV", Access.ADMIN_ONLY)
+    data object StudentBulkCards : Route("students/cards", "Bulk card sheet", Access.ADMIN_ONLY)
     data object StudentProfile : Route("students/profile/{studentId}", "Student profile", Access.STAFF)
-    data object StudentEdit : Route("students/profile/{studentId}/edit", "Edit student", Access.STAFF)
+    data object StudentEdit : Route("students/profile/{studentId}/edit", "Edit student", Access.ADMIN_ONLY)
     data object StudentGuardians : Route("students/profile/{studentId}/guardians", "Guardians", Access.STAFF)
-    data object StudentQrCard : Route("students/profile/{studentId}/card", "QR card", Access.STAFF)
+    data object StudentQrCard : Route("students/profile/{studentId}/card", "QR card", Access.ADMIN_ONLY)
 
     // Examinations
     data object ExamsTermPicker : Route("exams", "Examinations", Access.STAFF)
@@ -68,7 +68,7 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     data object ExamsMarksEntry : Route("exams/term/{term}/marks/{classId}/{sectionId}", "Marks entry", Access.STAFF)
     data object ExamsResults : Route("exams/results/{term}/{classId}/{sectionId}", "Class results", Access.STAFF)
     data object ExamsStudentReport : Route("exams/report/{term}/{studentId}", "Student report", Access.STAFF)
-    data object ExamsConfig : Route("exams/config", "Maximum marks", Access.STAFF)
+    data object ExamsConfig : Route("exams/config", "Maximum marks", Access.ADMIN_ONLY)
     data object ExamsGrading : Route("exams/grading", "Grading criteria", Access.ADMIN_ONLY)
 
     // Attendance
@@ -85,9 +85,9 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     data object DiaryPublish : Route("diary/{classId}/{sectionId}/{date}/publish", "Publish and send", Access.STAFF)
 
     // Send Reports (WhatsApp)
-    data object SendReportsWizard : Route("send-reports", "Send Reports", Access.STAFF)
-    data object SendReportsPreview : Route("send-reports/preview", "Preview reports", Access.STAFF)
-    data object SendReportsStatus : Route("send-reports/status/{batchId}", "Sending status", Access.STAFF)
+    data object SendReportsWizard : Route("send-reports", "Send Reports", Access.ADMIN_ONLY)
+    data object SendReportsPreview : Route("send-reports/preview", "Preview reports", Access.ADMIN_ONLY)
+    data object SendReportsStatus : Route("send-reports/status/{batchId}", "Sending status", Access.ADMIN_ONLY)
 
     // Send Notice (WhatsApp)
     data object SendNoticeCompose : Route("send-notice", "Send Notice", Access.STAFF)

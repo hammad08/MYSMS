@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -31,6 +32,7 @@ fun SchoolTextField(
     enabled: Boolean = true,
     singleLine: Boolean = true,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val message = error ?: helperText
@@ -48,6 +50,7 @@ fun SchoolTextField(
             null
         },
         keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
         shape = MaterialTheme.shapes.small,
     )
@@ -82,7 +85,7 @@ fun SchoolSearchBar(
     )
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun TextFieldPreview() {
     PreviewHost {
@@ -94,7 +97,7 @@ private fun TextFieldPreview() {
     }
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun SearchBarPreview() {
     PreviewHost {

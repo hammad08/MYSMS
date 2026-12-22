@@ -21,3 +21,10 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
 - In a request, an optional field left at null is not sent. `Clearable(null)` empties it.
 - `:app` provides the `TokenStore`. Tokens are refreshed once for all waiting calls; requests are never logged.
 - `DEMO_API_URL=http://localhost:3000/api/v1/ gradle :core:network:testDebugUnitTest` also runs the client against the demo server.
+
+## Tests that draw or run the app without a phone
+
+- `SCREENS=1 gradle :app:testDebugUnitTest` writes a picture of each screen, in English and Urdu, to `app/build/screens/`.
+- With the demo server running, `DEMO_API_URL=http://localhost:3000/api/v1/ gradle :app:testDebugUnitTest -PschoolApiUrl=http://localhost:3000/api/v1/`
+  signs in to the real app as a teacher, an admin and the gate phone.
+- The camera, the Android Keystore and real network changes still need an emulator or a phone.

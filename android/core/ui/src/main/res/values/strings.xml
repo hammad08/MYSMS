@@ -1,0 +1,7 @@
+<resources>
+    <string name="ui_back">Back</string>
+    <string name="ui_try_again">Try again</string>
+    <string name="ui_went_wrong">Something went wrong</string>
+    <string name="ui_offline">No internet. Check the connection and try again.</string>
+    <string name="ui_unexpected">The server could not be used just now. Try again in a moment.</string>
+</resources>

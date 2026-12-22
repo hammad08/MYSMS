@@ -45,7 +45,7 @@ fun <T> FilterChipRow(
     }
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun FilterChipRowPreview() {
     PreviewHost {

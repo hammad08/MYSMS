@@ -1,7 +1,7 @@
 <resources>
-    <!-- Window theme; Compose draws everything else via SchoolTheme. Light variant. -->
+    <!-- Window theme; Compose draws everything else via SchoolTheme. -->
     <style name="Theme.School" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">#FFFBF9F6</item>
-        <item name="android:colorPrimary">#FF1D4E89</item>
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:colorPrimary">#FF2A3F9D</item>
     </style>
 </resources>

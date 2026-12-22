@@ -1,0 +1,15 @@
+<resources>
+    <string name="auth_app_title">School Management System</string>
+    <string name="auth_email">Email</string>
+    <string name="auth_password">Password</string>
+    <string name="auth_show">Show</string>
+    <string name="auth_hide">Hide</string>
+    <string name="auth_sign_in">Sign in</string>
+    <string name="auth_forgot">Forgot your password? Ask your school’s admin to set a new one.</string>
+    <string name="auth_enter_email">Enter your email</string>
+    <string name="auth_enter_password">Enter your password</string>
+    <string name="auth_wrong">The email or password is wrong.</string>
+    <string name="auth_too_many">Too many tries. Wait a few minutes, then try again.</string>
+    <string name="auth_not_for_app">This account cannot be used in the app.</string>
+    <string name="auth_expired">You were signed out. Sign in again.</string>
+</resources>

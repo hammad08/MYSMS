@@ -7,6 +7,7 @@ import com.school.sms.core.network.api.MarkEntry
 import com.school.sms.core.network.api.NoticePatch
 import com.school.sms.core.network.api.StudentPatch
 import com.school.sms.core.network.api.SubjectsApi
+import com.school.sms.core.network.api.TokenPair
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
@@ -26,8 +27,12 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 internal class MemoryTokens(@Volatile var tokens: Tokens? = null) : TokenStore {
     override fun read() = tokens
-    override fun write(tokens: Tokens) { this.tokens = tokens }
-    override fun expire() { tokens = null }
+    override fun replace(old: Tokens, new: TokenPair): Boolean {
+        if (tokens != old) return false
+        tokens = Tokens(new.accessToken, new.refreshToken)
+        return true
+    }
+    override fun expire(old: Tokens) { if (tokens == old) tokens = null }
 }
 
 class ApiClientTest {

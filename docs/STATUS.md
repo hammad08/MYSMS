@@ -31,7 +31,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 ## Waiting on something
 - NA1 notice approval (after the pilot, needs SN3 merged)
 - QA2 security fixes: the old findings are about the first build; review the current server again
-- **Android, AN2-AN10, about 95 estimated hours.** AN2 (sign-in, storage, offline queue) can start. The app builds and its unit tests run without a device; the screens still have to be checked on an emulator or a phone.
+- **Android, AN2-AN10.** Of AN2 the sign-in, encrypted storage, roles, Urdu and theme are built, and the home screen of AN3. Next in AN2: the offline attendance queue. Tests draw the screens and run the app against the demo server; a phone or emulator check is still needed.
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.

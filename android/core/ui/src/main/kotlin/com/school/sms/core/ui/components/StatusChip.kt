@@ -72,7 +72,7 @@ fun AttendanceStatusChip(status: AttendanceChipStatus, modifier: Modifier = Modi
 fun DeliveryStatusChip(status: DeliveryChipStatus, modifier: Modifier = Modifier) =
     StatusChip(status.label, status.tone, modifier)
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun StatusChipPreview() {
     PreviewHost {

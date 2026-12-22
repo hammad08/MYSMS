@@ -6,31 +6,52 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.school.sms.core.network.SessionState
+import com.school.sms.core.network.api.Me
 import com.school.sms.core.ui.nav.GuardDecision
 import com.school.sms.core.ui.nav.Role
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.nav.RouteCatalog
 import com.school.sms.core.ui.nav.RouteGuard
+import com.school.sms.feature.auth.LoginScreen
+import com.school.sms.feature.auth.LoginViewModel
+import com.school.sms.feature.home.HomeScreen
+import com.school.sms.feature.home.HomeViewModel
+import com.school.sms.core.network.api.Role as ApiRole
+
+/** The role the screens are guarded for. The platform owner has no screens here and never gets past sign-in. */
+private fun roleOf(me: Me?): Role? = when (me?.role) {
+    ApiRole.ADMIN -> Role.ADMIN
+    ApiRole.TEACHER -> Role.TEACHER
+    ApiRole.GATE -> Role.GATE
+    ApiRole.SUPER_ADMIN, null -> null
+}
 
 /**
- * Hosts every route in [RouteCatalog] with placeholder screens. Every destination is checked
- * against [RouteGuard] for the current [role]: forbidden screens render nothing and the user is
- * redirected (unauthenticated to Login, gate to Scanner, teacher to Home). Changing [role]
- * (sign-in or sign-out) re-runs the check on the current screen.
+ * Hosts every route in [RouteCatalog]; screens that are not built yet have a stand-in. Every destination is checked
+ * against [RouteGuard] for the role in [session]: forbidden screens render nothing and the user is
+ * redirected (signed out to Login, gate to Scanner, teacher to Home). Signing in or out re-runs the check
+ * on the current screen and clears the way back.
  */
 @Composable
 fun AppNavHost(
-    role: Role?,
-    onSignIn: (Role) -> Unit,
+    session: SessionState,
     onSignOut: () -> Unit,
+    onLanguage: (String) -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
+    val me = (session as? SessionState.SignedIn)?.me
+    val role = roleOf(me)
+    val currentMe by rememberUpdatedState(me)
     val currentRole by rememberUpdatedState(role)
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentPattern = backStackEntry?.destination?.route
@@ -52,7 +73,7 @@ fun AppNavHost(
         modifier = modifier,
     ) {
         RouteCatalog.all.forEach { route ->
-            composable(route.pattern) { entry ->
+            composable(route.pattern) {
                 if (RouteGuard.decide(currentRole, route) != GuardDecision.Allow) {
                     // Forbidden: draw nothing while the redirect effect runs.
                     Box(Modifier)
@@ -60,17 +81,24 @@ fun AppNavHost(
                     val canGoBack = navController.previousBackStackEntry != null
                     val onBack: (() -> Unit)? = if (canGoBack) ({ navController.popBackStack() }) else null
                     when (route) {
-                        Route.Login -> PlaceholderLoginScreen(onSignIn = onSignIn)
-                        Route.Home -> PlaceholderHomeScreen(
-                            role = currentRole,
-                            onOpen = { navController.navigate(it.pattern) },
-                            onSignOut = onSignOut,
-                        )
+                        Route.Login -> {
+                            val model = hiltViewModel<LoginViewModel>()
+                            val state by model.state.collectAsStateWithLifecycle()
+                            LoginScreen(state, model::setEmail, model::setPassword, model::signIn, onLanguage)
+                        }
+                        Route.Home -> currentMe?.let {
+                            val model = hiltViewModel<HomeViewModel>()
+                            val today by model.today.collectAsStateWithLifecycle()
+                            LifecycleResumeEffect(Unit) {
+                                model.refresh()
+                                onPauseOrDispose { }
+                            }
+                            HomeScreen(it, today, { to -> navController.navigate(to.pattern) }, model::refresh, onSignOut, onLanguage)
+                        }
                         else -> PlaceholderScreen(
                             route = route,
-                            arguments = route.args.associateWith { entry.arguments?.getString(it) },
                             onBack = onBack,
-                            onSignOut = if (route == Route.Scanner) onSignOut else null,
+                            onSignOut = if (route == Route.SettingsHome || (route == Route.Scanner && role == Role.GATE)) onSignOut else null,
                         )
                     }
                 }

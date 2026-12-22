@@ -1,0 +1,15 @@
+<resources>
+    <string name="auth_app_title">اسکول مینجمنٹ سسٹم</string>
+    <string name="auth_email">ای میل</string>
+    <string name="auth_password">پاس ورڈ</string>
+    <string name="auth_show">دکھائیں</string>
+    <string name="auth_hide">چھپائیں</string>
+    <string name="auth_sign_in">سائن ان کریں</string>
+    <string name="auth_forgot">پاس ورڈ بھول گئے؟ اپنے اسکول کے ایڈمن سے نیا پاس ورڈ لیں۔</string>
+    <string name="auth_enter_email">اپنا ای میل لکھیں</string>
+    <string name="auth_enter_password">اپنا پاس ورڈ لکھیں</string>
+    <string name="auth_wrong">ای میل یا پاس ورڈ غلط ہے۔</string>
+    <string name="auth_too_many">بہت زیادہ کوششیں ہو گئیں۔ چند منٹ بعد دوبارہ کوشش کریں۔</string>
+    <string name="auth_not_for_app">یہ اکاؤنٹ ایپ میں استعمال نہیں ہو سکتا۔</string>
+    <string name="auth_expired">آپ سائن آؤٹ ہو گئے تھے۔ دوبارہ سائن ان کریں۔</string>
+</resources>

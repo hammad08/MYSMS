@@ -1,7 +1,0 @@
-<resources>
-    <!-- Dark variant: matches the dark scheme background so there is no white flash. -->
-    <style name="Theme.School" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#FF121316</item>
-        <item name="android:colorPrimary">#FFAAC7FF</item>
-    </style>
-</resources>

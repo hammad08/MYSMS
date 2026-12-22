@@ -1,8 +1,11 @@
 package com.school.sms.core.network
 
+import com.school.sms.core.network.api.LogoutRequest
 import com.school.sms.core.network.api.RefreshRequest
 import com.school.sms.core.network.api.TokenPair
 import okhttp3.Authenticator
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
@@ -18,13 +21,18 @@ data class Tokens(val access: String, val refresh: String) {
     override fun toString() = "Tokens(hidden)"
 }
 
-/** Where the tokens are kept. The app stores them encrypted. Called from network threads. */
+/**
+ * Where the tokens are kept. Called from network threads. Both changes name the tokens they are about: a refresh that ends
+ * after the person signed out, or after someone else signed in, must not touch the new state.
+ */
 interface TokenStore {
     fun read(): Tokens?
-    fun write(tokens: Tokens)
 
-    /** The server no longer accepts this sign-in: forget it and show the sign-in screen. */
-    fun expire()
+    /** Puts a refreshed sign-in in place of [old]. False when [old] is no longer the current one. */
+    fun replace(old: Tokens, new: TokenPair): Boolean
+
+    /** The server no longer accepts [old]: forget it and show the sign-in screen. */
+    fun expire(old: Tokens)
 }
 
 private const val BEARER = "Bearer "
@@ -59,7 +67,7 @@ internal class TokenRefresher(private val store: TokenStore, private val baseUrl
         client.newCall(Request.Builder().url(baseUrl.newBuilder().addPathSegments("auth/refresh").build()).post(body).build()).execute().use { r ->
             // Only a clear no ends the session. When the sign-in service is down the person stays signed in and can try again.
             if (r.code == 401 || r.code == 403) {
-                store.expire()
+                store.expire(old)
                 return null
             }
             if (!r.isSuccessful) throw IOException("Sign-in service unavailable")
@@ -68,7 +76,19 @@ internal class TokenRefresher(private val store: TokenStore, private val baseUrl
             } catch (e: IllegalArgumentException) {
                 throw IOException("Unreadable answer from the sign-in service", e)
             }
-            return Tokens(pair.accessToken, pair.refreshToken).also(store::write)
+            return if (store.replace(old, pair)) Tokens(pair.accessToken, pair.refreshToken) else null
         }
+    }
+}
+
+/** Tells the server to forget a sign-in. The phone has already forgotten it, so nobody waits for the answer. */
+class SignOutCall internal constructor(private val baseUrl: HttpUrl, private val client: OkHttpClient) {
+    fun send(tokens: Tokens) {
+        val body = ApiJson.encodeToString(LogoutRequest.serializer(), LogoutRequest(tokens.refresh)).toRequestBody("application/json".toMediaType())
+        val request = Request.Builder().url(baseUrl.newBuilder().addPathSegments("auth/logout").build()).header("Authorization", BEARER + tokens.access).post(body).build()
+        client.newCall(request).enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = Unit
+            override fun onResponse(call: Call, response: Response) = response.close()
+        })
     }
 }
