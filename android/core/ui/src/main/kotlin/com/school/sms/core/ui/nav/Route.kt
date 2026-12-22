@@ -107,7 +107,9 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     data object SettingsAuditLogs : Route("settings/audit-logs", "Audit logs", Access.ADMIN_ONLY)
 
     private companion object {
-        val ARG_REGEX = Regex("\\{(\\w+)}")
+        // Android's regex engine refuses a closing brace without a backslash; the one on a computer, where the tests run, does not.
+        @Suppress("RegExpRedundantEscape")
+        val ARG_REGEX = Regex("\\{(\\w+)\\}")
     }
 }
 
