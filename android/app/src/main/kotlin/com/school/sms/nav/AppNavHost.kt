@@ -137,6 +137,10 @@ private fun TakeAttendance(scanFirst: Boolean, onBack: () -> Unit) {
     val model = hiltViewModel<MarkViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (scanFirst) model.startScanning() }
+    LifecycleResumeEffect(Unit) {
+        model.resumed()
+        onPauseOrDispose { }
+    }
     MarkScreen(state, model::mark, model::save, model::cancelReason, model::choose, model::open, onBack, camera, model::scan, model::card, model::present)
 }
 

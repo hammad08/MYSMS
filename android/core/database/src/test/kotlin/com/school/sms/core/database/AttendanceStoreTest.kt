@@ -115,7 +115,7 @@ class AttendanceStoreTest {
     private fun signIn(to: SessionStore, user: String) =
         to.signIn(TokenPair("a", "r", TokenPairTokenType.BEARER, 1, Me(user, user, null, if (user == "gate") Role.GATE else Role.TEACHER, SCHOOL, "S", Language.EN, emptyList(), emptyList())))
     private fun entry(student: String, status: AttendanceStatus) =
-        AttendanceEntry("entry-$student", "e", student, student, 1, DAY, status, AttendanceSource.QR, "2026-12-22T03:00:00Z", "x", "Omar", null, false, null)
+        AttendanceEntry("entry-$student", "e", student, student, 1, DAY, status, AttendanceSource.QR, "2026-12-22T03:00:00Z", "x", "Omar", null, false, null, null)
     private suspend fun roster(vararg names: String) = db.attendance().replaceDay("nadia", SECTION, DAY, names.mapIndexed { i, n -> RosterRow("nadia", SECTION, n, i, i + 1, n) }, emptyList(), false)
     private suspend fun save(vararg marks: Pair<String, AttendanceStatus>) {
         val children = store.day(SECTION, DAY)!!.children.associateBy { it.studentId }

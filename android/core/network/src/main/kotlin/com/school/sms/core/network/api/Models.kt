@@ -94,6 +94,8 @@ data class AttendanceEntry(
     @SerialName("marked_by_name") val markedByName: String?,
     @SerialName("client_uuid") val clientUuid: String?,
     val corrected: Boolean,
+    /** When the entry was last corrected. */
+    @SerialName("corrected_at") val correctedAt: String?,
     @SerialName("correction_reason") val correctionReason: String?,
 )
 

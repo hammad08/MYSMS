@@ -131,7 +131,7 @@ class DemoAppTest {
 
         cable = Cable(3001, 3000)
         compose.onNodeWithText("Mark by hand").performClick()
-        see(hasText("Saved on this phone at", substring = true))
+        see(hasText("Saved on this phone at", substring = true) or hasText("Saved at", substring = true)) // the upload may be quicker
         compose.onNodeWithContentDescription("Back").performClick()
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED) // as when coming back to the app
         see(hasText("is marked", substring = true))

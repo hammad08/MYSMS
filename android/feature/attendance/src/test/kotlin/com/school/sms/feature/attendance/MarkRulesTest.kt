@@ -4,6 +4,7 @@ import com.school.sms.core.database.Child
 import com.school.sms.core.database.ClassDay
 import com.school.sms.core.database.KnownEntry
 import com.school.sms.core.database.WaitingEntry
+import com.school.sms.core.database.WithoutEntry
 import com.school.sms.core.network.api.AttendanceSource
 import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.network.api.AttendanceStatus.ABSENT
@@ -34,6 +35,12 @@ class MarkRulesTest {
         assertEquals(SaveState.OnServer("2026-12-22T03:01:00Z"), saveState(rows(saved), saved))
     }
 
+    @Test fun `after a correction the time is that of the correction`() {
+        val a = child("a", known = ABSENT)
+        val day = ClassDay(listOf(a.copy(known = a.known!!.copy(changedAt = "2026-12-22T04:00:00Z")), child("b", known = PRESENT)), saved = true)
+        assertEquals(SaveState.OnServer("2026-12-22T04:00:00Z"), saveState(rows(day), day))
+    }
+
     @Test fun `saved on the phone until all is uploaded, and not saved after a change or a refusal`() {
         val day = ClassDay(listOf(child("a", waiting = ABSENT), child("b", known = PRESENT)), saved = false)
         assertEquals(SaveState.OnPhone("2026-12-22T03:12:00Z"), saveState(rows(day), day))
@@ -50,5 +57,16 @@ class MarkRulesTest {
         val all = ClassDay(listOf(card), saved = false)
         assertEquals(SaveState.NotSaved, saveState(rows(all), all))
         assertEquals(SaveState.OnPhone("2026-12-22T03:20:00Z"), saveState(rows(all), all.copy(saving = "2026-12-22T03:20:00Z")))
+    }
+
+    @Test fun `on a saved day the server says who is missing, and a child who joined later is not`() {
+        fun without(id: String, proposed: AttendanceStatus?) = child(id).copy(without = WithoutEntry("u", id, "d", "s", proposed))
+        val day = ClassDay(listOf(child("a", known = PRESENT), without("b", ABSENT)), saved = true)
+        assertEquals(ABSENT, proposed(day.children[1], day))
+        assertEquals(SaveState.NotSaved, saveState(rows(day), day))
+        val later = ClassDay(listOf(child("a", known = PRESENT), without("c", null)), saved = true)
+        val rows = later.children.map { MarkRow(it, proposed(it, later), joinedLater = joinedLater(it, later)) }
+        assertEquals(listOf(false, true), rows.map { it.joinedLater })
+        assertEquals(SaveState.OnServer("2026-12-22T03:01:00Z"), saveState(rows, later))
     }
 }

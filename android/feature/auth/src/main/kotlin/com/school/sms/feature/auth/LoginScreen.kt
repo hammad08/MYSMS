@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.components.LanguageChoice
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
@@ -63,7 +64,7 @@ fun LoginScreen(
         }
         Column(Modifier.padding(horizontal = 24.dp, vertical = 28.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             state.message?.let {
-                Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
+                Text(messageText(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyLarge)
             }
             SchoolTextField(
                 value = state.email,

@@ -107,4 +107,6 @@
     <string name="why_not_in_list">This student is not in the class list on this phone.</string>
     <string name="why_signed_out">Sign in again to scan.</string>
     <string name="scan_hint">Hold the card inside the frame.</string>
+    <string name="att_day_passed">These marks are for %1$s, not for today. Save them first.</string>
+    <string name="att_joined_later">Joined the class later</string>
 </resources>

@@ -240,7 +240,7 @@ class ScreensTest {
 
     private fun waiting(language: String): List<AttendanceStatus> {
         fun row(n: Int, name: String, status: AttendanceStatus, problem: String? = null) = WaitingEntry("$n", "u", "$n", "2026-12-21", "5A", status, "2026-12-21T03:1$n:00Z", n, name, problem)
-        val kept = AttendanceEntry("e", "n", "2", "Bilal Raza", 2, "2026-12-19", PRESENT, AttendanceSource.QR, "2026-12-19T03:01:00Z", "x", "Ms. Nadia", null, false, null)
+        val kept = AttendanceEntry("e", "n", "2", "Bilal Raza", 2, "2026-12-19", PRESENT, AttendanceSource.QR, "2026-12-19T03:01:00Z", "x", "Ms. Nadia", null, false, null, null)
         val settled = mutableListOf<AttendanceStatus>()
         show(language) {
             WaitingScreen(

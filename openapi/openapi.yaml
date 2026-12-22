@@ -9071,6 +9071,12 @@ components:
           format: uuid
         corrected:
           type: boolean
+        corrected_at:
+          description: When the entry was last corrected.
+          type:
+          - string
+          - 'null'
+          format: date-time
         correction_reason:
           type:
           - string
@@ -9090,6 +9096,7 @@ components:
       - marked_by_name
       - client_uuid
       - corrected
+      - corrected_at
       - correction_reason
     ScanRequest:
       type: object

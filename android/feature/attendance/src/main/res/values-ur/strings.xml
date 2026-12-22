@@ -107,4 +107,6 @@
     <string name="why_not_in_list">یہ طالب علم اس فون کی کلاس فہرست میں نہیں۔</string>
     <string name="why_signed_out">سکین کرنے کے لیے دوبارہ سائن ان کریں۔</string>
     <string name="scan_hint">کارڈ کو فریم کے اندر رکھیں۔</string>
+    <string name="att_day_passed">یہ نشان %1$s کے ہیں، آج کے نہیں۔ پہلے انہیں محفوظ کریں۔</string>
+    <string name="att_joined_later">بعد میں کلاس میں آیا</string>
 </resources>

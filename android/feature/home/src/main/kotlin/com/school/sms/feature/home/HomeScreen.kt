@@ -41,6 +41,7 @@ import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SectionDayStatus
+import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.HeaderButton
 import com.school.sms.core.ui.components.LanguageSwitch
@@ -129,7 +130,7 @@ private fun AttendanceToday(today: TodayState, onOpen: (Route) -> Unit, onRetry:
         when (today) {
             TodayState.Loading -> Line(stringResource(R.string.home_loading))
             is TodayState.Failed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Line(stringResource(if (today.offline) UiR.string.ui_offline else UiR.string.ui_unexpected), Modifier.weight(1f))
+                Line(messageText(if (today.offline) UiR.string.ui_offline else UiR.string.ui_unexpected), Modifier.weight(1f))
                 HeaderButton(onRetry) { Text(stringResource(UiR.string.ui_try_again), style = MaterialTheme.typography.bodyMedium) }
             }
             is TodayState.Loaded -> Marked(today.status)

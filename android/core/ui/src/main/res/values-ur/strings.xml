@@ -4,4 +4,5 @@
     <string name="ui_went_wrong">کچھ غلط ہو گیا</string>
     <string name="ui_offline">انٹرنیٹ نہیں ہے۔ کنکشن دیکھ کر دوبارہ کوشش کریں۔</string>
     <string name="ui_unexpected">سرور ابھی دستیاب نہیں۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
+    <string name="ui_no_answer">اسکول کا سرور جواب نہیں دے رہا۔ چند منٹ بعد دوبارہ کوشش کریں۔</string>
 </resources>

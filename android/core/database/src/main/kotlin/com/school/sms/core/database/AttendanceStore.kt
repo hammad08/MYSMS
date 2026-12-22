@@ -30,7 +30,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class Child(val studentId: String, val rollNo: Int?, val name: String, val known: KnownEntry?, val waiting: WaitingEntry?)
+data class Child(val studentId: String, val rollNo: Int?, val name: String, val known: KnownEntry?, val waiting: WaitingEntry?, val without: WithoutEntry? = null)
 
 /** One class on one day, as far as this phone knows. [saved]: the server counts the day as taken. [saving]: staff saved it here and the server does not know yet. */
 data class ClassDay(val children: List<Child>, val saved: Boolean, val saving: String? = null)
@@ -88,7 +88,8 @@ class AttendanceStore @Inject constructor(
         val roster = dao.roster(user, section).ifEmpty { return null }
         val known = dao.known(user, section, date).associateBy { it.studentId }
         val waiting = dao.waiting(user, section, date).associateBy { it.studentId }
-        return ClassDay(roster.map { Child(it.studentId, it.rollNo, it.name, known[it.studentId], waiting[it.studentId]) }, dao.isSaved(user, section, date), dao.dayToSave(user, section, date)?.at)
+        val without = dao.withoutEntry(user, section, date).associateBy { it.studentId }
+        return ClassDay(roster.map { Child(it.studentId, it.rollNo, it.name, known[it.studentId], waiting[it.studentId], without[it.studentId]) }, dao.isSaved(user, section, date), dao.dayToSave(user, section, date)?.at)
     }
 
     /** Asks the server and keeps the answer. Returns why it failed, or null. */
@@ -102,8 +103,8 @@ class AttendanceStore @Inject constructor(
             review.scanned.map { Triple(it.studentId, it.rollNo, it.studentName) }
         val roster = children.sortedWith(compareBy({ it.second ?: Int.MAX_VALUE }, { it.third }))
             .mapIndexed { i, (id, roll, name) -> RosterRow(user, section, id, i, roll, name) }
-        val known = review.scanned.map { KnownEntry(user, it.studentId, date, section, it.id, it.status, it.markedAt) }
-        dao.replaceDay(user, section, date, roster, known, review.saved)
+        val known = review.scanned.map { KnownEntry(user, it.studentId, date, section, it.id, it.status, it.markedAt, it.correctedAt) }
+        dao.replaceDay(user, section, date, roster, known, review.saved, review.unscanned.map { WithoutEntry(user, it.student.id, date, section, it.proposedStatus?.let { p -> AttendanceStatus.entries.first { s -> s.value == p.value } }) })
         return null
     }
 
@@ -150,7 +151,7 @@ class AttendanceStore @Inject constructor(
                 if (r.result == ScanResultResult.INVALID || entry == null) {
                     return ScanAnswer.Refused(r.reason ?: "unknown_student", r.student?.name, r.student?.className, r.student?.sectionName)
                 }
-                if (section != null) dao.settle(listOf(KnownEntry(me.id, entry.studentId, date, section, entry.id, entry.status, entry.markedAt)), emptySet(), emptyList(), emptyMap())
+                if (section != null) dao.settle(listOf(KnownEntry(me.id, entry.studentId, date, section, entry.id, entry.status, entry.markedAt, entry.correctedAt)), emptySet(), emptyList(), emptyMap())
                 if (waiting != null) replaceByServer(me.id, waiting)
                 return if (r.result == ScanResultResult.MARKED) ScanAnswer.Marked(entry.studentName, entry.rollNo, entry.status, entry.markedAt, onPhone = false)
                 else ScanAnswer.Already(entry.studentName, entry.status, entry.markedAt)
@@ -256,7 +257,7 @@ class AttendanceStore @Inject constructor(
         val sent = batch.associateBy { it.clientUuid }
         val stored = answer.accepted.map { it.clientUuid to it.id } + answer.duplicate.map { it.clientUuid to it.id }
         val known = stored.mapNotNull { (uuid, id) -> sent[uuid]?.let { KnownEntry(user, it.studentId, it.date, it.sectionId, id, it.status, it.recordedAt) } } +
-            answer.conflict.mapNotNull { c -> c.existing?.let { e -> sent[c.clientUuid]?.let { KnownEntry(user, it.studentId, it.date, it.sectionId, e.id, e.status, e.markedAt) } } }
+            answer.conflict.mapNotNull { c -> c.existing?.let { e -> sent[c.clientUuid]?.let { KnownEntry(user, it.studentId, it.date, it.sectionId, e.id, e.status, e.markedAt, e.correctedAt) } } }
         // With an existing entry the server lists the difference for staff to settle; without one it refused the entry.
         val problems = answer.conflict.filter { it.existing == null }.associate { it.clientUuid to it.reason }
         val answered = stored.map { it.first } + answer.conflict.map { it.clientUuid }

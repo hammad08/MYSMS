@@ -25,13 +25,17 @@ data class SectionRow(val userId: String, val sectionId: String, val position: I
 @Entity(tableName = "roster", primaryKeys = ["userId", "sectionId", "studentId"])
 data class RosterRow(val userId: String, val sectionId: String, val studentId: String, val position: Int, val rollNo: Int?, val name: String)
 
-/** An entry that the server is known to have. */
+/** An entry that the server is known to have. [changedAt]: when it was last corrected. */
 @Entity(tableName = "known_entries", primaryKeys = ["userId", "studentId", "date"], indices = [Index("userId", "sectionId", "date")])
-data class KnownEntry(val userId: String, val studentId: String, val date: String, val sectionId: String, val entryId: String, val status: AttendanceStatus, val markedAt: String)
+data class KnownEntry(val userId: String, val studentId: String, val date: String, val sectionId: String, val entryId: String, val status: AttendanceStatus, val markedAt: String, val changedAt: String? = null)
 
 /** A day that the server is known to count as taken. */
 @Entity(tableName = "saved_days", primaryKeys = ["userId", "sectionId", "date"])
 data class SavedDay(val userId: String, val sectionId: String, val date: String)
+
+/** A child without an entry on that day. [proposed] is what the server suggests; null means that the child joined later, so nothing is missing. */
+@Entity(tableName = "without_entry", primaryKeys = ["userId", "studentId", "date"], indices = [Index("userId", "sectionId", "date")])
+data class WithoutEntry(val userId: String, val studentId: String, val date: String, val sectionId: String, val proposed: AttendanceStatus?)
 
 /** Staff tapped "Save attendance" at [at], and no entry that waits will tell the server so: all children were scanned. */
 @Entity(tableName = "days_to_save", primaryKeys = ["userId", "sectionId", "date"])
@@ -59,8 +63,8 @@ data class WaitingEntry(
 )
 
 internal class Converters {
-    @TypeConverter fun status(value: String) = AttendanceStatus.entries.first { it.value == value }
-    @TypeConverter fun text(status: AttendanceStatus) = status.value
+    @TypeConverter fun status(value: String?) = value?.let { v -> AttendanceStatus.entries.first { it.value == v } }
+    @TypeConverter fun text(status: AttendanceStatus?) = status?.value
     @TypeConverter fun source(value: String) = AttendanceSource.entries.first { it.value == value }
     @TypeConverter fun text(source: AttendanceSource) = source.value
 }
@@ -72,6 +76,7 @@ abstract class AttendanceDao {
     @Query("SELECT * FROM known_entries WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun known(user: String, section: String, date: String): List<KnownEntry>
     @Query("SELECT EXISTS(SELECT 1 FROM saved_days WHERE userId = :user AND sectionId = :section AND date = :date)") abstract suspend fun isSaved(user: String, section: String, date: String): Boolean
     @Query("SELECT * FROM waiting WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun waiting(user: String, section: String, date: String): List<WaitingEntry>
+    @Query("SELECT * FROM without_entry WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun withoutEntry(user: String, section: String, date: String): List<WithoutEntry>
     @Query("SELECT * FROM waiting WHERE userId = :user AND studentId = :student AND date = :date") abstract suspend fun waitingFor(user: String, student: String, date: String): WaitingEntry?
     @Query("SELECT * FROM known_entries WHERE userId = :user AND studentId = :student AND date = :date") abstract suspend fun knownFor(user: String, student: String, date: String): KnownEntry?
     @Query("SELECT * FROM roster WHERE userId = :user AND studentId = :student LIMIT 1") abstract suspend fun child(user: String, student: String): RosterRow?
@@ -88,12 +93,14 @@ abstract class AttendanceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putSavedDay(row: SavedDay)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putWaiting(rows: List<WaitingEntry>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putWithoutEntry(rows: List<WithoutEntry>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putDayToSave(row: DayToSave)
 
     @Query("DELETE FROM days_to_save WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun clearDayToSave(user: String, section: String, date: String)
     @Query("DELETE FROM sections WHERE userId = :user") abstract suspend fun clearSections(user: String)
     @Query("DELETE FROM roster WHERE userId = :user AND sectionId = :section") abstract suspend fun clearRoster(user: String, section: String)
     @Query("DELETE FROM known_entries WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun clearKnown(user: String, section: String, date: String)
+    @Query("DELETE FROM without_entry WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun clearWithoutEntry(user: String, section: String, date: String)
     @Query("DELETE FROM saved_days WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun clearSavedDay(user: String, section: String, date: String)
     @Query("DELETE FROM waiting WHERE clientUuid = :id") abstract suspend fun removeWaiting(id: String): Int
     @Query("DELETE FROM waiting WHERE userId = :user AND studentId IN (:students) AND date = :date") abstract suspend fun removeWaiting(user: String, students: List<String>, date: String)
@@ -102,6 +109,7 @@ abstract class AttendanceDao {
     @Query("DELETE FROM sections WHERE userId = :user") protected abstract suspend fun dropSections(user: String)
     @Query("DELETE FROM roster WHERE userId = :user") protected abstract suspend fun dropRosters(user: String)
     @Query("DELETE FROM known_entries WHERE userId = :user") protected abstract suspend fun dropKnown(user: String)
+    @Query("DELETE FROM without_entry WHERE userId = :user") protected abstract suspend fun dropWithoutEntry(user: String)
     @Query("DELETE FROM saved_days WHERE userId = :user") protected abstract suspend fun dropDays(user: String)
 
     @Transaction
@@ -112,11 +120,13 @@ abstract class AttendanceDao {
 
     /** What the server says about one class and day takes the place of what was known before. */
     @Transaction
-    open suspend fun replaceDay(user: String, section: String, date: String, roster: List<RosterRow>, known: List<KnownEntry>, saved: Boolean) {
+    open suspend fun replaceDay(user: String, section: String, date: String, roster: List<RosterRow>, known: List<KnownEntry>, saved: Boolean, without: List<WithoutEntry> = emptyList()) {
         clearRoster(user, section)
         putRoster(roster)
         clearKnown(user, section, date)
         putKnown(known)
+        clearWithoutEntry(user, section, date)
+        putWithoutEntry(without)
         clearSavedDay(user, section, date)
         if (saved) {
             putSavedDay(SavedDay(user, section, date))
@@ -146,11 +156,12 @@ abstract class AttendanceDao {
         dropSections(user)
         dropRosters(user)
         dropKnown(user)
+        dropWithoutEntry(user)
         dropDays(user)
     }
 }
 
-@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
+@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
 @TypeConverters(Converters::class)
 abstract class SchoolDatabase : RoomDatabase() {
     abstract fun attendance(): AttendanceDao
