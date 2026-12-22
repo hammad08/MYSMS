@@ -5,7 +5,7 @@ import { APP_CONFIG } from '../common/config/config.module';
 import { maskPhone } from '../common/http/mask';
 import { SystemTx } from '../tenancy/system-tx';
 import type { Tx } from '../tenancy/prisma-client';
-import { MediaLoaderRegistry } from './media-loader';
+import { MediaLoaderRegistry, MediaNotFoundError } from './media-loader';
 import { scrub } from './meta/classify';
 import { META_CLIENT, MetaApiError, MetaClient, MetaCredentials } from './meta/meta-client';
 import { PlatformConfigService } from './platform-config.service';
@@ -193,7 +193,8 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
     if (!loader) throw new MetaApiError('No media loader is registered', 'MEDIA_ERROR', false);
     let file;
     try { file = await loader.load(row.media_ref!, { schoolId: row.school_id }); } catch (e) {
-      throw new MetaApiError(`Could not read the PDF: ${scrub(e)}`, 'MEDIA_ERROR', false);
+      // Nothing has gone to Meta yet, so a storage outage is safe to retry.
+      throw new MetaApiError(`Could not read the PDF: ${scrub(e)}`, 'MEDIA_ERROR', !(e instanceof MediaNotFoundError));
     }
     const { mediaId } = await this.meta.uploadMedia(creds, { data: file.data, filename: row.media_filename ?? 'document.pdf', mimeType: file.mimeType ?? 'application/pdf' });
     await this.system.run((db) => db.$executeRawUnsafe(

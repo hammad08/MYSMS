@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 494 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 564 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -13,19 +13,20 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | BD1 | Schools, academic structure, staff, `can_send` flag, gate role, settings, audit log, create-school script (migration 0010) |
 | BD2 | Grading, exams, marks, publish/unpublish locking, results engine (migrations 0005, 0006) |
 | BD3 | WhatsApp: platform config, templates, Postgres queue, worker, webhook with STOP (migrations 0009, 0011) |
+| PD1 | Printed pages (`backend/src/pdf/`): report card, class sheet, diary and notice PDFs in English and Urdu, private storage, clean-up after 7 days. Not run against a real Supabase bucket; the Urdu wording needs a reader's review |
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
 
 ## In review
-- PD1 printed pages (`backend/src/pdf/`): report card, class sheet, diary and notice PDFs in English and Urdu, private storage, clean-up after 7 days. Not run against a real Supabase bucket; the Urdu wording needs a reader's review.
 - BD4 attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
+- SN1 send results, SN3 diary and notices
 - **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
 - After the pilot: ST2 Excel import, UC1 usage counters and platform APIs, YR1 year rollover
 
 ## Waiting on something
-- SN1 send results (needs PD1), SN3 diary and notices (needs PD1), NA1 notice approval (needs SN3)
+- NA1 notice approval (needs SN3)
 - QA1 cross-tenant suite, QA2 security fixes, QA3 end-to-end: after the above
 - **Android, 10 tasks (AN1-AN10), about 100 estimated hours: blocked.** This workspace has no emulator or SDK access. Needs the owner to link a computer or allow the SDK hosts.
 
@@ -42,7 +43,6 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 10. Migration number 0004 is reserved and missing for now; the test harness allows gaps.
 11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, any Android build, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
-13. A short storage outage fails a WhatsApp message for good: `ensureMedia` in `outbox.worker.ts` marks every loader error as not retryable. Only `PdfNotFoundError` should be permanent. Fix after PR 3 and PR 4 are merged, before real sends.
 
 ## Pilot scope
 Pilot needs: students, marks and results, attendance and QR, diary, notices, send results. Deferred: Excel import, notice approval and CNIC family dedupe, usage counters, Super Admin screens, year rollover.
