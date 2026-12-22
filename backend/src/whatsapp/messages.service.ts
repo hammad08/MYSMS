@@ -84,13 +84,18 @@ export class MessagesService {
 
   /** Puts a failed message back in the queue with the guardian's CURRENT number (the usual fix is a corrected number). */
   private async retryOne(db: Tx, id: string): Promise<{ ok: true } | { ok: false; reason: string }> {
-    const cur = (await db.$queryRawUnsafe<{ status: string; guardian_id: string | null; withdrawn: boolean }[]>(
+    const cur = (await db.$queryRawUnsafe<{ status: string; guardian_id: string | null; withdrawn: boolean; replaced: boolean }[]>(
       `SELECT m.status, m.guardian_id, (m.kind = 'result' AND b.ref ? 'version' AND NOT EXISTS (
-          SELECT 1 FROM result_publications p WHERE p.section_id::text = b.ref->>'section_id' AND p.term_no::text = b.ref->>'term_no' AND p.version::text = b.ref->>'version' AND p.status = 'published')) AS withdrawn
+          SELECT 1 FROM result_publications p WHERE p.section_id::text = b.ref->>'section_id' AND p.term_no::text = b.ref->>'term_no' AND p.status = 'published'
+            AND (p.version::text = b.ref->>'version' OR EXISTS (SELECT 1 FROM message_batches u WHERE u.kind = 'result' AND u.ref->>'section_id' = p.section_id::text
+              AND u.ref->>'term_no' = p.term_no::text AND u.ref->>'version' = p.version::text AND u.ref->'unchanged' ? m.id::text)))) AS withdrawn,
+         (m.kind = 'result' AND EXISTS (SELECT 1 FROM messages n WHERE n.kind = 'result' AND n.student_id = m.student_id AND n.created_at > m.created_at AND n.status NOT IN ('skipped', 'cancelled')
+            AND split_part(n.idempotency_key, ':', 2) = split_part(m.idempotency_key, ':', 2) AND split_part(n.idempotency_key, ':', 3) = split_part(m.idempotency_key, ':', 3))) AS replaced
        FROM messages m JOIN message_batches b ON b.school_id = m.school_id AND b.id = m.batch_id WHERE m.id = $1::uuid FOR UPDATE OF m`, id))[0];
     if (!cur) throw ApiError.notFound('Message not found');
     if (cur.status !== 'failed') return { ok: false, reason: `Only a failed message can be retried (this one is ${cur.status})` };
     if (cur.withdrawn) return { ok: false, reason: 'These results were unpublished after this message was made. Send the results again instead' };
+    if (cur.replaced) return { ok: false, reason: 'A corrected result has been sent since this one' };
     const g = cur.guardian_id
       ? (await db.$queryRawUnsafe<{ number: string; opted: boolean }[]>(`SELECT whatsapp_number AS number, whatsapp_opt_in AS opted FROM guardians WHERE id = $1::uuid AND deleted_at IS NULL`, cur.guardian_id))[0]
       : undefined;

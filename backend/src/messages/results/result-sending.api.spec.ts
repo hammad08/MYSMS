@@ -7,6 +7,7 @@ import { mkApi } from '../../exams/testing/api-helpers';
 import { ExamFixture, seedExam } from '../../exams/testing/fixtures';
 import { PDF_STORAGE } from '../../pdf/storage/pdf-storage';
 import { MemoryPdfStorage } from '../../pdf/storage/memory-storage';
+import { META_CLIENT, MetaClient } from '../../whatsapp/meta/meta-client';
 import { OutboxWorker } from '../../whatsapp/outbox.worker';
 
 jest.setTimeout(180_000);
@@ -112,16 +113,85 @@ describe('sending results', () => {
     } finally { await sql(`UPDATE marks SET deleted_at = NULL`); }
   });
 
-  it('a corrected result goes out as a new message, and the old one can no longer leave', async () => {
+  const unpublish = (term_no = 1) => api.post('admin', '/exams/unpublish', { section_id: S.sectionA, term_no, reason: 'Wrong marks for one child' });
+  const setMark = (i: number, obtained: number, term = 1) => sql(`UPDATE marks SET obtained = $1 WHERE enrollment_id = $2 AND class_subject_id = $3 AND term_no = $4`, [obtained, fx.students[i].enrollmentId, fx.csMaths, term]);
+
+  const restore = async (i: number, obtained: number) => { await sql(`DELETE FROM result_publications`); await setMark(i, obtained); };
+
+  it('after a correction only the corrected child is sent again', async () => {
+    await send(); await worker.tick({ limit: 500 }); fake.reset();
+    await unpublish(); await setMark(4, 99);
+    try {
+      const p = await preview();
+      expect(p.counts).toMatchObject({ total: N, selectable: 1, already_sent: N - 1 });
+      expect(p.recipients[4]).toMatchObject({ selectable: true, blockers: [], last_status: 'sent', previous_send: 'different' });
+      expect(p.recipients[0]).toMatchObject({ selectable: false, blockers: ['already_sent'], last_status: 'sent', previous_send: 'same' });
+      const made = files.files.size;
+      expect((await send()).body).toMatchObject({ queued: 1, duplicates: N - 1 }); expect(files.files.size).toBe(made + 1);
+      await worker.tick({ limit: 500 });
+      expect(fake.sentMessages().map((m) => m.params[2])).toEqual(['Student 5']);
+      // Corrected back: the parent holds the wrong one now, so the first result goes out once more.
+      await unpublish(); await setMark(4, 44);
+      expect((await send()).body).toMatchObject({ queued: 1, duplicates: N - 1 });
+    } finally { await restore(4, 44); }
+  });
+
+  it('withdrawn results that had not reached a parent never leave, and go out again after publishing', async () => {
     await send();
     await sql(`UPDATE messages SET status = 'failed', error_code = 'INVALID_NUMBER' WHERE student_id = $1`, [kid(5)]);
-    expect((await api.post('admin', '/exams/unpublish', { section_id: S.sectionA, term_no: 1, reason: 'Wrong marks for one child' })).status).toBeLessThan(300);
-    expect((await sql(`SELECT count(*)::int AS n FROM messages WHERE status = 'cancelled' AND error_code = 'RESULT_WITHDRAWN'`))[0].n).toBe(N - 1);
+    await unpublish();
+    expect((await sql(`SELECT count(*)::int AS n FROM messages WHERE status = 'cancelled' AND error_code = 'RESULT_WITHDRAWN'`))[0].n).toBe(N);
     const old = (await messages()).find((m) => m.student_id === kid(5));
     expect((await api.post('admin', `/messages/${old.id}/retry`)).status).toBe(409);
     expect((await worker.tick({ limit: 500 })).sent).toBe(0);
     expect((await send()).body).toMatchObject({ queued: N, duplicates: 0 });
     expect((await worker.tick({ limit: 500 })).sent).toBe(N);
+  });
+
+  it('a result withdrawn during its send is not tried again when WhatsApp refuses it', async () => {
+    await send({ student_ids: [kid(0)] });
+    const meta = t.app.get<MetaClient>(META_CLIENT), real = meta.sendTemplate.bind(meta);
+    const spy = jest.spyOn(meta, 'sendTemplate').mockImplementationOnce(async (...a) => { await unpublish(); fake.failNext('server_error'); return real(...a); });
+    await worker.tick({ limit: 500 }); spy.mockRestore();
+    await sql(`UPDATE messages SET next_attempt_at = now() - interval '1 minute'`);
+    expect((await worker.tick({ limit: 500 })).claimed).toBe(0); expect(fake.sentMessages()).toHaveLength(0);
+    expect((await messages())[0]).toMatchObject({ status: 'cancelled', error_code: 'RESULT_WITHDRAWN' });
+  });
+
+  it('a send that failed can still be retried after publishing the same result again', async () => {
+    await send({ student_ids: [kid(0)] });
+    await sql(`UPDATE messages SET status = 'failed', error_code = 'DELIVERY_UNKNOWN', send_started_at = now()`);
+    const [m] = await messages();
+    await unpublish(); expect((await api.post('admin', `/messages/${m.id}/retry`)).status).toBe(409);
+    expect((await send({ student_ids: [kid(0)] })).body).toMatchObject({ queued: 0, duplicates: 1 }); // may have arrived, so only a person repeats it
+    expect((await api.post('admin', `/messages/${m.id}/retry`)).status).toBe(200);
+  });
+
+  it('a child who changes section is not sent the same result twice, and gets only the newer one', async () => {
+    const move = (section: string) => sql(`UPDATE enrollments SET section_id = $1 WHERE id = $2`, [section, fx.students[7].enrollmentId]);
+    await send(); await sql(`DELETE FROM messages WHERE student_id <> $1`, [kid(7)]);
+    await move(S.sectionB);
+    try {
+      const inB = { section_id: S.sectionB };
+      expect((await preview(inB)).recipients[0].previous_send).toBe('same');
+      expect((await send(inB)).body).toMatchObject({ queued: 0, duplicates: 1 });
+      await api.post('admin', '/exams/unpublish', { ...inB, term_no: 1, reason: 'Wrong marks' }); await setMark(7, 90);
+      expect((await send(inB)).body.queued).toBe(1);
+      await worker.tick({ limit: 500 });
+      expect(fake.sentMessages().map((m) => m.params[6])).toEqual(['73.50%']); // the one still waiting from section A was replaced
+    } finally { await move(S.sectionA); await restore(7, 47); }
+  });
+
+  it('Term 3 locks the terms it adds up, so it never goes out with old marks', async () => {
+    await send({ term_no: 3, student_ids: [kid(0)] });
+    for (const term of [1, 2, 3]) expect((await preview({ term_no: term })).locked).toBe(true);
+    const r = await unpublish(1); expect(r.status).toBe(409); expect(r.body.error.message).toContain('Term 3');
+    await unpublish(3); expect((await unpublish(1)).status).toBeLessThan(300); await setMark(0, 100);
+    try {
+      expect((await send({ term_no: 3, student_ids: [kid(0)] })).body.queued).toBe(1);
+      await worker.tick({ limit: 500 });
+      expect(fake.sentMessages().map((m) => m.params[6])).toEqual(['55.00%']);
+    } finally { await restore(0, 40); }
   });
 
   it('sends the three-term result for Term 3, in Urdu where the family prefers it', async () => {

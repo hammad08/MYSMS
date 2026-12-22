@@ -82,6 +82,7 @@ export class MarksService {
   private async save(sectionId: string, termNo: 1 | 2 | 3, entries: MarkEntryDto[], clientUpdatedAt?: Date): Promise<MarksSaveResult> {
     const allowed = await this.allowedSubjects(sectionId);
     return this.tx.run(async (db) => {
+      await this.publications.lockSection(db, sectionId, 'shared');
       const sec = await loadSection(db, sectionId);
       if (await this.publications.isPublished(db, sectionId, termNo)) throw locked(`Term ${termNo} results are published, so marks are locked. An admin must unpublish them first.`);
       const subjectOf = new Map(sec.subjects.map((s) => [s.classSubjectId, s]));

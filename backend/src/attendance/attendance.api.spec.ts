@@ -224,6 +224,8 @@ describe('reports', () => {
     expect(m.days_taken).toBe(4); expect(m.rows[1].unmarked).toBe(4); // saved days without an entry are shown, not hidden
     expect(m.rows[0]).toEqual({ student_id: kid(0).studentId, name: 'Student 1', roll_no: 1, present: 1, absent: 1, late: 1, leave: 1, unmarked: 0, percentage: '66.67' });
     expect(m.rows[1].percentage).toBeNull();
+    await sql(`INSERT INTO attendance(school_id, enrollment_id, section_id, date, status, source, marked_at, marked_by) VALUES ($1,$2,$3,'2026-12-01','present','manual',now(),$4)`, [A.schoolId, kid(1).enrollmentId, A.sectionB, A.adminUserId]);
+    expect((await as('teacher', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-12`)).body.rows[1].unmarked).toBe(3); // marked in section B that day, before moving here
     const s = await as('teacher', 'get', `/attendance/student/${kid(0).studentId}?from=2026-11-01&to=2026-12-31`);
     expect(s.body).toMatchObject({ days_taken: 5, present: 1, absent: 2, late: 1, leave: 1, percentage: '50.00' });
     const csv = await as('teacher', 'get', `/attendance/student/${kid(0).studentId}.csv?from=2026-12-01&to=2026-12-31`);

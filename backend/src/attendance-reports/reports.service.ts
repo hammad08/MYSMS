@@ -74,9 +74,15 @@ export class AttendanceReportsService {
       const rows = days.length ? await db.attendance.findMany({ where: { sectionId, date: { in: days } }, select: { enrollmentId: true, status: true } }) : [];
       const rolls = await this.rolls(db, rows, sec.students), byChild = new Map<string, { status: string }[]>();
       for (const r of rows) byChild.set(r.enrollmentId, [...(byChild.get(r.enrollmentId) ?? []), r]);
-      // Saved days since the child joined that have no entry for them. They are not in the percentage, so they are shown.
       const joined = new Map(sec.students.map((s) => [s.enrollmentId, schoolDate(s.enrolledAt)]));
-      const unmarked = (id: string) => (joined.has(id) ? Math.max(0, days.filter((d) => fromDb(d) >= joined.get(id)!).length - (byChild.get(id)?.length ?? 0)) : 0);
+      // A day the child was marked in another section, before moving here, is not missing.
+      const elsewhere = new Map<string, number>();
+      if (days.length) {
+        const others = await db.attendance.findMany({ where: { sectionId: { not: sectionId }, enrollmentId: { in: [...joined.keys()] }, date: { in: days } }, select: { enrollmentId: true, date: true } });
+        for (const o of others) if (fromDb(o.date) >= joined.get(o.enrollmentId)!) elsewhere.set(o.enrollmentId, (elsewhere.get(o.enrollmentId) ?? 0) + 1);
+      }
+      // Saved days since the child joined that have no entry for them. They are not in the percentage, so they are shown.
+      const unmarked = (id: string) => (joined.has(id) ? Math.max(0, days.filter((d) => fromDb(d) >= joined.get(id)!).length - (byChild.get(id)?.length ?? 0) - (elsewhere.get(id) ?? 0)) : 0);
       const list = [...rolls].map(([id, s]) => { const c = countOf(byChild.get(id) ?? []); return { student_id: s.studentId, name: s.name, roll_no: s.roll, ...c, unmarked: unmarked(id), percentage: percentage(c) }; });
       list.sort((a, b) => (a.roll_no ?? Infinity) - (b.roll_no ?? Infinity) || a.name.localeCompare(b.name));
       return { admissionNos: new Map([...rolls.values()].map((s) => [s.studentId, s.admissionNo])), report: { section_id: sectionId, month, days_taken: days.length, rows: list } };

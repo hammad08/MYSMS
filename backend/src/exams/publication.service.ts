@@ -21,7 +21,7 @@ export interface LockArgs {
 /**
  * Publishing a section's term: locks the marks (database trigger plus service checks) and freezes the grading scheme in use.
  * History is kept in result_publications: unpublishing marks the row 'superseded' with the reason and opens a new draft row with
- * version + 1, so a corrected result is a new version and never a duplicate of what was already sent.
+ * version + 1. Term 3 published implies Terms 1 and 2 published, because its result is made from their marks.
  */
 @Injectable()
 export class PublicationService {
@@ -33,6 +33,16 @@ export class PublicationService {
   /** The current row (draft or published) of a section's term, or null when it was never touched. */
   current(db: Tx, sectionId: string, termNo: number) {
     return db.resultPublication.findFirst({ where: { sectionId, termNo, status: { in: ['draft', 'published'] } } });
+  }
+
+  /**
+   * Makes publishing, unpublishing, sending and marks entry of one section wait for each other until the transaction ends. Marks
+   * entry takes it shared, so teachers never wait for one another. Take it before reading anything the decision depends on.
+   */
+  async lockSection(db: Tx, sectionId: string, mode: 'exclusive' | 'shared' = 'exclusive'): Promise<void> {
+    const key = `publication:${sectionId}`;
+    if (mode === 'shared') await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtext(${key}))`;
+    else await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))`;
   }
 
   async isPublished(db: Tx, sectionId: string, termNo: number): Promise<boolean> {
@@ -70,17 +80,21 @@ export class PublicationService {
     return this.tx.run(async (db) => {
       const schoolId = this.ctx.auth!.schoolId!;
       const actor = this.callerActor();
+      await this.lockSection(db, sectionId);
       const cur = await this.current(db, sectionId, termNo);
       if (!cur || cur.status !== 'published') {
         if (!(await db.section.findFirst({ where: { id: sectionId, deletedAt: null }, select: { id: true } }))) throw ApiError.notFound('Section not found');
         throw ApiError.conflict('This term is not published');
       }
+      if (termNo !== 3 && (await this.isPublished(db, sectionId, 3))) throw ApiError.conflict(`Unpublish Term 3 first: its result adds up all three terms, so changing Term ${termNo} would change it`);
       const now = new Date();
       await db.resultPublication.update({ where: { id: cur.id }, data: { status: 'superseded', unpublishedAt: now, unpublishedBy: actor.id, unpublishedByName: actor.name, unpublishReason: reason.trim() } });
       const next = await db.resultPublication.create({ data: { schoolId, sectionId, termNo, version: cur.version + 1, status: 'draft' } });
-      // Reports still waiting to go out carry the old marks. The worker re-checks the status before each send, so these never leave.
-      const withdrawn = await db.$executeRaw`UPDATE messages m SET status = 'cancelled', error_code = 'RESULT_WITHDRAWN' FROM message_batches b
-        WHERE b.school_id = m.school_id AND b.id = m.batch_id AND m.kind = 'result' AND m.status = 'pending' AND m.send_started_at IS NULL
+      // Reports not yet with the parent carry the old marks, so none may leave or be retried. One that is on its way to WhatsApp
+      // right now keeps its marker: the worker records it as sent, or, if WhatsApp refuses it, leaves it cancelled.
+      const withdrawn = await db.$executeRaw`UPDATE messages m SET status = 'cancelled', error_code = 'RESULT_WITHDRAWN',
+          send_started_at = CASE WHEN m.status = 'failed' THEN NULL ELSE m.send_started_at END FROM message_batches b
+        WHERE b.school_id = m.school_id AND b.id = m.batch_id AND m.kind = 'result' AND (m.status = 'pending' OR (m.status = 'failed' AND m.error_code IS DISTINCT FROM 'DELIVERY_UNKNOWN'))
           AND b.ref->>'section_id' = ${sectionId} AND b.ref->>'term_no' = ${String(termNo)}`;
       await this.audit.log('results.unpublish', 'result_publication', cur.id, { before: { status: 'published', version: cur.version }, after: { status: 'draft', version: next.version, section_id: sectionId, term_no: termNo, messages_cancelled: withdrawn }, reason: reason.trim() });
       return this.view(next, (await this.completeness(db, sectionId, termNo)).missing.length === 0);
@@ -91,7 +105,7 @@ export class PublicationService {
   /**
    * Sending locks results: call this inside the send transaction before queuing messages for a section's term. It publishes the
    * term if it is not yet published (same checks as POST /exams/publish: every cell has a mark or ABS, else 422 incomplete_results)
-   * and does nothing when it already is. Returns the publication, whose `version` belongs in the message idempotency key.
+   * and does nothing when it already is. Term 3 adds up all three terms, so publishing it also publishes (locks) Terms 1 and 2. Returns the publication, with its version.
    */
   lockOnSend(db: Tx, args: LockArgs): Promise<PublicationStatusView> {
     return this.publishIn(db, { sectionId: args.sectionId, termNo: args.termNo, schoolId: args.schoolId ?? this.ctx.auth?.schoolId ?? '', actor: args.actor ?? this.callerActor(), source: 'send' });
@@ -107,6 +121,8 @@ export class PublicationService {
 
   private async publishIn(db: Tx, a: { sectionId: string; termNo: TermNo; schoolId: string; actor: Actor; source: 'admin' | 'send' }): Promise<PublicationStatusView> {
     if (!a.schoolId) throw new Error('publish needs a school id');
+    await this.lockSection(db, a.sectionId);
+    if (a.termNo === 3) for (const termNo of [1, 2] as const) await this.publishIn(db, { ...a, termNo });
     const cur = await this.current(db, a.sectionId, a.termNo);
     if (cur?.status === 'published') return this.view(cur, true);
     const c = await this.completeness(db, a.sectionId, a.termNo);

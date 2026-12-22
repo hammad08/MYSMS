@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 579 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 584 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -18,7 +18,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
 
 ## In review
-- SN1 send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, corrected results as new messages. Tested with 30 children against a fake Meta server, not the real one.
+- SN1 send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
@@ -37,7 +37,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 3. CNIC: admins see it masked only; no reveal-once endpoint. Teacher account creation allows temporary password or invite, but the invite email is not actually sent yet (needs a real call in `src/auth`).
 4. `openapi.yaml` is missing fields added by ST1 (restore, opted_in_at, deleted_at), BD2 (updated_by_name, complete, missing_subjects) and the batch-cancel route from BD3.
 5. Gate accounts are refused `/me`, `/auth/logout` and `/qr/public-key`, so a gate phone cannot check a signature while offline; the server checks every card when it syncs. Decide in the Android gate task whether to open `/qr/public-key` to it.
-6. A marks save racing a publish returns 500 instead of 409.
+6. Publishing or sending Term 3 also locks Terms 1 and 2, and Term 3 must be unpublished before them.
 7. A WhatsApp send whose answer is lost is no longer repeated (migration 0011). It shows as failed with `DELIVERY_UNKNOWN` until Meta's webhook corrects it or an admin retries that one message. The app screens must explain this code.
 8. Bad-signature webhook with invalid JSON returns 400 instead of 401 (body parser runs first).
 9. `create-school` does not seed the grading scheme; it is created on first use.
