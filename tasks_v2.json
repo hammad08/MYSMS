@@ -37,7 +37,7 @@
    "needs_emulator": false,
    "acceptance": "Supabase URL, anon, service and JWT secret handed over; Meta business verified; templates submitted; template approval status known",
    "status": "todo",
-   "assignee": null
+   "assignee": "owner"
   },
   {
    "id": "QA5",
@@ -49,7 +49,7 @@
    "est_hours": 4,
    "needs_emulator": false,
    "acceptance": "Each of 8 templates has final text, sample values and variable order matching the design",
-   "status": "todo",
+   "status": "done",
    "assignee": null
   },
   {
@@ -62,7 +62,7 @@
    "est_hours": 6,
    "needs_emulator": false,
    "acceptance": "Lints clean; ENDPOINTS.md index",
-   "status": "todo",
+   "status": "done",
    "assignee": null
   },
   {
@@ -75,7 +75,7 @@
    "est_hours": 10,
    "needs_emulator": false,
    "acceptance": "30 DB tests pass",
-   "status": "todo",
+   "status": "done",
    "assignee": null
   },
   {
@@ -90,7 +90,7 @@
    "est_hours": 10,
    "needs_emulator": false,
    "acceptance": "82 tests pass",
-   "status": "todo",
+   "status": "done",
    "assignee": null
   },
   {
@@ -105,7 +105,7 @@
    "est_hours": 18,
    "needs_emulator": false,
    "acceptance": "Teacher sees only assigned sections; can_send flag enforced by a guard for later tasks; gate role reaches only scan and sync routes; audit append-only with masked phones",
-   "status": "todo",
+   "status": "done",
    "assignee": null
   },
   {
@@ -120,7 +120,7 @@
    "est_hours": 14,
    "needs_emulator": false,
    "acceptance": "CNIC never returned to teachers or logs; concurrent creates never duplicate an admission number; RLS tests",
-   "status": "todo",
+   "status": "done",
    "assignee": null
   },
   {
@@ -135,7 +135,7 @@
    "est_hours": 27,
    "needs_emulator": false,
    "acceptance": "Matches independent Python check on random cases; locked marks reject edits; teacher scope enforced; incomplete result never final",
-   "status": "todo",
+   "status": "done",
    "assignee": null
   },
   {
@@ -150,7 +150,7 @@
    "est_hours": 25,
    "needs_emulator": false,
    "acceptance": "Two workers never send the same row; duplicate request creates no second message; STOP blocks later sends; bad signature rejected before parsing",
-   "status": "todo",
+   "status": "done",
    "assignee": null
   },
   {
@@ -341,7 +341,7 @@
    "est_hours": 5,
    "needs_emulator": false,
    "acceptance": "Guide covers Supabase keys, JWT secret, app_api role and hosting variables",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {
@@ -356,8 +356,9 @@
    "est_hours": 5,
    "needs_emulator": true,
    "acceptance": "Typed models for every endpoint; mock serves all",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN2",
@@ -371,8 +372,9 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "Login works against mock; offline queue survives restart",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN3",
@@ -386,8 +388,9 @@
    "est_hours": 8,
    "needs_emulator": true,
    "acceptance": "Matches UI spec; teachers see only allowed tiles",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN4",
@@ -402,8 +405,9 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "No CNIC for teachers; consent never pre-ticked",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN5",
@@ -418,8 +422,9 @@
    "est_hours": 14,
    "needs_emulator": true,
    "acceptance": "Scan works offline and syncs; Absent only after teacher saves",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN6",
@@ -434,8 +439,9 @@
    "est_hours": 14,
    "needs_emulator": true,
    "acceptance": "Autosave needs network and says so; locked marks read-only",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN7",
@@ -451,8 +457,9 @@
    "est_hours": 12,
    "needs_emulator": true,
    "acceptance": "Preview shows counts and skipped reasons",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN8",
@@ -467,8 +474,9 @@
    "est_hours": 8,
    "needs_emulator": true,
    "acceptance": "Teacher sees own sections only",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN9",
@@ -483,8 +491,9 @@
    "est_hours": 7,
    "needs_emulator": true,
    "acceptance": "Secrets never shown",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
   {
    "id": "AN10",
@@ -503,8 +512,9 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "All pilot flows pass on an emulator",
-   "status": "todo",
-   "assignee": null
+   "status": "blocked",
+   "assignee": null,
+   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   }
  ]
 }
