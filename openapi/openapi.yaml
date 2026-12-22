@@ -8933,6 +8933,7 @@ components:
           format: date
         entries:
           type: array
+          minItems: 1
           items:
             $ref: '#/components/schemas/ManualItem'
       additionalProperties: false
@@ -9069,10 +9070,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AttendanceEntry'
+        unmarked:
+          type: integer
+          description: Children of the section still without an entry for the day.
       additionalProperties: false
       required:
       - saved
       - duplicates
+      - unmarked
     CorrectionRequest:
       type: object
       properties:
@@ -9106,9 +9111,13 @@ components:
               student:
                 $ref: '#/components/schemas/StudentSummary'
               proposed_status:
-                type: string
+                description: What confirm saves when no decision is sent. Null for a child who joined after a saved day; staff must choose.
+                type:
+                - string
+                - 'null'
                 enum:
                 - absent
+                - null
             additionalProperties: false
             required:
             - student
@@ -9151,7 +9160,7 @@ components:
       - section_id
       - date
       - decisions
-      description: Teacher confirms unscanned students (default absent, or late/leave).
+      description: Teacher confirms unscanned students. Children without a decision get their proposed_status.
     AttendanceConflict:
       type: object
       properties:
@@ -9277,6 +9286,9 @@ components:
                 type: integer
               leave:
                 type: integer
+              unmarked:
+                type: integer
+                description: Saved days since the child joined without an entry. Not in the percentage.
               percentage:
                 oneOf:
                 - $ref: '#/components/schemas/Decimal'
@@ -9290,6 +9302,7 @@ components:
             - absent
             - late
             - leave
+            - unmarked
             - percentage
       additionalProperties: false
       required:

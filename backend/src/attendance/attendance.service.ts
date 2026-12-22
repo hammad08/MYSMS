@@ -71,33 +71,41 @@ export class AttendanceService {
   }
 
   /**
-   * After scanning: everyone without an entry becomes absent unless staff chose otherwise. When the day was saved before, only the
-   * children named in `decisions` are added, so a child admitted later is not made absent for days before they came.
+   * After scanning: everyone without an entry gets the status staff chose, else the one the review proposed (see `proposal`).
    */
   async confirm(b: ConfirmDto) {
     await this.scope.assertSection(b.section_id);
-    return this.tx.run((db) => this.saveDay(db, b.section_id, b.date, async (roster) => {
+    return this.tx.run((db) => this.saveDay(db, b.section_id, b.date, async (roster, students) => {
       this.assertInSection(b.decisions, roster, 'decisions');
       const chosen = new Map(b.decisions.map((d) => [d.student_id, d.status]));
       const savedBefore = await this.isSaved(db, b.section_id, b.date);
       const marked = new Set((await db.attendance.findMany({ where: { enrollmentId: { in: [...roster.values()] }, date: toDb(b.date) }, select: { enrollmentId: true } })).map((r) => r.enrollmentId));
-      return [...roster].flatMap(([studentId, enrollmentId]) => {
-        const status: Status | undefined = chosen.get(studentId) ?? (savedBefore || marked.has(enrollmentId) ? undefined : 'absent');
-        return status ? [{ student_id: studentId, status, client_uuid: randomUUID() }] : [];
+      return students.flatMap((s) => {
+        const status = chosen.get(s.studentId) ?? (marked.has(s.enrollmentId) ? null : this.proposal(s, b.date, savedBefore));
+        return status ? [{ student_id: s.studentId, status, client_uuid: randomUUID() }] : [];
       });
     }, false)); // A child scanned while staff were looking at the list keeps the scan; that is not a disagreement to report.
   }
 
+  /**
+   * Absent, for a child without an entry. The exception is a child who joined the section after a day that is already saved: they
+   * were not there to be absent, so staff must choose (null). On a day nobody has saved yet the joining date is not used, because a
+   * school may enter its students first and older attendance afterwards.
+   */
+  private proposal(s: { enrolledAt: Date }, date: string, saved: boolean): 'absent' | null {
+    return saved && schoolDate(s.enrolledAt) > date ? null : 'absent';
+  }
+
   private async saveDay(
     db: Tx, sectionId: string, date: string,
-    pick: (roster: Map<string, string>) => Promise<{ student_id: string; status: Status; client_uuid: string }[]>, recordConflicts: boolean,
+    pick: (roster: Map<string, string>, students: { studentId: string; enrollmentId: string; enrolledAt: Date }[]) => Promise<{ student_id: string; status: Status; client_uuid: string }[]>, recordConflicts: boolean,
   ) {
     const sec = await loadSection(db, sectionId);
     const year = (await db.academicYear.findFirst({ where: { id: sec.academicYearId } }))!;
     const problem = dayProblem(date, this.rules(await this.settings(db), { sessionStart: day(year.startDate), sessionEnd: day(year.endDate) }));
     if (problem) throw ApiError.validation([dayError(problem)]);
     const roster = new Map(sec.students.map((s) => [s.studentId, s.enrollmentId]));
-    const chosen = await pick(roster), at = this.now();
+    const chosen = await pick(roster, sec.students), at = this.now();
     const placed = await placeEntries(db, this.actor, chosen.map((c): NewEntry => ({ clientUuid: c.client_uuid, enrollmentId: roster.get(c.student_id)!, sectionId, date, status: c.status, source: 'manual', markedAt: at })), { recordConflicts });
     if (placed.some((p) => p.kind === 'reused_id')) throw ApiError.validation([{ field: 'entries', code: 'reused', message: 'A client_uuid was already used for another entry' }]);
     await this.markSaved(db, [{ sectionId, date }]);
@@ -105,7 +113,9 @@ export class AttendanceService {
     const kept = placed.flatMap((p) => (p.kind === 'duplicate' || p.kind === 'conflict' ? [p.row] : []));
     await this.audit.log('attendance.save', 'section', sectionId, { after: { date, saved, already_marked: kept.length } });
     const views = await entryViews(db, kept);
-    return { saved, duplicates: kept.map((r) => views.get(r.id)!) };
+    // Children left without any entry. Reports cannot count them, so the app shows this number.
+    const unmarked = roster.size - (await db.attendance.count({ where: { enrollmentId: { in: [...roster.values()] }, date: toDb(date) } }));
+    return { saved, duplicates: kept.map((r) => views.get(r.id)!), unmarked };
   }
 
   private assertInSection(items: { student_id: string }[], roster: Map<string, string>, field: string) {
@@ -127,12 +137,12 @@ export class AttendanceService {
       const sec = await loadSection(db, sectionId);
       const ids = sec.students.map((s) => s.enrollmentId);
       const rows = await db.attendance.findMany({ where: { date: toDb(date), OR: [{ sectionId }, { enrollmentId: { in: ids } }] }, orderBy: [{ markedAt: 'asc' }, { id: 'asc' }] });
-      const marked = new Set(rows.map((r) => r.enrollmentId)), views = await entryViews(db, rows);
+      const marked = new Set(rows.map((r) => r.enrollmentId)), views = await entryViews(db, rows), saved = await this.isSaved(db, sectionId, date);
       return {
-        section_id: sectionId, date, scanned: rows.map((r) => views.get(r.id)!), saved: await this.isSaved(db, sectionId, date),
+        section_id: sectionId, date, scanned: rows.map((r) => views.get(r.id)!), saved,
         unscanned: sec.students.filter((s) => !marked.has(s.enrollmentId)).map((s) => ({
           student: summaryView({ ...s, id: s.studentId }, { id: s.enrollmentId, session_id: sec.academicYearId, class_id: sec.classId, class_name: sec.className, section_id: sectionId, section_name: sec.sectionName, roll_no: s.rollNo }),
-          proposed_status: 'absent' as const,
+          proposed_status: this.proposal(s, date, saved),
         })),
       };
     });
@@ -146,11 +156,21 @@ export class AttendanceService {
       const conflict: { client_uuid: string; existing: unknown; submitted_status: Status; reason: string }[] = [];
       const refuse = (i: SyncItemDto, reason: string) => { conflict.push({ client_uuid: i.client_uuid, existing: null, submitted_status: i.status, reason }); };
 
-      const withToken = b.entries.filter((i) => i.token !== undefined);
+      // Entries that arrived before are answered first: the card may have been replaced or the child moved since, but the entry is stored.
+      const known = new Map((await db.attendance.findMany({ where: { clientUuid: { in: b.entries.map((i) => i.client_uuid) } } })).map((r) => [r.clientUuid, r]));
+      const owner = new Map((await db.enrollment.findMany({ where: { id: { in: [...known.values()].map((r) => r.enrollmentId) } }, select: { id: true, studentId: true } })).map((e) => [e.id, e.studentId]));
+      const fresh = b.entries.filter((i) => {
+        const r = known.get(i.client_uuid);
+        if (!r || owner.get(r.enrollmentId) !== i.student_id || day(r.date) !== i.date) return true;
+        duplicate.push({ client_uuid: i.client_uuid, id: r.id, reason: 'same_client_uuid' });
+        return false;
+      });
+
+      const withToken = fresh.filter((i) => i.token !== undefined);
       const checks = new Map((await this.qr.check(db, withToken.map((i) => i.token!))).map((c, k) => [withToken[k], c]));
-      const students = await this.enrolled(db, [...new Set(b.entries.map((i) => i.student_id))]);
+      const students = await this.enrolled(db, [...new Set(fresh.map((i) => i.student_id))]);
       const s = await this.settings(db), good: { item: SyncItemDto; entry: NewEntry }[] = [];
-      for (const i of b.entries) {
+      for (const i of fresh) {
         const at = new Date(i.recorded_at), e = students.get(i.student_id), card = checks.get(i);
         if (this.isGate && (i.source !== 'qr' || !card)) { refuse(i, 'gate_scans_only'); continue; }
         if (card && !card.ok) { refuse(i, card.reason); continue; }

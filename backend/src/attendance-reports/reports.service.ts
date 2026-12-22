@@ -74,7 +74,10 @@ export class AttendanceReportsService {
       const rows = days.length ? await db.attendance.findMany({ where: { sectionId, date: { in: days } }, select: { enrollmentId: true, status: true } }) : [];
       const rolls = await this.rolls(db, rows, sec.students), byChild = new Map<string, { status: string }[]>();
       for (const r of rows) byChild.set(r.enrollmentId, [...(byChild.get(r.enrollmentId) ?? []), r]);
-      const list = [...rolls].map(([id, s]) => { const c = countOf(byChild.get(id) ?? []); return { student_id: s.studentId, name: s.name, roll_no: s.roll, ...c, percentage: percentage(c) }; });
+      // Saved days since the child joined that have no entry for them. They are not in the percentage, so they are shown.
+      const joined = new Map(sec.students.map((s) => [s.enrollmentId, schoolDate(s.enrolledAt)]));
+      const unmarked = (id: string) => (joined.has(id) ? Math.max(0, days.filter((d) => fromDb(d) >= joined.get(id)!).length - (byChild.get(id)?.length ?? 0)) : 0);
+      const list = [...rolls].map(([id, s]) => { const c = countOf(byChild.get(id) ?? []); return { student_id: s.studentId, name: s.name, roll_no: s.roll, ...c, unmarked: unmarked(id), percentage: percentage(c) }; });
       list.sort((a, b) => (a.roll_no ?? Infinity) - (b.roll_no ?? Infinity) || a.name.localeCompare(b.name));
       return { admissionNos: new Map([...rolls.values()].map((s) => [s.studentId, s.admissionNo])), report: { section_id: sectionId, month, days_taken: days.length, rows: list } };
     });
@@ -82,8 +85,8 @@ export class AttendanceReportsService {
 
   async monthlyCsv(sectionId: string, month: string) {
     const { report: r, admissionNos } = await this.loadMonthly(sectionId, month);
-    return toCsv(['Roll no', 'Admission no', 'Name', 'Month', 'Days taken', 'Present', 'Absent', 'Late', 'Leave', 'Attendance %'],
-      r.rows.map((s) => [s.roll_no, admissionNos.get(s.student_id), s.name, month, r.days_taken, s.present, s.absent, s.late, s.leave, s.percentage]));
+    return toCsv(['Roll no', 'Admission no', 'Name', 'Month', 'Days taken', 'Present', 'Absent', 'Late', 'Leave', 'Not marked', 'Attendance %'],
+      r.rows.map((s) => [s.roll_no, admissionNos.get(s.student_id), s.name, month, r.days_taken, s.present, s.absent, s.late, s.leave, s.unmarked, s.percentage]));
   }
 
   /** From the start of the current session to today unless asked otherwise. */

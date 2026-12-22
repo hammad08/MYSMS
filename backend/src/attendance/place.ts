@@ -70,8 +70,12 @@ export async function placeEntries(db: Tx, actor: Actor, items: NewEntry[], opts
     return { kind: 'conflict', row: day };
   });
   if (opts.recordConflicts && conflicts.length) {
+    // The same disagreement is listed once while it is open, however often a form is saved again.
+    const key = (attendanceId: string, status: string, source: string) => `${attendanceId}:${status}:${source}`;
+    const open = new Set((await db.attendanceConflict.findMany({ where: { attendanceId: { in: conflicts.map((c) => c.row.id) }, resolvedAt: null } })).map((c) => key(c.attendanceId, c.rejectedStatus, c.rejectedSource)));
+    const unseen = conflicts.filter(({ it, row }) => { const k = key(row.id, it.status, it.source); return !open.has(k) && !!open.add(k); });
     await db.attendanceConflict.createMany({
-      data: conflicts.map(({ it, row }) => ({
+      data: unseen.map(({ it, row }) => ({
         schoolId: actor.schoolId, attendanceId: row.id, clientUuid: it.clientUuid, rejectedStatus: it.status, rejectedSource: it.source, rejectedAt: it.markedAt, rejectedBy: actor.userId,
       })),
       skipDuplicates: true,
