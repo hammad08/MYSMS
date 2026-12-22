@@ -13,12 +13,17 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install --no-audit
-      - run: npx prisma validate
+          node-version: 22 # same as backend/Dockerfile
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --no-audit
+      # The app uses the split schema in prisma/schema; prisma/schema.prisma belongs to the first build.
+      - run: npx prisma validate --schema prisma/schema
         env:
           DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
-      - run: npx prisma generate
+      - run: npm run prisma:generate:v2
       - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
+      - run: npm run test:db
       - run: npm run build

@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 485 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 494 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -12,7 +12,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | ST1 | Students, guardians, CNIC encryption, admission numbers (migration 0003) |
 | BD1 | Schools, academic structure, staff, `can_send` flag, gate role, settings, audit log, create-school script (migration 0010) |
 | BD2 | Grading, exams, marks, publish/unpublish locking, results engine (migrations 0005, 0006) |
-| BD3 | WhatsApp: platform config, templates, Postgres queue, worker, webhook with STOP (migration 0009) |
+| BD3 | WhatsApp: platform config, templates, Postgres queue, worker, webhook with STOP (migrations 0009, 0011) |
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
 
 ## In review
@@ -36,7 +36,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 4. `openapi.yaml` is missing fields added by ST1 (restore, opted_in_at, deleted_at), BD2 (updated_by_name, complete, missing_subjects) and the batch-cancel route from BD3.
 5. Gate accounts are refused `/me`, `/auth/logout` and `/qr/public-key`; BD4 must add `gate` to scan and sync routes.
 6. A marks save racing a publish returns 500 instead of 409.
-7. A WhatsApp message can be sent twice if the worker dies after Meta accepts it and before the row is updated.
+7. A WhatsApp send whose answer is lost is no longer repeated (migration 0011). It shows as failed with `DELIVERY_UNKNOWN` until Meta's webhook corrects it or an admin retries that one message. The app screens must explain this code.
 8. Bad-signature webhook with invalid JSON returns 400 instead of 401 (body parser runs first).
 9. `create-school` does not seed the grading scheme; it is created on first use.
 10. Migration numbers 0004, 0007, 0008 are reserved and missing for now; the test harness allows gaps.

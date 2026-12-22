@@ -1,6 +1,6 @@
 # WhatsApp core (task BD3)
 
-Tables (migration `0009_outbox.sql`): `whatsapp_platform_config` (one row, encrypted secrets, `send_rate_per_sec`), `whatsapp_templates` (4 names x en/ur, seeded as drafts), `message_batches`, `messages` (the queue).
+Tables (migrations `0009_outbox.sql`, `0011_outbox_send_marker.sql`): `whatsapp_platform_config` (one row, encrypted secrets, `send_rate_per_sec`), `whatsapp_templates` (4 names x en/ur, seeded as drafts), `message_batches`, `messages` (the queue).
 
 ## Sending (other tasks)
 `EnqueueService.enqueue({ kind: 'result'|'notice'|'diary', label?, ref?, items }, { db?, schoolId? })` inside the caller's transaction. Item: `{ studentId, idempotencyKey, templateName, language, variables[], media?: { ref, filename } }`.
@@ -11,7 +11,9 @@ Returns `{ batch_id, queued, skipped, duplicates, items[{ student_id, status: qu
 - Templates with a document header need `media.ref`, a private storage path. The storage task must call `MediaLoaderRegistry.register({ load(ref, { schoolId }) => { data, mimeType } })`; the worker uploads it to Meta once per `ref` and reuses the media id for the other rows.
 
 ## Worker
-`OutboxWorker.tick()` claims due rows (`FOR UPDATE SKIP LOCKED`, lease 5 min), sends, writes the outcome. Timer starts with the API unless `NODE_ENV=test` or `WHATSAPP_WORKER=off`. Retries: 3 after the first attempt (1, 5, 15 minutes); permanent errors fail at once and wait for `POST /messages/{id}/retry`. `WHATSAPP_GRAPH_BASE_URL` overrides the Graph host (tests point it at `test/fake-meta`).
+`OutboxWorker.tick()` claims due rows (`FOR UPDATE SKIP LOCKED`, lease 5 min), sends, writes the outcome. Timer starts with the API unless `NODE_ENV=test` or `WHATSAPP_WORKER=off`. Retries: 3 after the first attempt (1, 5, 15 minutes), only when Meta clearly did not take the message; permanent errors fail at once and wait for `POST /messages/{id}/retry`. `WHATSAPP_GRAPH_BASE_URL` overrides the Graph host (tests point it at `test/fake-meta`).
+
+**No double sends.** The worker marks a row (`send_started_at`) just before calling Meta and never claims a marked row again. If the answer is lost (timeout, dropped connection, gateway error, crash) the row becomes `failed` with `DELIVERY_UNKNOWN`. Bulk `retry-failed` leaves it out; an admin can still retry that one message. Meta echoes `send_token` in its status webhooks (`biz_opaque_callback_data`), which corrects the row if the message did go out.
 
 ## Routes
 `/platform/whatsapp/config|templates...` (super admin), `/messages`, `/messages/batches`, `/messages/batches/{id}`, `/messages/{id}/retry|cancel`, `/messages/batches/{id}/retry-failed`, plus added `POST /messages/batches/{id}/cancel` (admin), `GET|POST /webhooks/whatsapp` (public, signature / verify token).

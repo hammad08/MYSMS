@@ -42,8 +42,19 @@ describe('HttpMetaClient against the fake', () => {
   it('reads Retry-After on a rate limit and treats an unreachable server as retryable', async () => {
     fake.failNext('rate_limit');
     expect(await send().catch((x) => x)).toMatchObject({ retryAfterMs: 1000 });
-    const dead = new HttpMetaClient({ baseUrl: 'http://127.0.0.1:1', timeoutMs: 500 });
+    const gone = await FakeMeta.start(); await gone.stop(); // a port nobody listens on: connection refused, so nothing was sent
+    const dead = new HttpMetaClient({ baseUrl: gone.url, timeoutMs: 500 });
     expect(await dead.sendTemplate(creds, { to: '+923001234567', templateName: 'x', language: 'en', variables: [] }).catch((x) => x)).toMatchObject({ code: 'NETWORK_ERROR', retryable: true });
+  });
+});
+
+describe('a send whose answer is lost', () => {
+  it.each(['dropped', 'hang', 'bad_gateway', 'no_id'] as const)('%s is DELIVERY_UNKNOWN and not retryable, because Meta may have accepted it', async (kind) => {
+    const quick = new HttpMetaClient({ baseUrl: fake.url, timeoutMs: 300 });
+    fake.loseNextAnswer(kind);
+    const e = await quick.sendTemplate(creds, { to: '+923001234567', templateName: 'x', language: 'en', variables: [] }).catch((x) => x);
+    expect(e).toMatchObject({ code: 'DELIVERY_UNKNOWN', retryable: false });
+    expect(fake.sentMessages()).toHaveLength(1);
   });
 });
 

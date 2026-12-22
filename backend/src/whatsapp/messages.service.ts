@@ -93,7 +93,7 @@ export class MessagesService {
     if (!g) return { ok: false, reason: 'The parent contact no longer exists' };
     if (!g.opted) return { ok: false, reason: 'The parent has not agreed to WhatsApp messages or has opted out' };
     await db.$executeRawUnsafe(
-      `UPDATE messages SET status = 'pending', attempts = 0, next_attempt_at = now(), recipient_e164 = $2, error_code = NULL, error_message = NULL, media_id = NULL, media_uploaded_at = NULL
+      `UPDATE messages SET status = 'pending', attempts = 0, next_attempt_at = now(), send_started_at = NULL, recipient_e164 = $2, error_code = NULL, error_message = NULL, media_id = NULL, media_uploaded_at = NULL
        WHERE id = $1::uuid AND status = 'failed'`, id, g.number);
     return { ok: true };
   }
@@ -133,9 +133,11 @@ export class MessagesService {
     return this.tenant.run(async (db) => {
       const b = (await db.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM message_batches WHERE id = $1::uuid`, batchId))[0];
       if (!b) throw ApiError.notFound('Batch not found');
-      const ids = (await db.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM messages WHERE batch_id = $1::uuid AND status = 'failed' ORDER BY created_at`, batchId)).map((r) => r.id);
+      const failed = await db.$queryRawUnsafe<{ id: string; error_code: string | null }[]>(`SELECT id, error_code FROM messages WHERE batch_id = $1::uuid AND status = 'failed' ORDER BY created_at`, batchId);
       let retried = 0; const notEligible: { id: string; reason: string }[] = [];
-      for (const id of ids) {
+      for (const { id, error_code } of failed) {
+        // May already have reached the parent, so a bulk action must not repeat it. Retrying that one message is a deliberate choice.
+        if (error_code === 'DELIVERY_UNKNOWN') { notEligible.push({ id, reason: 'The parent may already have this message. Check, then retry it on its own' }); continue; }
         const r = await this.retryOne(db, id);
         if (r.ok) retried++; else notEligible.push({ id, reason: r.reason });
       }
