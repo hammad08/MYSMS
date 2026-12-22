@@ -4,6 +4,7 @@ package com.school.sms
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Box
@@ -61,6 +62,7 @@ import com.school.sms.feature.home.HomeScreen
 import com.school.sms.feature.home.PhoneState
 import com.school.sms.feature.home.TodayState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -131,6 +133,21 @@ class ScreensTest {
         show("ur") { Home(me(Role.ADMIN), day(14, 8, 9)) }
         compose.onNodeWithText("رپورٹ بھیجیں").assertIsDisplayed()
         picture("home-admin-ur")
+    }
+
+    /** 720 x 1280 with large letters: attendance can be started without scrolling. */
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun adminHomeSmallPhone() {
+        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), phone = PhoneState(waiting = 2, toCheck = 1)) }
+        for (text in listOf("Scan cards", "Mark by hand", "Send reports", "Send notice")) compose.onNodeWithText(text).assertIsDisplayed()
+        picture("home-small-en")
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun adminHomeSmallPhoneUrdu() {
+        show("ur") { Home(me(Role.ADMIN), day(2)) }
+        picture("home-small-ur")
+        for (text in listOf("کارڈ سکین کریں", "رپورٹ بھیجیں")) compose.onNodeWithText(text).assertIsDisplayed()
     }
 
     @Test fun teacherHome() {
@@ -217,6 +234,8 @@ class ScreensTest {
     @Test fun askForAReason() {
         show("en") { Mark(marking().copy(askReasonFor = 2)) }
         screen("attendance-reason-en")
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!
+        assertFalse("dark icons on the blue header", WindowCompat.getInsetsController(sheet, sheet.decorView).isAppearanceLightStatusBars)
         compose.onNodeWithText("Save the change").performClick()
         compose.onNodeWithText("Reason").assertIsDisplayed() // too short: the question stays
     }

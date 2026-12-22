@@ -28,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
@@ -99,7 +100,8 @@ internal fun ScanScreen(state: MarkUiState, camera: CardCamera, onCard: (String)
 
 @Composable
 internal fun ColumnScope.CameraWithAnswer(camera: CardCamera, onCard: (String) -> Unit, answer: ScanAnswer?) {
-    camera(onCard, Modifier.weight(1f).fillMaxWidth())
+    // The camera's own view fills its box by drawing past the edges.
+    camera(onCard, Modifier.weight(1f).fillMaxWidth().clipToBounds())
     if (answer != null) Answer(answer, Modifier.padding(12.dp))
     else Text(stringResource(R.string.scan_hint), Modifier.fillMaxWidth().padding(20.dp), color = NightQuiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
 }
@@ -116,7 +118,7 @@ private fun Answer(answer: ScanAnswer, modifier: Modifier) {
             val at = SchoolTime.clock(answer.at, locale)
             title = answer.name ?: stringResource(R.string.scan_kept)
             text = when {
-                answer.onPhone -> stringResource(R.string.scan_on_phone, at)
+                answer.onPhone -> stringResource(if (answer.status == AttendanceStatus.LATE) R.string.scan_on_phone_late else R.string.scan_on_phone, at)
                 answer.rollNo != null -> stringResource(if (answer.status == AttendanceStatus.LATE) R.string.scan_roll_late else R.string.scan_roll_present, answer.rollNo!!, at)
                 else -> stringResource(if (answer.status == AttendanceStatus.LATE) R.string.scan_late else R.string.scan_present, at)
             }

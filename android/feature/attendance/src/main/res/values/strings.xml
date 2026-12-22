@@ -85,6 +85,7 @@
     <string name="scan_kept">Card scanned</string>
     <string name="scan_on_phone">Kept on this phone at %1$s</string>
     <string name="scan_again">Scanned before</string>
+    <string name="scan_on_phone_late">Late. Kept on this phone at %1$s</string>
     <string name="scan_already">Already marked %1$s at %2$s</string>
     <string name="scan_refused">Card not accepted</string>
     <string name="scan_other_class">This student is in %1$s</string>

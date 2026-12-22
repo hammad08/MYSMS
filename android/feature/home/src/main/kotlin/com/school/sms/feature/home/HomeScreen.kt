@@ -36,6 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.Me
@@ -68,6 +69,8 @@ fun HomeScreen(
     date: LocalDate = SchoolTime.today(),
 ) {
     val admin = me.role == Role.ADMIN
+    // Small phone or large letters: the green panel gives its room to attendance.
+    val compact = LocalConfiguration.current.run { screenHeightDp / fontScale } < 700
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Column(Modifier.fillMaxWidth().background(RegisterColors.Blue).statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -89,7 +92,7 @@ fun HomeScreen(
             if (phone.toCheck > 0) PhoneStrip(pluralStringResource(R.plurals.home_to_check, phone.toCheck, phone.toCheck), RegisterColors.LightAmber, RegisterColors.Amber) { onOpen(Route.AttendanceWaiting) }
             Column(Modifier.marginLine(64.dp)) { if (admin) AdminRows(onOpen) else TeacherRows(me, onOpen) }
         }
-        if (admin) SendPanel { AdminSending(onOpen) } else if ("diary.send_scoped" in me.permissions) SendPanel { TeacherSending(onOpen) }
+        if (admin) SendPanel { AdminSending(compact, onOpen) } else if ("diary.send_scoped" in me.permissions) SendPanel { TeacherSending(onOpen) }
     }
 }
 
@@ -196,17 +199,19 @@ private fun SendPanel(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AdminSending(onOpen: (Route) -> Unit) {
+private fun AdminSending(compact: Boolean, onOpen: (Route) -> Unit) {
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SendCard(UiR.drawable.ic_report, R.string.home_send_reports, R.string.home_send_reports_detail, Modifier.weight(1f)) { onOpen(Route.SendReportsWizard) }
-        SendCard(UiR.drawable.ic_notice, R.string.home_send_notice, R.string.home_send_notice_detail, Modifier.weight(1f)) { onOpen(Route.SendNoticeCompose) }
+        SendCard(UiR.drawable.ic_report, R.string.home_send_reports, R.string.home_send_reports_detail, compact, Modifier.weight(1f)) { onOpen(Route.SendReportsWizard) }
+        SendCard(UiR.drawable.ic_notice, R.string.home_send_notice, R.string.home_send_notice_detail, compact, Modifier.weight(1f)) { onOpen(Route.SendNoticeCompose) }
     }
 }
 
 @Composable
-private fun SendCard(icon: Int, title: Int, detail: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun SendCard(icon: Int, title: Int, detail: Int, compact: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick, modifier.fillMaxHeight(), shape = MaterialTheme.shapes.small, color = Color.White, contentColor = RegisterColors.Ink) {
-        Column(Modifier.padding(14.dp)) {
+        if (compact) Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(title), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+        } else Column(Modifier.padding(14.dp)) {
             Icon(painterResource(icon), contentDescription = null, Modifier.size(30.dp), tint = RegisterColors.Green)
             Spacer(Modifier.height(12.dp))
             Text(stringResource(title), style = MaterialTheme.typography.titleLarge)

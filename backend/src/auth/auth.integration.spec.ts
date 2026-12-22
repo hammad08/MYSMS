@@ -23,7 +23,7 @@ describe('auth endpoints (fake Supabase, real app and database)', () => {
     expect(r.status).toBe(200);
     expect(Object.keys(r.body).sort()).toEqual(['access_token', 'expires_in', 'refresh_token', 'token_type', 'user']);
     expect(r.body.token_type).toBe('Bearer'); expect(r.body.expires_in).toBe(3600);
-    expect(r.body.user).toMatchObject({ id: A.adminUserId, name: 'Alpha Admin', role: 'admin', school_id: A.schoolId, school_name: 'Alpha', preferred_language: 'en', assignments: [] });
+    expect(r.body.user).toMatchObject({ id: A.adminUserId, name: 'Alpha Admin', role: 'admin', school_id: A.schoolId, school_name: 'Alpha', preferred_language: 'en', assignments: [], late_cutoff: '08:30' });
     expect(r.body.user.permissions).toContain('students.cnic');
   });
 
@@ -42,6 +42,7 @@ describe('auth endpoints (fake Supabase, real app and database)', () => {
     const r = await post('/auth/login', { email: 'root@platform.test', password: 'root pw 12345' });
     expect(r.status).toBe(200);
     expect(r.body.user).toMatchObject({ role: 'super_admin', school_id: null, school_name: null, name: 'Platform Owner', assignments: [] });
+    expect(r.body.user).not.toHaveProperty('late_cutoff');
   });
 
   it('wrong password and unknown email give the same 401, with no hint which was wrong', async () => {

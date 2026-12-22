@@ -760,6 +760,8 @@ data class Me(
     @SerialName("preferred_language") val preferredLanguage: Language,
     val permissions: List<String>,
     val assignments: List<TeacherAssignment>,
+    /** A card scanned after this time (Asia/Karachi) means late. Lets a phone without internet show it; the server decides. Absent for super_admin. */
+    @SerialName("late_cutoff") val lateCutoff: String? = null,
 )
 
 @Serializable

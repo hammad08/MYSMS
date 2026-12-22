@@ -85,6 +85,7 @@
     <string name="scan_kept">کارڈ سکین ہو گیا</string>
     <string name="scan_on_phone">%1$s پر اس فون میں محفوظ</string>
     <string name="scan_again">پہلے سکین ہو چکا ہے</string>
+    <string name="scan_on_phone_late">دیر سے۔ %1$s پر اس فون میں محفوظ</string>
     <string name="scan_already">%2$s پر %1$s لگ چکا ہے</string>
     <string name="scan_refused">کارڈ قبول نہیں ہوا</string>
     <string name="scan_other_class">یہ طالب علم %1$s میں ہے</string>

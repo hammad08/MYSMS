@@ -7154,6 +7154,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeacherAssignment'
+        late_cutoff:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          examples:
+          - 08:30
+          description: A card scanned after this time (Asia/Karachi) means late. Lets a phone without internet show it; the server decides. Absent for super_admin.
       additionalProperties: false
       required:
       - id

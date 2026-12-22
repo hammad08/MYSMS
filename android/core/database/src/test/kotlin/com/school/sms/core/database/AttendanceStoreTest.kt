@@ -113,7 +113,7 @@ class AttendanceStoreTest {
 
     private fun newStore() = AttendanceStore(db.attendance(), api, session, { scheduled++ }, DeviceId("phone"))
     private fun signIn(to: SessionStore, user: String) =
-        to.signIn(TokenPair("a", "r", TokenPairTokenType.BEARER, 1, Me(user, user, null, if (user == "gate") Role.GATE else Role.TEACHER, SCHOOL, "S", Language.EN, emptyList(), emptyList())))
+        to.signIn(TokenPair("a", "r", TokenPairTokenType.BEARER, 1, Me(user, user, null, if (user == "gate") Role.GATE else Role.TEACHER, SCHOOL, "S", Language.EN, emptyList(), emptyList(), lateCutoff = "08:00")))
     private fun entry(student: String, status: AttendanceStatus) =
         AttendanceEntry("entry-$student", "e", student, student, 1, DAY, status, AttendanceSource.QR, "2026-12-22T03:00:00Z", "x", "Omar", null, false, null, null)
     private suspend fun roster(vararg names: String) = db.attendance().replaceDay("nadia", SECTION, DAY, names.mapIndexed { i, n -> RosterRow("nadia", SECTION, n, i, i + 1, n) }, emptyList(), false)
@@ -247,6 +247,19 @@ class AttendanceStoreTest {
         assertEquals("scans alone do not save the day", false, day.saved)
     }
 
+    @Test fun `a scan without internet is late after the school's cut-off, in class and at the gate`() = runBlocking {
+        roster(ALI)
+        before = { throw IOException() }
+        assertEquals(LATE, (scan(card(ALI)) as ScanAnswer.Marked).status) // 8:05
+        assertEquals(LATE, store.day(SECTION, DAY)!!.children.single().waiting!!.status)
+        signIn(session, "gate")
+        assertEquals(LATE, (scan(card(SANA), section = null) as ScanAnswer.Marked).status)
+        assertEquals(LATE, (scan(card(SANA), section = null) as ScanAnswer.Already).status)
+        assertEquals(PRESENT, scanStatus(Instant.parse("2026-12-22T03:00:00Z"), "08:00"))
+        assertEquals(LATE, scanStatus(Instant.parse("2026-12-22T03:00:00.001Z"), "08:00"))
+        assertEquals(PRESENT, scanStatus(Instant.parse("2026-12-22T09:00:00Z"), null))
+    }
+
     @Test fun `all children scanned without internet, saved, and uploaded later`() = runBlocking {
         roster(ALI, SANA)
         before = { throw IOException() }
@@ -282,8 +295,8 @@ class AttendanceStoreTest {
         roster(ALI)
         before = { throw IOException() }
         save(ALI to ABSENT)
-        scan(card(ALI))
-        assertEquals(PRESENT, waiting().single().status)
+        scan(card(ALI)) // five minutes after the cut-off
+        assertEquals(LATE, waiting().single().status)
         assertEquals("2026-12-22T03:12:00Z", store.day(SECTION, DAY)!!.saving)
     }
 

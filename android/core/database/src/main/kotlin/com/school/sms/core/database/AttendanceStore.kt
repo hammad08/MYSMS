@@ -26,6 +26,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -37,11 +39,20 @@ data class ClassDay(val children: List<Child>, val saved: Boolean, val saving: S
 
 /** What became of one scanned card. */
 sealed interface ScanAnswer {
-    /** [onPhone]: kept here until there is internet; the server decides then between present and late. [name] is null when the phone does not know the child. */
+    /** [onPhone]: kept here until there is internet; present or late is this phone's reckoning until the server decides. [name] is null when the phone does not know the child. */
     data class Marked(val name: String?, val rollNo: Int?, val status: AttendanceStatus, val at: String, val onPhone: Boolean) : ScanAnswer
     data class Already(val name: String?, val status: AttendanceStatus, val at: String) : ScanAnswer
     /** [reason]: one of the server's words, or "not_a_card". */
     data class Refused(val reason: String, val name: String? = null, val className: String? = null, val sectionName: String? = null) : ScanAnswer
+}
+
+/**
+ * The server's rule, so that staff see the right counts without internet too: present up to and including the cut-off, late after it.
+ * [cutoff] is empty only for someone who signed in before the server sent it.
+ */
+internal fun scanStatus(at: Instant, cutoff: String?): AttendanceStatus {
+    val late = cutoff != null && at.atZone(ZoneId.of("Asia/Karachi")).toLocalTime() > LocalTime.parse(cutoff)
+    return if (late) AttendanceStatus.LATE else AttendanceStatus.PRESENT
 }
 
 enum class UploadOutcome { DONE, OFFLINE, SIGNED_OUT }
@@ -165,10 +176,11 @@ class AttendanceStore @Inject constructor(
             val other = child?.let { c -> dao.sections(me.id).find { it.sectionId == c.sectionId } }
             return ScanAnswer.Refused(if (child == null) "not_in_list" else "other_section", child?.name, other?.className, other?.sectionName)
         }
-        val row = WaitingEntry(id, me.id, card.studentId, date, section.orEmpty(), AttendanceStatus.PRESENT, at.toString(), child?.rollNo, child?.name.orEmpty(), source = AttendanceSource.QR, token = text)
+        val status = scanStatus(at, me.lateCutoff)
+        val row = WaitingEntry(id, me.id, card.studentId, date, section.orEmpty(), status, at.toString(), child?.rollNo, child?.name.orEmpty(), source = AttendanceSource.QR, token = text)
         dao.save(listOf(row), waiting?.let(::stillToSave))
         scheduler.schedule()
-        return ScanAnswer.Marked(child?.name, child?.rollNo, AttendanceStatus.PRESENT, at.toString(), onPhone = true)
+        return ScanAnswer.Marked(child?.name, child?.rollNo, status, at.toString(), onPhone = true)
     }
 
     private val AttendanceStatus.isHere get() = this == AttendanceStatus.PRESENT || this == AttendanceStatus.LATE
@@ -265,7 +277,7 @@ class AttendanceStore @Inject constructor(
         val unanswered = (sent.keys - answered.toSet()).associateWith { "unanswered" }
         val byHand = known.filter { k -> batch.any { it.studentId == k.studentId && it.date == k.date && it.source == AttendanceSource.MANUAL } }
         dao.settle(known.filter { it.sectionId.isNotEmpty() }, byHand.map { SavedDay(user, it.sectionId, it.date) }.toSet(), answered - problems.keys, problems + unanswered)
-        // Whether a scanned child was late is known only to the server.
+        // The school may have changed its cut-off since this phone last heard of it: the server says who was late.
         batch.filter { it.source == AttendanceSource.QR && it.sectionId.isNotEmpty() }.map { it.sectionId to it.date }.distinct().forEach { (section, date) -> refreshDay(section, date) }
     }
 

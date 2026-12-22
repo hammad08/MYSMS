@@ -5,12 +5,15 @@ import { RequestContext } from '../tenancy/request-context';
 import { TenantTx } from '../tenancy/tenant-tx';
 import { JwtVerifier, TokenRejected } from './jwt-verifier.service';
 import { CAN_SEND_PERMISSIONS, PERMISSIONS } from './permissions';
+import { timeToHHMM } from '../schools/school.mapper';
 import { SUPABASE_AUTH_CLIENT, SupabaseAuthClient, SupabaseError, SupabaseSession } from './supabase/auth-client';
 
 export interface MeResponse {
   id: string; name: string; email: string | null; role: string; school_id: string | null; school_name: string | null;
   preferred_language: 'en' | 'ur'; permissions: string[];
   assignments: { id: string; user_id: string; teacher_name: string | null; section_id: string; section_label: string | null; subject_id: string | null; subject_name: string | null }[];
+  /** After this time a scanned card means late. Absent for super_admin. */
+  late_cutoff?: string;
 }
 export interface TokenPairResponse { access_token: string; refresh_token: string; token_type: 'Bearer'; expires_in: number; user: MeResponse }
 
@@ -49,6 +52,7 @@ export class AuthService {
       const school = await db.school.findFirst({ where: { id: auth.schoolId!, deletedAt: null } });
       // Token role and database role must agree; a stale token after a role change does not get the old rights from /me.
       if (!staff || !school || !school.isActive || staff.role !== auth.role) throw ApiError.forbidden('This account is not active for this school');
+      const settings = await db.schoolSettings.findFirst({ where: { schoolId: school.id }, select: { lateCutoff: true } });
       const rows = auth.role === 'teacher'
         ? await db.teacherAssignment.findMany({
           where: { staffId: staff.id, deletedAt: null },
@@ -60,6 +64,7 @@ export class AuthService {
         id: auth.userId, name: staff.name, email: staff.email ?? auth.email, role: auth.role, school_id: school.id, school_name: school.name,
         preferred_language: staff.preferredLanguage === 'ur' ? 'ur' : 'en',
         permissions: auth.role === 'teacher' && staff.canSend ? [...base.permissions, ...CAN_SEND_PERMISSIONS] : base.permissions,
+        late_cutoff: settings ? timeToHHMM(settings.lateCutoff) : '08:30',
         assignments: rows.map((a) => ({
           id: a.id, user_id: auth.userId, teacher_name: staff.name, section_id: a.sectionId,
           section_label: `${a.section.class.name} ${a.section.name}`, subject_id: a.subjectId, subject_name: a.subject?.name ?? null,
