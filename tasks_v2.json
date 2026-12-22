@@ -197,7 +197,7 @@
    "est_hours": 10,
    "needs_emulator": false,
    "acceptance": "30-student class test: each message holds only its own child; siblings get separate messages; skipped and failed listed with reasons",
-   "status": "review",
+   "status": "done",
    "assignee": null
   },
   {
@@ -214,7 +214,7 @@
    "est_hours": 16,
    "needs_emulator": false,
    "acceptance": "Teacher sends only for own sections and only with can_send; edited diary resend is a new version; notices to siblings sharing a number go once",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {

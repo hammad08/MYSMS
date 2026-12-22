@@ -107,7 +107,7 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | PATCH | `/diary/{id}` | A, T | Edit a diary (new version) |
 | DELETE | `/diary/{id}` | A, T | Delete a diary entry |
 | GET | `/diary/{id}/versions` | A, T | Version history |
-| POST | `/diary/{id}/send` | A, T | Send the diary PDF to parents of the section |
+| POST | `/diary/{id}/send` | A, T (can_send) | Send the diary PDF to parents of the section |
 | POST | `/messages/results/preview` | A | Recipients and status for a session, section and term |
 | POST | `/messages/results/send` | A | Send results (all selectable, or selected students) |
 | GET | `/messages` | A | Message status list |
@@ -123,8 +123,8 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | POST | `/notices/{id}/submit` | A, T | Submit for approval |
 | POST | `/notices/{id}/approve` | A | Approve a pending notice (or approve own draft) |
 | POST | `/notices/{id}/reject` | A | Reject with a reason |
-| POST | `/notices/{id}/preview` | A | Audience preview with family de-duplication |
-| POST | `/notices/{id}/send` | A | Send an approved notice |
+| POST | `/notices/{id}/preview` | A, T (can_send) | Audience preview with family de-duplication |
+| POST | `/notices/{id}/send` | A, T (can_send) | Send a notice |
 | GET | `/notices/history` | A | Sent notices with their batches |
 | GET | `/platform/whatsapp/config` | SA | Platform WhatsApp configuration (no secrets) |
 | PUT | `/platform/whatsapp/config` | SA | Set platform WhatsApp configuration and secrets |

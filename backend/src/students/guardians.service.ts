@@ -15,6 +15,9 @@ export interface SectionRecipient {
   admissionNo: string;
   name: string;
   rollNo: number | null;
+  sectionId: string;
+  sectionName: string;
+  className: string;
   preferredLanguage: 'en' | 'ur' | null;
   guardianId: string | null;
   /** Full E.164 number: for the send pipeline only. Never log it, return it or put it in an audit row. */
@@ -25,6 +28,8 @@ export interface SectionRecipient {
   /** opted in, not STOPped, has a number. Messages still need a template and a valid send. */
   eligible: boolean;
 }
+
+export interface PrimaryContact { guardianId: string; whatsappE164: string; whatsappMasked: string; optedIn: boolean; optedOutByStop: boolean }
 
 @Injectable()
 export class GuardiansService {
@@ -157,11 +162,22 @@ export class GuardiansService {
    * pipeline (results, diary, notices). Pass the caller's transaction (tenant, or system with an explicit schoolId).
    * Does not check teacher scope: the calling route must (TeacherScopeService.assertSection).
    */
-  async listSectionRecipients(db: Tx, sectionId: string, opts: { academicYearId?: string; schoolId?: string } = {}): Promise<SectionRecipient[]> {
+  listSectionRecipients(db: Tx, sectionId: string, opts: { academicYearId?: string; schoolId?: string } = {}): Promise<SectionRecipient[]> {
+    return this.listRecipients(db, { sectionId, ...opts });
+  }
+
+  /** As listSectionRecipients, for a section, a class, one student or, with only a session, the whole school. */
+  async listRecipients(db: Tx, who: { sectionId?: string; classId?: string; studentId?: string; academicYearId?: string; schoolId?: string }): Promise<SectionRecipient[]> {
+    const classSections = who.classId ? await db.section.findMany({ where: { classId: who.classId, deletedAt: null }, select: { id: true } }) : null;
     const enrollments = await db.enrollment.findMany({
-      where: { sectionId, deletedAt: null, ...(opts.academicYearId ? { academicYearId: opts.academicYearId } : {}), ...(opts.schoolId ? { schoolId: opts.schoolId } : {}), student: { deletedAt: null } },
+      where: {
+        deletedAt: null, student: { deletedAt: null },
+        ...(who.sectionId ? { sectionId: who.sectionId } : {}), ...(classSections ? { sectionId: { in: classSections.map((x) => x.id) } } : {}), ...(who.studentId ? { studentId: who.studentId } : {}),
+        ...(who.academicYearId ? { academicYearId: who.academicYearId } : {}), ...(who.schoolId ? { schoolId: who.schoolId } : {}),
+      },
       include: { student: { include: { guardians: { where: { isPrimary: true, deletedAt: null }, take: 1 } } } },
     });
+    const sections = new Map((await db.section.findMany({ where: { id: { in: [...new Set(enrollments.map((e) => e.sectionId))] } }, include: { class: { select: { name: true } } } })).map((x) => [x.id, x]));
     return enrollments
       .map((e) => {
         const g = e.student.guardians[0] ?? null;
@@ -170,6 +186,7 @@ export class GuardiansService {
         const stop = (g ? g.optOutSource : e.student.optOutSource) === 'stop_reply';
         return {
           studentId: e.student.id, admissionNo: e.student.admissionNo, name: e.student.name, rollNo: e.rollNo,
+          sectionId: e.sectionId, sectionName: sections.get(e.sectionId)!.name, className: sections.get(e.sectionId)!.class.name,
           preferredLanguage: (e.student.preferredLanguage as 'en' | 'ur' | null) ?? null,
           guardianId: g?.id ?? null, whatsappE164: number, whatsappMasked: maskPhone(number), optedIn, optedOutByStop: stop,
           eligible: !!number && optedIn && !stop,
@@ -178,11 +195,12 @@ export class GuardiansService {
       .sort((a, b) => (a.rollNo ?? Infinity) - (b.rollNo ?? Infinity) || a.name.localeCompare(b.name));
   }
 
-  /** The primary contact of one student (full number, for sending). Null if the student has no guardian or is deleted. */
-  async getPrimaryContact(db: Tx, studentId: string) {
-    const g = await db.guardian.findFirst({ where: { studentId, isPrimary: true, deletedAt: null, student: { deletedAt: null } } });
-    if (!g) return null;
-    return { guardianId: g.id, whatsappE164: g.whatsappNumber, whatsappMasked: maskPhone(g.whatsappNumber), optedIn: g.whatsappOptIn, optedOutByStop: g.optOutSource === 'stop_reply' };
+  /** The primary contacts (full number, for sending) by student id. A student without a guardian, or deleted, is absent. */
+  async getPrimaryContacts(db: Tx, studentIds: string[]): Promise<Map<string, PrimaryContact>> {
+    const rows = await db.guardian.findMany({ where: { studentId: { in: studentIds }, isPrimary: true, deletedAt: null, student: { deletedAt: null } } });
+    return new Map(rows.map((g) => [g.studentId, {
+      guardianId: g.id, whatsappE164: g.whatsappNumber, whatsappMasked: maskPhone(g.whatsappNumber), optedIn: g.whatsappOptIn, optedOutByStop: g.optOutSource === 'stop_reply',
+    }]));
   }
 
   /**

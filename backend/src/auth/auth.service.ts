@@ -4,7 +4,7 @@ import { AuthContext } from '../tenancy/auth-context';
 import { RequestContext } from '../tenancy/request-context';
 import { TenantTx } from '../tenancy/tenant-tx';
 import { JwtVerifier, TokenRejected } from './jwt-verifier.service';
-import { PERMISSIONS } from './permissions';
+import { CAN_SEND_PERMISSIONS, PERMISSIONS } from './permissions';
 import { SUPABASE_AUTH_CLIENT, SupabaseAuthClient, SupabaseError, SupabaseSession } from './supabase/auth-client';
 
 export interface MeResponse {
@@ -58,7 +58,8 @@ export class AuthService {
         : [];
       return {
         id: auth.userId, name: staff.name, email: staff.email ?? auth.email, role: auth.role, school_id: school.id, school_name: school.name,
-        preferred_language: staff.preferredLanguage === 'ur' ? 'ur' : 'en', ...base,
+        preferred_language: staff.preferredLanguage === 'ur' ? 'ur' : 'en',
+        permissions: auth.role === 'teacher' && staff.canSend ? [...base.permissions, ...CAN_SEND_PERMISSIONS] : base.permissions,
         assignments: rows.map((a) => ({
           id: a.id, user_id: auth.userId, teacher_name: staff.name, section_id: a.sectionId,
           section_label: `${a.section.class.name} ${a.section.name}`, subject_id: a.subjectId, subject_name: a.subject?.name ?? null,

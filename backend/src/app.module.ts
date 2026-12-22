@@ -28,6 +28,8 @@ import { QrModule } from './qr/qr.module';
 import { CardsModule } from './cards/cards.module';
 import { AttendanceModule } from './attendance/attendance.module';
 import { ResultSendingModule } from './messages/results/result-sending.module';
+import { DiaryModule } from './diary/diary.module';
+import { NoticesModule } from './notices/notices.module';
 import { AttendanceReportsModule } from './attendance-reports/reports.module';
 
 /**
@@ -59,6 +61,8 @@ import { AttendanceReportsModule } from './attendance-reports/reports.module';
     AttendanceModule,
     AttendanceReportsModule,
     ResultSendingModule,
+    DiaryModule,
+    NoticesModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

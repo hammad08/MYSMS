@@ -34,6 +34,9 @@ Design paths are used verbatim. Everything below is my choice; the owner can ove
 - Diary: one entry per section and date with `lines[]` (one per subject); PATCH replaces the lines and raises `version`. Send is 202 with a `SendAccepted` batch; a version already sent to a student is not created again.
 - `POST .../send` endpoints return 202 `{batch_id, queued, skipped, duplicates}`. Results send needs `confirm_lock: true` when the term is not yet published (sending publishes).
 - `POST /notices/{id}/send` takes `confirm_recipient_count` from the preview and returns 409 if the count changed. Audience is stored on the notice and may be overridden at preview/send time.
+- SN3: a teacher with `can_send` may preview and send their own notices to their own sections. Until the approval workflow (NA1) a draft is sent directly and the sender is recorded as `approved_by`; submit, approve and reject are not served yet.
+- SN3: a notice may carry `translation` (the same text in the other language); each parent gets the language they prefer. A sent notice may go to another audience; numbers that have it show as `already_sent`.
+- SN3: a diary that parents have been sent cannot be deleted, only edited and sent again. `base_version` on PATCH guards against overwriting a colleague's edit.
 - Admins may approve their own draft (design: admin-created notices can go straight to approved). A notice moved to `rejected` can be edited and resubmitted (`rejected` added to notice states, as requested).
 - Attendance sync: `accepted`, `duplicate`, `conflict` lists keyed by `client_uuid`; entries for sections outside a teacher's scope are returned as conflicts.
 - Attendance manual save does not overwrite existing entries (duplicates are returned); changes go through `PATCH /attendance/{id}` (admin, or a teacher for their own sections until an admin has corrected the entry; reason, audited).

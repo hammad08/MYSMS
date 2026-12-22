@@ -5033,6 +5033,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (duplicate, locked or state)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
           description: Validation failed
           content:
@@ -5048,6 +5054,7 @@ paths:
     delete:
       operationId: deleteDiary
       summary: Delete a diary entry
+      description: 409 once parents have been sent the diary.
       tags:
       - Diary
       x-roles:
@@ -5079,6 +5086,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (duplicate, locked or state)
           content:
             application/json:
               schema:
@@ -5147,7 +5160,7 @@ paths:
       x-roles:
       - admin
       - teacher
-      x-teacher-scope: 'Teachers: own sections only. The same version is never sent twice to a student.'
+      x-teacher-scope: 'Teachers: own sections only, with can_send. The same version is never sent twice to a student.'
       parameters:
       - name: id
         in: path
@@ -5157,7 +5170,7 @@ paths:
           format: uuid
         description: Resource id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
@@ -5183,6 +5196,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (duplicate, locked or state)
           content:
             application/json:
               schema:
@@ -5996,6 +6015,8 @@ paths:
       description: Body is optional; without it the notice audience is used.
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: own notices only, with can_send; own sections, whole classes they teach, or their students.'
       parameters:
       - name: id
         in: path
@@ -6005,11 +6026,11 @@ paths:
           format: uuid
         description: Resource id
       requestBody:
-        required: true
+        required: false
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/Audience'
+              $ref: '#/components/schemas/NoticePreviewRequest'
       responses:
         '200':
           description: Success
@@ -6035,6 +6056,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (duplicate, locked or state)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '422':
           description: Validation failed
           content:
@@ -6050,12 +6077,14 @@ paths:
   /notices/{id}/send:
     post:
       operationId: sendNotice
-      summary: Send an approved notice
+      summary: Send a notice
       tags:
       - Notices
-      description: 409 if the notice is not approved or confirm_recipient_count is stale.
+      description: Sends a draft, an approved notice, or a sent one to another audience; a phone number never gets the same notice twice. 409 if it waits for approval, was rejected, or confirm_recipient_count is stale.
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: own notices only, with can_send; own sections, whole classes they teach, or their students.'
       parameters:
       - name: id
         in: path
@@ -9489,10 +9518,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/DiaryLineWrite'
+        base_version:
+          type: integer
+          minimum: 1
+          description: The version being edited; 409 if the diary has changed since.
       additionalProperties: false
       required:
       - lines
-      description: Replaces lines; raises version.
+      description: Replaces lines; raises version unless nothing changed. A subject teacher replaces only the lines of their own subjects.
     DiaryVersion:
       type: object
       properties:
@@ -9597,6 +9630,8 @@ components:
             - invalid_number
             - opted_out_stop
             - already_sent
+            - send_failed
+          description: send_failed means this result was sent but failed; retry that message (last_message_id) instead.
         last_status:
           oneOf:
           - $ref: '#/components/schemas/MessageStatus'
@@ -9955,6 +9990,10 @@ components:
           $ref: '#/components/schemas/Language'
         status:
           $ref: '#/components/schemas/NoticeStatus'
+        translation:
+          oneOf:
+          - $ref: '#/components/schemas/NoticeTranslation'
+          - type: 'null'
         audience_type:
           oneOf:
           - $ref: '#/components/schemas/AudienceType'
@@ -10009,6 +10048,7 @@ components:
       - title
       - body
       - language
+      - translation
       - status
       - audience_type
       - audience_ref
@@ -10044,6 +10084,10 @@ components:
           type: string
         language:
           $ref: '#/components/schemas/Language'
+        translation:
+          oneOf:
+          - $ref: '#/components/schemas/NoticeTranslation'
+          - type: 'null'
         audience_type:
           $ref: '#/components/schemas/AudienceType'
         audience_ref:
@@ -10067,6 +10111,10 @@ components:
           type: string
         language:
           $ref: '#/components/schemas/Language'
+        translation:
+          oneOf:
+          - $ref: '#/components/schemas/NoticeTranslation'
+          - type: 'null'
         audience_type:
           $ref: '#/components/schemas/AudienceType'
         audience_ref:
@@ -10087,6 +10135,32 @@ components:
       additionalProperties: false
       required:
       - reason
+    NoticeTranslation:
+      type: object
+      description: The same notice in the other language. Each parent gets the language they prefer.
+      properties:
+        title:
+          type:
+          - string
+          - 'null'
+          description: Null uses the notice's own title.
+        body:
+          type: string
+      additionalProperties: false
+      required:
+      - body
+    NoticePreviewRequest:
+      type: object
+      description: Leave empty to use the audience saved with the notice.
+      properties:
+        audience_type:
+          $ref: '#/components/schemas/AudienceType'
+        audience_ref:
+          type:
+          - string
+          - 'null'
+          format: uuid
+      additionalProperties: false
     Audience:
       type: object
       properties:
@@ -10124,15 +10198,23 @@ components:
           type: string
           enum:
           - will_send
+          - already_sent
+          - send_failed
           - same_family
           - skipped_no_consent
           - skipped_invalid_number
           - skipped_opted_out
+          description: send_failed means the notice was sent to this number but failed; retry that message (last_message_id) instead.
         family_id:
           type:
           - string
           - 'null'
         sent_via_student_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        last_message_id:
           type:
           - string
           - 'null'
@@ -10144,6 +10226,7 @@ components:
       - disposition
       - family_id
       - sent_via_student_id
+      - last_message_id
     NoticePreview:
       type: object
       properties:
@@ -10162,6 +10245,10 @@ components:
               type: integer
             will_send:
               type: integer
+            already_sent:
+              type: integer
+            send_failed:
+              type: integer
             same_family:
               type: integer
             skipped:
@@ -10174,6 +10261,8 @@ components:
           required:
           - students
           - will_send
+          - already_sent
+          - send_failed
           - same_family
           - skipped
           - en
@@ -10188,7 +10277,7 @@ components:
       - template_name
       - counts
       - recipients
-      description: Notices go once per family, to the number on the first student by name; the others show as same_family.
+      description: Notices go once per phone number (once per family, by father's CNIC, after NA1), through the first student by name; the others show as same_family.
     NoticeHistoryItem:
       type: object
       properties:
