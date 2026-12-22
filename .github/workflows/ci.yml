@@ -24,6 +24,8 @@ jobs:
       - run: npm run prisma:generate:v2
       - run: npm run lint
       - run: npm run typecheck
+      # The Android client is generated from openapi.yaml; fails when it is out of date.
+      - run: npm run android:client -- --check
       - run: npm test
       - run: npm run test:db
       - run: npm run build

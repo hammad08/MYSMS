@@ -1,0 +1,62 @@
+/**
+ * The real API on http://localhost:3000 with a made-up school, for working on the Android app without Supabase or WhatsApp:
+ * an in-memory database, stand-ins for sign-in and for Meta. Everything is gone when it stops. Never deploy this.
+ *   npm run demo            (PORT=... to change the port)
+ */
+import { writeFileSync } from 'fs';
+import { randomUUID } from 'crypto';
+import { signTestToken } from '../../src/auth/testing/tokens';
+import { createApiTestApp } from '../../src/common/testing/test-app';
+import { SchoolsService } from '../../src/schools/schools.service';
+import { OutboxWorker } from '../../src/whatsapp/outbox.worker';
+import { FakeMeta } from '../fake-meta';
+
+const PORT = Number(process.env.PORT ?? 3000), PASSWORD = 'demo-password';
+const CHILDREN = ['Ali Raza', 'Ayesha Noor', 'Bilal Ahmed', 'Fatima Tariq', 'Hamza Khan', 'Hira Aslam', 'Maryam Iqbal', 'Omar Farooq', 'Sana Javed', 'Usman Ghani'];
+
+async function main() {
+  const meta = await FakeMeta.start();
+  process.env.WHATSAPP_GRAPH_BASE_URL = meta.url;
+  const t = await createApiTestApp(Number(process.env.DEMO_DB_PORT ?? 54790), { env: { THROTTLE_DEFAULT_LIMIT: '100000' } });
+  await t.app.listen(PORT, '0.0.0.0');
+  const call = async (token: string | null, method: string, path: string, body?: object) => {
+    const r = await fetch(`http://127.0.0.1:${PORT}/api/v1${path}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
+    const json: any = r.status === 204 ? null : await r.json();
+    if (!r.ok) throw new Error(`${method} ${path}: ${r.status} ${JSON.stringify(json)}`);
+    return json;
+  };
+  const platform = await signTestToken({ sub: randomUUID(), role: 'super_admin', schoolId: null });
+  await call(platform, 'PUT', '/platform/whatsapp/config', { phone_number_id: '1234567890', waba_id: '9876543210', access_token: 'demo-access-token', app_secret: 'demo-app-secret', verify_token: 'demo-verify-token' });
+  await t.db.admin.query(`UPDATE whatsapp_templates SET status = 'approved'`);
+  const school = await call(platform, 'POST', '/schools', { name: 'Demo Public School', first_admin: { name: 'Demo Admin', email: 'admin@demo.test', temporary_password: PASSWORD } });
+  await t.app.get(SchoolsService).addGate(school.id, { name: 'Main gate', email: 'gate@demo.test', password: PASSWORD }, { id: null, role: 'system', name: 'demo' });
+  const admin = (await call(null, 'POST', '/auth/login', { email: 'admin@demo.test', password: PASSWORD })).access_token;
+  const post = (path: string, body: object) => call(admin, 'POST', path, body);
+
+  const year = new Date().getMonth() >= 3 ? new Date().getFullYear() : new Date().getFullYear() - 1;
+  const session = await post('/sessions', { name: `${year}-${(year + 1) % 100}`, start_date: `${year}-04-01`, end_date: `${year + 1}-03-31`, is_current: true });
+  const subjects = await Promise.all(['English', 'Urdu', 'Maths', 'Science'].map((name, i) => post('/subjects', { name, display_order: i + 1 })));
+  await post('/grading/apply-preset', { pass_mark: 40 });
+  const sections: string[] = [];
+  for (const [n, name] of ['Class 4', 'Class 5'].entries()) {
+    const cls = await post('/classes', { session_id: session.id, name, display_order: n + 1 });
+    for (const s of ['A', 'B']) sections.push((await post('/sections', { class_id: cls.id, name: s })).id);
+    const items = [];
+    for (const [i, s] of subjects.entries()) { const cs = await post('/class-subjects', { class_id: cls.id, subject_id: s.id, display_order: i + 1 }); for (const term_no of [1, 2, 3]) items.push({ class_subject_id: cs.id, term_no, max_marks: '100' }); }
+    await call(admin, 'PUT', '/exams/max-marks', { items });
+  }
+  for (const [i, name] of CHILDREN.entries()) {
+    await post('/students', {
+      name, gender: ['Ayesha Noor', 'Fatima Tariq', 'Hira Aslam', 'Maryam Iqbal', 'Sana Javed'].includes(name) ? 'F' : 'M', date_of_birth: '2015-05-01', section_id: sections[i < 7 ? 2 : 0], roll_no: i + 1,
+      father_name: `Father of ${name.split(' ')[0]}`, father_cnic: `35202-${1000000 + i}-1`, whatsapp_number: `+92300${5550000 + i}`, whatsapp_opt_in: i !== 3, preferred_language: i % 4 === 1 ? 'ur' : 'en', address: 'Demo Street, Lahore',
+    });
+  }
+  const teacher = await post('/teachers', { name: 'Demo Teacher', email: 'teacher@demo.test', temporary_password: PASSWORD, can_send: true });
+  await post('/teacher-assignments', { user_id: teacher.id, section_id: sections[2] });
+
+  const worker = t.app.get(OutboxWorker);
+  setInterval(() => void worker.tick({ limit: 50 }).catch((e) => console.error(e)), 2000);
+  console.log(`Demo API on http://localhost:${PORT}/api/v1 (from the Android emulator: http://10.0.2.2:${PORT}/api/v1/)\nSign in as admin@demo.test, teacher@demo.test or gate@demo.test, password ${PASSWORD}. No message leaves this computer.`);
+  if (process.env.DEMO_READY_FILE) writeFileSync(process.env.DEMO_READY_FILE, 'ready');
+}
+void main().catch((e) => { console.error(e); process.exit(1); });

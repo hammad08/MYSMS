@@ -21,6 +21,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 ## In review
 - SN3 diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server.
 - QA1 access tests (`backend/test/security/`) and QA3 end-to-end test (`backend/test/e2e/`): every route called by the wrong school, teacher, gate phone and platform owner; one school from setup to 30 results, STOP reply and retry.
+- AN1 Android API client (`android/core/network/`), generated from the contract, and `npm run demo`: the real API with a made-up school, used in place of a mock server. The client was run against it from sign-in to sent results.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
@@ -29,8 +30,8 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## Waiting on something
 - NA1 notice approval (after the pilot, needs SN3 merged)
-- QA1 cross-tenant suite, QA2 security fixes, QA3 end-to-end: after the above
-- **Android, 10 tasks (AN1-AN10), about 100 estimated hours.** The empty app now builds on GitHub, so AN1 (API client and mock server) can start. The screens need AN2 first, and checking them needs an emulator or a phone; this workspace has neither.
+- QA2 security fixes: the old findings are about the first build; review the current server again
+- **Android, AN2-AN10, about 95 estimated hours.** AN2 (sign-in, storage, offline queue) can start. The app builds and its unit tests run without a device; the screens still have to be checked on an emulator or a phone.
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.

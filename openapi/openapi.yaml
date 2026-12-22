@@ -1188,7 +1188,7 @@ paths:
                 $ref: '#/components/schemas/Error'
   /classes:
     get:
-      operationId: listSchoolClasss
+      operationId: listSchoolClasses
       summary: List classes
       tags:
       - Classes
@@ -6876,6 +6876,8 @@ components:
       - super_admin
       - admin
       - teacher
+      - gate
+      description: 'gate is the scanner phone at the school gate: it may only scan and sync attendance.'
     Language:
       type: string
       enum:
@@ -10709,7 +10711,7 @@ components:
           type: array
           items:
             type: string
-        meta_status:
+        status:
           type: string
           enum:
           - draft
@@ -10718,6 +10720,12 @@ components:
           - rejected
           - paused
           - disabled
+        footer:
+          type: string
+        rejection_reason:
+          type: string
+        meta_template_id:
+          type: string
       additionalProperties: false
     AuditLog:
       type: object

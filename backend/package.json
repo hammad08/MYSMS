@@ -6,6 +6,8 @@
     "build": "nest build",
     "start": "node dist/main.js",
     "start:dev": "nest start --watch",
+    "demo": "ts-node --transpile-only test/demo/server.ts",
+    "android:client": "node scripts/generate-android-client.mjs",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "test": "NODE_OPTIONS=--experimental-vm-modules jest",
     "prisma:generate": "prisma generate",
