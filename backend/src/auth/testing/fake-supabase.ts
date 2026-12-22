@@ -64,5 +64,6 @@ export class FakeSupabaseAdminClient implements SupabaseAdminClient {
   private user(id: string) { const u = this.store.users.get(id); if (!u) throw new SupabaseError('not_found', 'User not found'); return u; }
   async setAppMetadata(userId: string, metadata: Record<string, unknown>) { this.store.calls.push('setAppMetadata'); const u = this.user(userId); u.appMetadata = { ...u.appMetadata, ...metadata }; }
   async disableUser(userId: string) { this.store.calls.push('disableUser'); this.user(userId).disabled = true; }
+  async setPassword(userId: string, password: string) { this.store.calls.push('setPassword'); this.user(userId).password = password; }
   async enableUser(userId: string) { this.store.calls.push('enableUser'); this.user(userId).disabled = false; }
 }

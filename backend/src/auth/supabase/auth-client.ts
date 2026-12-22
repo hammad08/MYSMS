@@ -33,4 +33,6 @@ export interface SupabaseAdminClient {
   /** Bans the user: sign-in and refresh stop working; an access token already issued lives until it expires. */
   disableUser(userId: string): Promise<void>;
   enableUser(userId: string): Promise<void>;
+  /** 'conflict' = the sign-in service finds the password too weak. */
+  setPassword(userId: string, password: string): Promise<void>;
 }

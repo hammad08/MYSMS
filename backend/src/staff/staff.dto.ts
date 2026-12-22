@@ -23,6 +23,8 @@ export class TeacherUpdateDto {
   @IsOptional() @IsPkMobile() phone?: string;
   @IsOptional() @IsIn(LANGS) preferred_language?: 'en' | 'ur';
   @IsOptional() @IsBoolean() is_active?: boolean;
+  /** A new password from the admin, for a teacher who forgot theirs. */
+  @IsOptional() @IsString() @MinLength(10) @MaxLength(72) temporary_password?: string;
   @IsOptional() @IsBoolean() can_send?: boolean;
 }
 

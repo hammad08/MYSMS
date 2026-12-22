@@ -76,6 +76,18 @@ describe('staff, assignments and can_send (PGlite)', () => {
       }
     });
 
+    it('admin gives a new password: the old one stops working, and it is audited without the password', async () => {
+      const t = (await as('admin', env.A, 'post', '/teachers', { name: 'Forgetful', email: 'forgetful@alpha.test', temporary_password: 'First-pass-345' })).body.id;
+      const login = async (password: string) => (await api('post', '/auth/login').send({ email: 'forgetful@alpha.test', password })).status;
+      const r = await as('admin', env.A, 'patch', `/teachers/${t}`, { temporary_password: 'Second-pass-678' });
+      expect(r.status).toBe(200); expect(JSON.stringify(r.body)).not.toMatch(/Second-pass/);
+      expect((await as('admin', env.A, 'patch', `/teachers/${t}`, { temporary_password: 'short' })).status).toBe(422);
+      expect((await as('admin', env.B, 'patch', `/teachers/${t}`, { temporary_password: 'Hijack-pass-678' })).status).toBe(404);
+      expect([await login('First-pass-345'), await login('Second-pass-678')]).toEqual([401, 200]);
+      const logs = (await env.t.db.admin.query<any>(`SELECT * FROM audit_logs WHERE school_id = $1 AND action = 'staff.password_reset'`, [env.A.schoolId])).rows;
+      expect(logs).toHaveLength(1); expect(JSON.stringify(logs)).not.toMatch(/Second-pass/); expect(logs[0].after).toEqual({ name: 'Forgetful' });
+    });
+
     it('disable and enable go through the identity provider and block sign-in; edits are audited with before and after', async () => {
       const off = await as('admin', env.A, 'patch', `/teachers/${id}`, { is_active: false, name: 'Sana I.' });
       expect(off.status).toBe(200); expect(off.body).toMatchObject({ is_active: false, name: 'Sana I.' });

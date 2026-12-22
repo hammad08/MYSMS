@@ -1803,6 +1803,8 @@ data class TeacherCreate(
     val phone: String? = null,
     @SerialName("preferred_language") val preferredLanguage: Language? = null,
     @SerialName("temporary_password") val temporaryPassword: String? = null,
+    /** May send the diary and notices of their own sections. Results stay with the admin. */
+    @SerialName("can_send") val canSend: Boolean? = null,
 )
 
 @Serializable
@@ -1811,6 +1813,10 @@ data class TeacherUpdate(
     val phone: String? = null,
     @SerialName("preferred_language") val preferredLanguage: Language? = null,
     @SerialName("is_active") val isActive: Boolean? = null,
+    /** A new password from the admin, for a teacher who forgot theirs. */
+    @SerialName("temporary_password") val temporaryPassword: String? = null,
+    /** May send the diary and notices of their own sections. Results stay with the admin. */
+    @SerialName("can_send") val canSend: Boolean? = null,
 )
 
 @Serializable

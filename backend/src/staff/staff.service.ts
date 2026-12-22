@@ -55,12 +55,17 @@ export class StaffService {
         ...(dto.preferred_language !== undefined ? { preferredLanguage: dto.preferred_language } : {}),
         ...(dto.is_active !== undefined ? { isActive: dto.is_active } : {}), ...(dto.can_send !== undefined ? { canSend: dto.can_send } : {}),
       };
-      if (!Object.keys(data).length) return toStaffUser(cur);
+      if (dto.temporary_password !== undefined) await this.audit.log('staff.password_reset', 'staff', cur.authUserId, { after: { name: cur.name } });
+      if (!Object.keys(data).length) {
+        if (dto.temporary_password !== undefined) await this.accounts.setPassword(cur.authUserId, dto.temporary_password);
+        return toStaffUser(cur);
+      }
       const next = await db.staffProfile.update({ where: { id: cur.id }, data });
       // Database first, then the identity provider: if the provider call fails the transaction rolls back and nothing changed.
       if (dto.is_active !== undefined && dto.is_active !== cur.isActive) await this.accounts.setActive(cur.authUserId, dto.is_active);
       const pick = (s: typeof cur) => ({ name: s.name, phone: s.phone, preferred_language: s.preferredLanguage, is_active: s.isActive, can_send: s.canSend });
       await this.audit.log(dto.can_send !== undefined && dto.can_send !== cur.canSend ? 'staff.can_send_change' : 'staff.update', 'staff', cur.authUserId, { before: pick(cur), after: pick(next) });
+      if (dto.temporary_password !== undefined) await this.accounts.setPassword(cur.authUserId, dto.temporary_password);
       return toStaffUser(next);
     });
   }

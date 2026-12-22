@@ -7358,6 +7358,11 @@ components:
           type: string
           format: password
           writeOnly: true
+          minLength: 10
+          maxLength: 72
+        can_send:
+          type: boolean
+          description: May send the diary and notices of their own sections. Results stay with the admin.
       additionalProperties: false
       required:
       - name
@@ -7373,6 +7378,16 @@ components:
           $ref: '#/components/schemas/Language'
         is_active:
           type: boolean
+        temporary_password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 10
+          maxLength: 72
+          description: A new password from the admin, for a teacher who forgot theirs.
+        can_send:
+          type: boolean
+          description: May send the diary and notices of their own sections. Results stay with the admin.
       additionalProperties: false
     AdmissionNumbering:
       type: object
