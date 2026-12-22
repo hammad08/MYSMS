@@ -1,12 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { maskPhone } from '../common/http/mask';
 import { GuardiansService } from '../students/guardians.service';
+import type { Tx } from '../tenancy/prisma-client';
 import { SystemTx } from '../tenancy/system-tx';
 import { scrub } from './meta/classify';
 import { isOptOutText } from './optout-keywords';
 
 export interface WebhookSummary { updated: number; ignored: number; unknown: number; optOuts: number }
 type Incoming = 'sent' | 'delivered' | 'read' | 'failed';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const INCOMING: ReadonlySet<string> = new Set(['sent', 'delivered', 'read', 'failed']);
 
 /** Rank of a status; failed, skipped and cancelled are final (99) so no later event can change them. */
@@ -53,6 +55,7 @@ export class WebhookService {
     const next = status as Incoming;
     const err = Array.isArray(st.errors) ? st.errors[0] : undefined;
     await this.system.run(async (db) => {
+      await this.attach(db, st, id);
       const sql = next === 'failed'
         ? `UPDATE messages SET status = 'failed', error_code = $2, error_message = $3 WHERE meta_message_id = $1 AND status IN ('pending', 'sent') RETURNING id`
         : `UPDATE messages SET status = $2,
@@ -66,6 +69,18 @@ export class WebhookService {
       const exists = await db.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM messages WHERE meta_message_id = $1`, id);
       if (exists.length) sum.ignored++; else sum.unknown++;
     });
+  }
+
+  /**
+   * Meta accepted a send whose answer we never got: the webhook carries our send token, so the row can be linked to Meta's id and
+   * corrected to `sent`. The normal status update then applies on top. A token from an earlier attempt matches nothing.
+   */
+  private async attach(db: Tx, st: any, metaId: string): Promise<void> {
+    const token = st?.biz_opaque_callback_data;
+    if (typeof token !== 'string' || !UUID.test(token)) return;
+    await db.$executeRawUnsafe(
+      `UPDATE messages SET meta_message_id = $2, status = 'sent', sent_at = COALESCE(sent_at, now()), error_code = NULL, error_message = NULL
+       WHERE send_token = $1::uuid AND meta_message_id IS DISTINCT FROM $2 AND status IN ('pending', 'cancelled', 'failed')`, token, metaId);
   }
 
   /** Inbound text: a STOP-style reply opts the number out for every school and cancels its queued messages. */

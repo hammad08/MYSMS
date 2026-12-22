@@ -24,7 +24,7 @@ export function outcomeLabel(outcome: Outcome, lang: Lang): string {
 
 /** One line only: line breaks and tabs become a space, runs of spaces shrink to one, ends are trimmed. */
 export function singleLine(value: string | number | null | undefined): string {
-  return String(value ?? '').replace(/[\r\n\t\u2028\u2029\u000b\u000c]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+  return String(value ?? '').replace(/[\r\n\t\u2028\u2029\v\f]+/g, ' ').replace(/ {2,}/g, ' ').trim();
 }
 
 /** `78.5` or `78.50%` -> `78.50%`. */

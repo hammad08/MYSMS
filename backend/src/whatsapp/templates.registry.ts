@@ -22,7 +22,7 @@ export const TEMPLATE_NAMES = Object.keys(TEMPLATES);
 
 /** Meta rejects values with line breaks, tabs or runs of 4+ spaces; the design caps a value at 1024 characters. */
 export const MAX_VARIABLE_LENGTH = 1024;
-const BAD_WHITESPACE = /[\r\n\t\u2028\u2029\u000b\u000c]| {4,}/;
+const BAD_WHITESPACE = /[\r\n\t\u2028\u2029\v\f]| {4,}/;
 
 export function variableProblems(values: unknown, expected: number): string[] {
   const out: string[] = [];

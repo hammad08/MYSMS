@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import { Inject, Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { AppConfig } from '../common/config/config';
 import { APP_CONFIG } from '../common/config/config.module';
@@ -16,6 +17,7 @@ export const MAX_ATTEMPTS = 1 + MAX_RETRIES;
 export const RETRY_DELAYS_MS = [60_000, 300_000, 900_000];
 /** A claimed row is invisible to other workers for this long; if the worker dies the row becomes claimable again. */
 export const LEASE_MS = 5 * 60_000;
+const UNKNOWN_TEXT = 'No answer from WhatsApp, so the parent may already have this message. Check before sending it again.';
 /** Meta media ids last 30 days; PDFs are only sent right after creation, so reuse is limited to a short window. */
 const MEDIA_REUSE_DAYS = 7;
 
@@ -24,7 +26,7 @@ interface Claimed {
   variables: string[]; media_ref: string | null; media_filename: string | null; media_id: string | null; attempts: number;
 }
 
-export interface TickResult { configured: boolean; claimed: number; sent: number; retried: number; failed: number; cancelled: number; released: number }
+export interface TickResult { configured: boolean; claimed: number; sent: number; retried: number; failed: number; cancelled: number; released: number; unresolved: number }
 
 /**
  * The send worker. Runs inside the API process on a timer (off when NODE_ENV=test or WHATSAPP_WORKER=off; tests call tick()).
@@ -32,6 +34,8 @@ export interface TickResult { configured: boolean; claimed: number; sent: number
  * Claiming: one short transaction selects due `pending` rows with FOR UPDATE SKIP LOCKED and, in the same statement, bumps
  * `attempts` and pushes `next_attempt_at` out by the lease. After the commit no other worker can see the row, so the slow HTTP
  * call to Meta happens outside any database transaction. The outcome is written in a second short transaction.
+ * No double sends: just before that call the row is marked (send_started_at). A marked row is never claimed again; if no clear
+ * answer is ever recorded it becomes `failed` with DELIVERY_UNKNOWN, and only a person can send it again.
  * Pacing: rows are sent one after another, spaced by the platform's send_rate_per_sec.
  */
 @Injectable()
@@ -73,9 +77,10 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
 
   /** One pass: claim a slice of due rows and send them. Safe to call concurrently from several workers. */
   async tick(opts: { limit?: number } = {}): Promise<TickResult> {
-    const res: TickResult = { configured: true, claimed: 0, sent: 0, retried: 0, failed: 0, cancelled: 0, released: 0 };
+    const res: TickResult = { configured: true, claimed: 0, sent: 0, retried: 0, failed: 0, cancelled: 0, released: 0, unresolved: 0 };
     const { creds, ratePerSec } = await this.system.run((db) => this.config.load(db));
     if (!creds) { res.configured = false; return res; }
+    res.unresolved = await this.system.run((db) => this.settleUnanswered(db));
     const limit = opts.limit ?? Math.min(100, Math.max(1, ratePerSec * 2));
     const rows = await this.system.run((db) => this.claim(db, limit));
     res.claimed = rows.length;
@@ -93,10 +98,27 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
     return res;
   }
 
+  /** Rows whose send started but whose outcome was never written (crash, database error) once the lease has run out. */
+  private settleUnanswered(db: Tx): Promise<number> {
+    return db.$executeRawUnsafe(
+      `UPDATE messages SET status = 'failed', error_code = 'DELIVERY_UNKNOWN', error_message = $1
+       WHERE status = 'pending' AND send_started_at IS NOT NULL AND next_attempt_at <= now()`, UNKNOWN_TEXT);
+  }
+
+  /**
+   * Last step before the HTTP call. Only one worker can win it: the row must still be pending, unmarked and on the attempt this
+   * worker claimed (a slow worker may have lost its lease). Renews the lease so it covers the call.
+   */
+  private async begin(db: Tx, row: Claimed, token: string): Promise<boolean> {
+    return (await db.$executeRawUnsafe(
+      `UPDATE messages SET send_started_at = now(), send_token = $2::uuid, next_attempt_at = now() + ($4 || ' milliseconds')::interval
+       WHERE id = $1::uuid AND status = 'pending' AND send_started_at IS NULL AND attempts = $3`, row.id, token, row.attempts, String(LEASE_MS))) === 1;
+  }
+
   private claim(db: Tx, limit: number): Promise<Claimed[]> {
     return db.$queryRawUnsafe<Claimed[]>(
       `WITH due AS (
-         SELECT id FROM messages WHERE status = 'pending' AND next_attempt_at <= now()
+         SELECT id FROM messages WHERE status = 'pending' AND send_started_at IS NULL AND next_attempt_at <= now()
          ORDER BY next_attempt_at, created_at LIMIT $1 FOR UPDATE SKIP LOCKED
        )
        UPDATE messages m SET attempts = m.attempts + 1, next_attempt_at = now() + ($2 || ' milliseconds')::interval
@@ -121,21 +143,29 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
     }
     if (pre.action === 'fail') return this.fail(row, pre.code, pre.message, false);
 
+    let messageId: string;
     try {
       let document: { mediaId: string; filename: string } | undefined;
       if (row.media_ref) document = { mediaId: await this.ensureMedia(row, creds), filename: row.media_filename ?? 'document.pdf' };
-      const { messageId } = await this.meta.sendTemplate(creds, {
-        to: row.recipient_e164!, templateName: row.template_name, language: row.language, variables: row.variables, document,
-      });
-      await this.system.run((db) => db.$executeRawUnsafe(
-        `UPDATE messages SET status = 'sent', meta_message_id = $2, sent_at = now(), error_code = NULL, error_message = NULL
-         WHERE id = $1::uuid AND status IN ('pending', 'cancelled')`, row.id, messageId));
-      this.log.log(`message ${row.id} sent to ${maskPhone(row.recipient_e164)}`);
-      return { kind: 'sent', delayMs: 0 };
+      const token = randomUUID();
+      if (!(await this.system.run((db) => this.begin(db, row, token)))) return { kind: 'cancelled', delayMs: 0 };
+      ({ messageId } = await this.meta.sendTemplate(creds, {
+        to: row.recipient_e164!, templateName: row.template_name, language: row.language, variables: row.variables, document, callbackData: token,
+      }));
     } catch (e) {
       const err = e instanceof MetaApiError ? e : new MetaApiError(scrub(e, creds.accessToken), 'TRANSIENT_ERROR', true);
       return this.fail(row, err.code, err.message, err.retryable, err.retryAfterMs);
     }
+    // Meta has the message. From here nothing may lead to another send, so a database error only leaves the row marked.
+    try {
+      await this.system.run((db) => db.$executeRawUnsafe(
+        `UPDATE messages SET status = 'sent', meta_message_id = $2, sent_at = now(), error_code = NULL, error_message = NULL
+         WHERE id = $1::uuid AND status IN ('pending', 'cancelled')`, row.id, messageId));
+      this.log.log(`message ${row.id} sent to ${maskPhone(row.recipient_e164)}`);
+    } catch (e) {
+      this.log.error(`message ${row.id} was sent but its status could not be saved: ${scrub(e, creds.accessToken)}`);
+    }
+    return { kind: 'sent', delayMs: 0 };
   }
 
   private async precheck(db: Tx, row: Claimed): Promise<{ action: 'send' } | { action: 'skip' } | { action: 'cancel'; code: string } | { action: 'fail'; code: string; message: string }> {
@@ -176,17 +206,20 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
   }
 
   private async fail(row: Claimed, code: string, message: string, retryable: boolean, retryAfterMs?: number) {
+    if (code === 'DELIVERY_UNKNOWN') message = UNKNOWN_TEXT;
+    // Meta clearly refused it (or was never reached): the row may be sent again. Also for a row cancelled during the call.
+    else await this.system.run((db) => db.$executeRawUnsafe(`UPDATE messages SET send_started_at = NULL WHERE id = $1::uuid AND send_started_at IS NOT NULL AND attempts = $2`, row.id, row.attempts));
     const exhausted = row.attempts >= MAX_ATTEMPTS;
     if (retryable && !exhausted) {
       const delay = Math.max(RETRY_DELAYS_MS[Math.min(row.attempts, RETRY_DELAYS_MS.length) - 1] ?? RETRY_DELAYS_MS[0], retryAfterMs ?? 0);
       await this.system.run((db) => db.$executeRawUnsafe(
-        `UPDATE messages SET status = 'pending', error_code = $2, error_message = $3, next_attempt_at = now() + ($4 || ' milliseconds')::interval WHERE id = $1::uuid AND status = 'pending'`,
-        row.id, code, scrub(message), String(delay)));
+        `UPDATE messages SET status = 'pending', error_code = $2, error_message = $3, next_attempt_at = now() + ($4 || ' milliseconds')::interval WHERE id = $1::uuid AND status = 'pending' AND attempts = $5`,
+        row.id, code, scrub(message), String(delay), row.attempts));
       this.log.warn(`message ${row.id} to ${maskPhone(row.recipient_e164)}: ${code}, retry ${row.attempts}/${MAX_RETRIES} in ${Math.round(delay / 1000)}s`);
       return { kind: 'retried' as const, stopTick: code === 'RATE_LIMITED', delayMs: delay };
     }
     await this.system.run((db) => db.$executeRawUnsafe(
-      `UPDATE messages SET status = 'failed', error_code = $2, error_message = $3 WHERE id = $1::uuid AND status = 'pending'`, row.id, code, scrub(message)));
+      `UPDATE messages SET status = 'failed', error_code = $2, error_message = $3 WHERE id = $1::uuid AND status = 'pending' AND attempts = $4`, row.id, code, scrub(message), row.attempts));
     this.log.warn(`message ${row.id} to ${maskPhone(row.recipient_e164)} failed: ${code}${retryable ? ' (retries used up)' : ''}`);
     return { kind: 'failed' as const, delayMs: 0 };
   }

@@ -4,6 +4,16 @@ import { MetaApiError, MetaClient, MetaCredentials, RemoteTemplate, SendTemplate
 
 export const DEFAULT_GRAPH_BASE_URL = 'https://graph.facebook.com';
 
+/** Failures that happen before a request can leave this machine, so Meta cannot have acted on it. */
+const NOT_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+
+function certainlyNotSent(e: unknown): boolean {
+  const cause = (e as { cause?: { code?: string; errors?: { code?: string }[] } } | null)?.cause;
+  // Node tries every address of a host and reports the failures together.
+  const codes = cause?.errors?.length ? cause.errors.map((x) => x.code) : [cause?.code];
+  return codes.every((c) => c !== undefined && NOT_SENT.has(c));
+}
+
 /** Pure functions so the request shapes can be checked without a network. */
 export function templateComponents(m: { variables: string[]; document?: { mediaId: string; filename: string } }): unknown[] {
   const components: unknown[] = [];
@@ -44,11 +54,16 @@ export class HttpMetaClient implements MetaClient {
         signal: AbortSignal.timeout(this.opts.timeoutMs ?? 20_000),
       });
     } catch (e) {
-      throw new MetaApiError(scrub(e, c.accessToken), 'NETWORK_ERROR', true);
+      throw new MetaApiError(scrub(e, c.accessToken), 'NETWORK_ERROR', true, undefined, undefined, undefined, !certainlyNotSent(e));
     }
     let json: any = null;
     try { json = await res.json(); } catch { /* not JSON */ }
-    if (!res.ok) throw parseGraphError(res.status, json, c.accessToken, res.headers.get('retry-after'));
+    if (!res.ok) {
+      const err = parseGraphError(res.status, json, c.accessToken, res.headers.get('retry-after'));
+      // A 5xx without a Graph error comes from something in between (a gateway), not from Meta refusing the request.
+      const unknown = res.status >= 500 && !json?.error;
+      throw new MetaApiError(err.message, err.code, err.retryable, err.httpStatus, err.metaCode, err.retryAfterMs, unknown);
+    }
     return json;
   }
 
@@ -62,15 +77,20 @@ export class HttpMetaClient implements MetaClient {
     return { mediaId: r.id };
   }
 
+  /** Not safe to repeat: when it is unclear whether Meta accepted the message, this throws DELIVERY_UNKNOWN (not retryable). */
   async sendTemplate(c: MetaCredentials, m: SendTemplateInput): Promise<{ messageId: string }> {
     const r = await this.call(c, 'POST', `${c.phoneNumberId}/messages`, {
       messaging_product: 'whatsapp',
       to: m.to.replace(/^\+/, ''),
       type: 'template',
       template: { name: m.templateName, language: { code: m.language }, components: templateComponents(m) },
+      ...(m.callbackData ? { biz_opaque_callback_data: m.callbackData } : {}),
+    }).catch((e) => {
+      if (e instanceof MetaApiError && e.outcomeUnknown) throw new MetaApiError(e.message, 'DELIVERY_UNKNOWN', false, e.httpStatus);
+      throw e;
     });
     const id = r?.messages?.[0]?.id;
-    if (typeof id !== 'string') throw new MetaApiError('Send returned no message id', 'SERVER_ERROR', true);
+    if (typeof id !== 'string') throw new MetaApiError('Send returned no message id', 'DELIVERY_UNKNOWN', false);
     return { messageId: id };
   }
 

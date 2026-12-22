@@ -1,6 +1,7 @@
 import { Controller, Post } from '@nestjs/common';
 import request from 'supertest';
 import { Roles } from '../auth/decorators';
+import { SUPABASE_ADMIN_CLIENT, SupabaseError } from '../auth/supabase/auth-client';
 import { RequireCanSend } from './can-send.guard';
 import { bearer, Env, startEnv } from './testing/helpers';
 
@@ -88,8 +89,8 @@ describe('staff, assignments and can_send (PGlite)', () => {
     });
 
     it('an identity provider failure while disabling rolls the database change back', async () => {
-      const admin: any = env.t.app.get(require('../auth/supabase/auth-client').SUPABASE_ADMIN_CLIENT); const orig = admin.disableUser;
-      admin.disableUser = async () => { throw new (require('../auth/supabase/auth-client').SupabaseError)('upstream', 'down'); };
+      const admin: any = env.t.app.get(SUPABASE_ADMIN_CLIENT); const orig = admin.disableUser;
+      admin.disableUser = async () => { throw new SupabaseError('upstream', 'down'); };
       const r = await as('admin', env.A, 'patch', `/teachers/${id}`, { is_active: false });
       admin.disableUser = orig;
       expect(r.status).toBe(502);

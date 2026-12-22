@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error';
-import { D, Dec } from '../exams/decimal';
+import { Dec } from '../exams/decimal';
 import { incompleteResults, TermNo } from '../exams/errors';
 import { PublicationService, PublicationStatusView } from '../exams/publication.service';
 import { cellKey, loadMarks, loadMax, loadSection, MarkRow, SectionData, StudentRow } from '../exams/section-data';

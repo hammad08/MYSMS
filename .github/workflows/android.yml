@@ -19,6 +19,9 @@ jobs:
           distribution: temurin
           java-version: "17"
       - uses: android-actions/setup-android@v3
+        with:
+          # The action's default list includes "tools", which Google no longer offers.
+          packages: "platform-tools platforms;android-35 build-tools;34.0.0"
       # No Gradle wrapper is committed yet; use a pinned Gradle distribution.
       - uses: gradle/actions/setup-gradle@v4
         with:

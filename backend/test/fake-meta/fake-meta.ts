@@ -12,6 +12,8 @@ import { AddressInfo } from 'net';
  *   const { body, signature } = fake.statusWebhook(secret, id, 'delivered');
  */
 export type FailureKind = 'rate_limit' | 'invalid_number' | 'server_error' | 'auth' | 'template_not_approved' | 'media_error';
+/** Meta accepts the message but the caller never gets a usable answer. */
+export type LostAnswer = 'dropped' | 'hang' | 'bad_gateway' | 'no_id';
 
 export interface RecordedRequest {
   method: string;
@@ -38,14 +40,15 @@ export class FakeMeta {
   readonly templates: FakeTemplate[] = [];
   private readonly nextFailures: FailureKind[] = [];
   private readonly numberFailures = new Map<string, FailureKind>();
+  private lostAnswer: LostAnswer | null = null;
   private seq = 0;
   private constructor(private readonly server: Server, readonly url: string) {}
 
   static async start(port = 0): Promise<FakeMeta> {
-    let fake!: FakeMeta;
-    const server = createServer((req, res) => { void fake.handle(req, res); });
+    const server = createServer();
     await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve));
-    fake = new FakeMeta(server, `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    const fake = new FakeMeta(server, `http://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    server.on('request', (req, res) => { void fake.handle(req, res); });
     return fake;
   }
 
@@ -56,7 +59,9 @@ export class FakeMeta {
   failNext(kind: FailureKind, times = 1): void { for (let i = 0; i < times; i++) this.nextFailures.push(kind); }
   /** Every message to this E.164 number fails with this error until cleared. */
   failFor(e164: string, kind: FailureKind): void { this.numberFailures.set(e164.replace(/^\+/, ''), kind); }
-  clearFailures(): void { this.nextFailures.length = 0; this.numberFailures.clear(); }
+  /** The next message is accepted (it counts in sentMessages) but its answer is lost. */
+  loseNextAnswer(kind: LostAnswer): void { this.lostAnswer = kind; }
+  clearFailures(): void { this.nextFailures.length = 0; this.numberFailures.clear(); this.lostAnswer = null; }
   reset(): void { this.clearFailures(); this.requests.length = 0; }
 
   // ---- inspection
@@ -82,9 +87,10 @@ export class FakeMeta {
   private envelope(value: Record<string, unknown>): string {
     return JSON.stringify({ object: 'whatsapp_business_account', entry: [{ id: '100', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '15550000000', phone_number_id: '1234567890' }, ...value } }] }] });
   }
-  statusWebhook(secret: string, messageId: string, status: 'sent' | 'delivered' | 'read' | 'failed', error?: { code: number; title: string }): { body: string; signature: string } {
+  statusWebhook(secret: string, messageId: string, status: 'sent' | 'delivered' | 'read' | 'failed', error?: { code: number; title: string }, callbackData?: string): { body: string; signature: string } {
     const st: Record<string, unknown> = { id: messageId, status, timestamp: String(Math.floor(Date.now() / 1000)), recipient_id: '923001234567' };
     if (error) st.errors = [error];
+    if (callbackData) st.biz_opaque_callback_data = callbackData;
     const body = this.envelope({ statuses: [st] });
     return { body, signature: this.sign(secret, body) };
   }
@@ -138,6 +144,11 @@ export class FakeMeta {
       if (k) return fail(k);
       const id = `wamid.FAKE${++this.seq}${randomUUID().slice(0, 8)}`;
       rec.body.__ok = id; // marks accepted sends for sentMessages()
+      const lost = this.lostAnswer; this.lostAnswer = null;
+      if (lost === 'dropped') { req.socket.destroy(); return; }
+      if (lost === 'hang') return; // the caller times out
+      if (lost === 'bad_gateway') { res.writeHead(502, { 'content-type': 'text/html' }); res.end('<html>Bad gateway</html>'); return; }
+      if (lost === 'no_id') return send(200, {});
       return send(200, { messaging_product: 'whatsapp', contacts: [{ input: to, wa_id: to }], messages: [{ id }] });
     }
     if (req.method === 'POST' && /\/message_templates$/.test(p)) {

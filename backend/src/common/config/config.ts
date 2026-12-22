@@ -15,7 +15,6 @@ export function parseKeySpec(spec: string): KeySpec {
 }
 
 const csv = (v: string | undefined) => (v ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-const bool = z.enum(['true', 'false']).transform((v) => v === 'true');
 const num = (def: number, min = 1) => z.coerce.number().int().min(min).default(def);
 
 const schema = z.object({

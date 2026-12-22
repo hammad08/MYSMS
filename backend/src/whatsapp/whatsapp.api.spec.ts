@@ -1,11 +1,11 @@
 import { randomUUID } from 'crypto';
+import { readFileSync } from 'fs';
 import request from 'supertest';
 import { FakeMeta } from '../../test/fake-meta';
 import { signTestToken } from '../auth/testing/tokens';
 import { seedSchool, SeededSchool } from '../common/testing/fixtures';
 import { createApiTestApp, TestApp } from '../common/testing/test-app';
 import { SystemTx } from '../tenancy/system-tx';
-import { TenantTx } from '../tenancy/tenant-tx';
 import { RequestContext } from '../tenancy/request-context';
 import { EnqueueItem, EnqueueService } from './enqueue.service';
 import { MediaLoaderRegistry } from './media-loader';
@@ -319,7 +319,7 @@ describe('worker', () => {
   });
 
   it('claims with FOR UPDATE SKIP LOCKED (a locked row is skipped, not waited on)', async () => {
-    const src = require('fs').readFileSync(require.resolve('./outbox.worker'), 'utf8') as string;
+    const src = readFileSync(require.resolve('./outbox.worker'), 'utf8') as string;
     expect(src).toMatch(/FOR UPDATE SKIP LOCKED/);
   });
 
@@ -352,6 +352,74 @@ describe('worker', () => {
     expect(retry.body).toMatchObject({ retried: 2, not_eligible: [] });
     await tickAll();
     expect((await call('get', A, 'admin', `/messages/batches/${res2.batch_id}`)).body.counts).toMatchObject({ sent: 3, failed: 0 });
+  });
+});
+
+describe('a parent never gets the same message twice', () => {
+  const later = () => sql(`UPDATE messages SET next_attempt_at = now() - interval '1 second'`);
+  const hook = async (h: { body: string; signature: string }) => (await request(t.http).post('/api/v1/webhooks/whatsapp').set('Content-Type', 'application/json').set('X-Hub-Signature-256', h.signature).send(h.body)).status;
+  const token = () => fake.sendAttempts().at(-1)!.body.biz_opaque_callback_data as string;
+  async function lostSend() {
+    const s = await addStudent(A);
+    const item = noticeItem(s.id);
+    const res = await enq(A, 'notice', [item]);
+    fake.loseNextAnswer('dropped');
+    expect(await tickAll()).toMatchObject({ claimed: 1, failed: 1, retried: 0 });
+    return { item, id: res.items[0].message_id!, batch: res.batch_id };
+  }
+
+  it('does not repeat a send whose answer was lost, not even through retry-failed; retrying that one message still works', async () => {
+    const { id, batch } = await lostSend();
+    expect((await rows())[0]).toMatchObject({ status: 'failed', error_code: 'DELIVERY_UNKNOWN' });
+    await later(); await tickAll();
+    const bulk = await call('post', A, 'admin', `/messages/batches/${batch}/retry-failed`);
+    expect(bulk.body).toMatchObject({ retried: 0, not_eligible: [{ id }] });
+    await tickAll();
+    expect(fake.sendAttempts()).toHaveLength(1);
+    expect((await call('post', A, 'admin', `/messages/${id}/retry`)).status).toBe(200);
+    expect(await tickAll()).toMatchObject({ sent: 1 });
+    expect(fake.sendAttempts()).toHaveLength(2);
+  });
+
+  it('corrects the status when the webhook shows that Meta had accepted it', async () => {
+    await lostSend();
+    const wamid = fake.messageId(0);
+    expect(await hook(fake.statusWebhook(APP_SECRET, wamid, 'delivered', undefined, token()))).toBe(200);
+    expect((await rows())[0]).toMatchObject({ status: 'delivered', meta_message_id: wamid, error_code: null });
+    // an unknown or malformed token changes nothing
+    const v = (await rows())[0].version;
+    await hook(fake.statusWebhook(APP_SECRET, 'wamid.OTHER', 'read', undefined, randomUUID()));
+    await hook(fake.statusWebhook(APP_SECRET, 'wamid.OTHER', 'read', undefined, 'not-a-token'));
+    expect((await rows())[0].version).toBe(v);
+  });
+
+  it('after a crash or a database error following the send, the row is settled as unknown, not sent again', async () => {
+    const s = await addStudent(A);
+    await enq(A, 'notice', [noticeItem(s.id)]);
+    await sql(`ALTER TABLE messages ADD CONSTRAINT test_no_sent CHECK (status <> 'sent')`);
+    try { expect(await tickAll()).toMatchObject({ sent: 1, retried: 0 }); } finally { await sql(`ALTER TABLE messages DROP CONSTRAINT test_no_sent`); }
+    expect((await rows())[0].status).toBe('pending');
+    expect(await tickAll()).toMatchObject({ claimed: 0, unresolved: 0 }); // the lease still protects it
+    await later();
+    expect(await tickAll()).toMatchObject({ claimed: 0, unresolved: 1 });
+    expect((await rows())[0]).toMatchObject({ status: 'failed', error_code: 'DELIVERY_UNKNOWN' });
+    expect(fake.sendAttempts()).toHaveLength(1);
+  });
+
+  it('a slow worker that lost its lease does not send what another worker already sent', async () => {
+    const kids = [await addStudent(A), await addStudent(A)];
+    await enq(A, 'notice', kids.map((k) => noticeItem(k.id)));
+    const second = new OutboxWorker(system, t.app.get(PlatformConfigService), t.app.get(MediaLoaderRegistry), t.app.get(META_CLIENT), t.cfg);
+    second.pace = async () => undefined;
+    worker.pace = async () => { await due(); await second.tick({ limit: 10 }); }; // the lease runs out between the two rows
+    try { await tickAll(); } finally { worker.pace = async () => undefined; }
+    expect(fake.sentMessages().map((m) => m.to).sort()).toEqual(kids.map((k) => k.number.slice(1)).sort());
+  });
+
+  it('does not revive a message that was cancelled while its send was in progress', async () => {
+    const { item } = await lostSend();
+    await sql(`UPDATE messages SET status = 'cancelled'`);
+    expect((await enq(A, 'notice', [item])).duplicates).toBe(1);
   });
 });
 

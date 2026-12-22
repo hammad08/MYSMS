@@ -42,6 +42,7 @@ const E164 = /^\+[1-9][0-9]{7,14}$/;
  * anything is written), consent from the student's primary guardian (no number, no opt-in or STOP gives a `skipped` row with
  * the reason, never a send), and the idempotency key (an existing message is never created twice and is reported as
  * `duplicate`). A previously `skipped` or `cancelled` message with the same key is revived once the parent can be messaged.
+ * A cancelled message whose send had already started is not revived: the parent may have it.
  * A `failed` message is not revived here; it waits for a manual retry.
  */
 @Injectable()
@@ -109,8 +110,8 @@ export class EnqueueService {
     if (ins.length) return skip ? { student_id: it.studentId, status: 'skipped', message_id: ins[0].id, reason: skip } : { student_id: it.studentId, status: 'queued', message_id: ins[0].id };
 
     // Key already used: look at what is there.
-    const ex = (await db.$queryRawUnsafe<{ id: string; status: string }[]>(`SELECT id, status FROM messages WHERE school_id = $1::uuid AND idempotency_key = $2 FOR UPDATE`, schoolId, it.idempotencyKey))[0];
-    if (ex && (ex.status === 'skipped' || ex.status === 'cancelled')) {
+    const ex = (await db.$queryRawUnsafe<{ id: string; status: string; started: boolean }[]>(`SELECT id, status, send_started_at IS NOT NULL AS started FROM messages WHERE school_id = $1::uuid AND idempotency_key = $2 FOR UPDATE`, schoolId, it.idempotencyKey))[0];
+    if (ex && !ex.started && (ex.status === 'skipped' || ex.status === 'cancelled')) {
       if (skip) return { student_id: it.studentId, status: 'skipped', message_id: ex.id, reason: skip };
       await db.$executeRawUnsafe(
         `UPDATE messages SET status = 'pending', batch_id = $2::uuid, guardian_id = $3::uuid, recipient_e164 = $4, language = $5, template_name = $6, variables = $7::jsonb,

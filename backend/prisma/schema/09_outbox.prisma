@@ -1,4 +1,4 @@
-// Mirrors db/migrations/0009_outbox.sql. Relations are plain uuid columns (the database enforces the composite FKs).
+// Mirrors db/migrations/0009_outbox.sql and 0011_outbox_send_marker.sql. Relations are plain uuid columns (the database enforces the composite FKs).
 // Raw-SQL-only: RLS, triggers (version bump), partial indexes. The worker claims rows with raw SQL (FOR UPDATE SKIP LOCKED).
 
 model WhatsappPlatformConfig {
@@ -74,6 +74,8 @@ model Message {
   status           String    @default("pending")
   attempts         Int       @default(0)
   nextAttemptAt    DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  sendStartedAt    DateTime? @map("send_started_at") @db.Timestamptz(6)
+  sendToken        String?   @map("send_token") @db.Uuid
   metaMessageId    String?   @map("meta_message_id")
   errorCode        String?   @map("error_code")
   errorMessage     String?   @map("error_message")
