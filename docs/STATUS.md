@@ -16,9 +16,9 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | PD1 | Printed pages (`backend/src/pdf/`): report card, class sheet, diary and notice PDFs in English and Urdu, private storage, clean-up after 7 days. Not run against a real Supabase bucket; the Urdu wording needs a reader's review |
 | BD4 | Attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections. |
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
+| SN1 | Send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one. |
 
 ## In review
-- SN1 send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one.
 - SN3 diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 

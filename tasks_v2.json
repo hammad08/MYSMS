@@ -197,7 +197,7 @@
    "est_hours": 10,
    "needs_emulator": false,
    "acceptance": "30-student class test: each message holds only its own child; siblings get separate messages; skipped and failed listed with reasons",
-   "status": "review",
+   "status": "done",
    "assignee": null
   },
   {
