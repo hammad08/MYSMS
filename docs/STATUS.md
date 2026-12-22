@@ -28,7 +28,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 ## Waiting on something
 - NA1 notice approval (needs SN3)
 - QA1 cross-tenant suite, QA2 security fixes, QA3 end-to-end: after the above
-- **Android, 10 tasks (AN1-AN10), about 100 estimated hours: blocked.** This workspace has no emulator or SDK access. Needs the owner to link a computer or allow the SDK hosts.
+- **Android, 10 tasks (AN1-AN10), about 100 estimated hours.** The empty app now builds on GitHub, so AN1 (API client and mock server) can start. The screens need AN2 first, and checking them needs an emulator or a phone; this workspace has neither.
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.
@@ -41,7 +41,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 8. Bad-signature webhook with invalid JSON returns 400 instead of 401 (body parser runs first).
 9. `create-school` does not seed the grading scheme; it is created on first use.
 10. Migration number 0004 is reserved and missing for now; the test harness allows gaps.
-11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, any Android build, true multi-connection concurrency.
+11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, the Android app on a device, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
 
 ## Pilot scope

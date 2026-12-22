@@ -356,7 +356,7 @@
    "est_hours": 5,
    "needs_emulator": true,
    "acceptance": "Typed models for every endpoint; mock serves all",
-   "status": "blocked",
+   "status": "todo",
    "assignee": null,
    "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
   },
