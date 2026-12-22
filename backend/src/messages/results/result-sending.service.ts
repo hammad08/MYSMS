@@ -17,7 +17,7 @@ import type { Lang } from '../../whatsapp/templates.registry';
 import { resultVariables } from '../../whatsapp/variables';
 import { ResultPreviewDto, ResultSendDto } from './result-sending.dto';
 
-export type Blocker = 'incomplete_marks' | 'section_incomplete' | 'no_consent' | 'invalid_number' | 'opted_out_stop' | 'already_sent';
+export type Blocker = 'incomplete_marks' | 'section_incomplete' | 'no_consent' | 'invalid_number' | 'opted_out_stop' | 'already_sent' | 'send_failed';
 interface Sent { id: string; key: string; status: string; errorCode: string | null; sendStartedAt: Date | null; n: number; hash: string }
 interface Next {
   /** The key to send with: the earlier message's own key when it told the parent the same, so the queue counts a duplicate. */
@@ -40,13 +40,13 @@ function verdict(r: StudentResultView): { outcome: 'PASS' | 'FAIL' | null; perce
   return r.term_no === 3 ? { outcome: r.cumulative_outcome, percentage: r.cumulative_percentage } : { outcome: r.outcome, percentage: r.percentage };
 }
 /**
- * What the parent is told, as a hash: the names, every mark, the totals and the outcome. Class, section, roll number, position
- * and language are left out, so a move to another section or another child's correction does not send an unchanged result again.
+ * What the parent is told, as a hash: the names, every mark, the totals and the outcome. Class, section, roll number, position,
+ * language and the subjects' names and order are left out (`subjectIds` stand in for them, in the card's order), so a move, a renamed subject or another child's correction does not send an unchanged result again.
  */
-export function resultHash(c: ReportCardInput): string {
-  const r = c.result;
-  const told = [r.student.name, c.fatherName, r.subjects.map((s) => [s.subject, s.max, s.obtained, s.is_absent, s.grade, s.passed]), r.total_max, r.total_obtained, r.percentage, r.outcome, r.overall_grade,
-    r.cumulative?.map((s) => [s.subject, s.max_total, s.obtained_total, s.grade, s.passed, s.term_max, s.term_obtained]) ?? null, r.cumulative_percentage, r.cumulative_outcome];
+export function resultHash(c: ReportCardInput, subjectIds: string[]): string {
+  const r = c.result, bySubject = <T>(rows: T[]) => rows.map((x, i) => [subjectIds[i], x] as const).sort(([a], [b]) => (a < b ? -1 : 1));
+  const told = [r.student.name, c.fatherName, bySubject(r.subjects.map((s) => [s.max, s.obtained, s.is_absent, s.grade, s.passed])), r.total_max, r.total_obtained, r.percentage, r.outcome, r.overall_grade,
+    r.cumulative ? bySubject(r.cumulative.map((s) => [s.max_total, s.obtained_total, s.grade, s.passed, s.term_max, s.term_obtained])) : null, r.cumulative_percentage, r.cumulative_outcome];
   return createHash('sha256').update(JSON.stringify(told)).digest('hex').slice(0, 32);
 }
 /** Keys are `result:session:term:student:n:hash`, with n counting the different messages about this child's term. */
@@ -93,9 +93,10 @@ export class ResultSendingService {
       const [n, hash] = key.split(':').slice(-2);
       sent.set(studentId, [...(sent.get(studentId) ?? []), { ...m, key, n: Number(n), hash }]);
     }
+    const subjectIds = comp.sec.subjects.map((s) => s.classSubjectId);
     const next = new Map(comp.students.map(({ student: { id } }) => {
       const card = cards.get(id);
-      return [id, nextMessage(sent.get(id) ?? [], card ? resultHash(card) : '', `${stem}${id}:`)];
+      return [id, nextMessage(sent.get(id) ?? [], card ? resultHash(card, subjectIds) : '', `${stem}${id}:`)];
     }));
     const published = comp.publication.status === 'published';
     let sectionReady = published;
@@ -114,7 +115,8 @@ export class ResultSendingService {
     if (!r?.guardianId || !isE164(r.whatsappE164)) out.push('invalid_number');
     else if (r.optedOutByStop) out.push('opted_out_stop');
     else if (!r.optedIn) out.push('no_consent');
-    if (l.next.get(studentId)?.previous === 'same') out.push('already_sent');
+    const { previous, last } = l.next.get(studentId)!;
+    if (previous === 'same') out.push(last!.status === 'failed' ? 'send_failed' : 'already_sent'); // a failed one is retried, not sent anew
     return out;
   }
 
@@ -132,7 +134,7 @@ export class ResultSendingService {
       const can = recipients.filter((r) => r.selectable);
       return {
         section_id: q.section_id, term_no: q.term_no, locked: l.published, will_lock_on_send: !l.published, recipients,
-        counts: { total: recipients.length, selectable: can.length, blocked: recipients.length - can.length, already_sent: recipients.filter((r) => r.previous_send === 'same').length, en: can.filter((r) => r.language === 'en').length, ur: can.filter((r) => r.language === 'ur').length },
+        counts: { total: recipients.length, selectable: can.length, blocked: recipients.length - can.length, already_sent: recipients.filter((r) => r.blockers.includes('already_sent')).length, en: can.filter((r) => r.language === 'en').length, ur: can.filter((r) => r.language === 'ur').length },
       };
     });
   }

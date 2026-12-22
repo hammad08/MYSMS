@@ -167,6 +167,17 @@ describe('sending results', () => {
     expect((await api.post('admin', `/messages/${m.id}/retry`)).status).toBe(200);
   });
 
+  it('renaming or reordering a subject sends nothing again; a failed message asks for a retry', async () => {
+    await send(); await sql(`UPDATE messages SET status = 'failed', error_code = 'INVALID_NUMBER' WHERE student_id = $1`, [kid(3)]);
+    await sql(`UPDATE subjects SET name = 'Mathematics' WHERE id = $1`, [fx.subjMaths]); await sql(`UPDATE class_subjects SET display_order = 9 WHERE id = $1`, [fx.csMaths]);
+    try {
+      const p = await preview();
+      expect(p.counts).toMatchObject({ selectable: 0, already_sent: N - 1 });
+      expect(p.recipients[3]).toMatchObject({ blockers: ['send_failed'], last_status: 'failed', previous_send: 'same' });
+      expect((await api.post('admin', `/messages/${p.recipients[3].last_message_id}/retry`)).status).toBe(200);
+    } finally { await sql(`UPDATE subjects SET name = 'Maths' WHERE id = $1`, [fx.subjMaths]); await sql(`UPDATE class_subjects SET display_order = 1 WHERE id = $1`, [fx.csMaths]); }
+  });
+
   it('a child who changes section is not sent the same result twice, and gets only the newer one', async () => {
     const move = (section: string) => sql(`UPDATE enrollments SET section_id = $1 WHERE id = $2`, [section, fx.students[7].enrollmentId]);
     await send(); await sql(`DELETE FROM messages WHERE student_id <> $1`, [kid(7)]);

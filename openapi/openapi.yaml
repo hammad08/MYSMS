@@ -9630,6 +9630,8 @@ components:
             - invalid_number
             - opted_out_stop
             - already_sent
+            - send_failed
+          description: send_failed means this result was sent but failed; retry that message (last_message_id) instead.
         last_status:
           oneOf:
           - $ref: '#/components/schemas/MessageStatus'

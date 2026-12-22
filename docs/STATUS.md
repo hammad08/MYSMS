@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 601 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 602 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
