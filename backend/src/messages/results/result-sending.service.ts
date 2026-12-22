@@ -12,7 +12,7 @@ import { GuardiansService, SectionRecipient } from '../../students/guardians.ser
 import type { Tx } from '../../tenancy/prisma-client';
 import { RequestContext } from '../../tenancy/request-context';
 import { TenantTx } from '../../tenancy/tenant-tx';
-import { EnqueueItem, EnqueueService, isRevivable } from '../../whatsapp/enqueue.service';
+import { EnqueueItem, EnqueueService, isE164, isRevivable, PDF_NOT_MADE } from '../../whatsapp/enqueue.service';
 import type { Lang } from '../../whatsapp/templates.registry';
 import { resultVariables } from '../../whatsapp/variables';
 import { ResultPreviewDto, ResultSendDto } from './result-sending.dto';
@@ -31,7 +31,6 @@ interface Loaded {
   /** Report card data per child, complete results only. */ cards: Map<string, ReportCardInput>; next: Map<string, Next>;
 }
 
-const E164 = /^\+[1-9][0-9]{7,14}$/;
 const FILE_NAME: Record<Lang, (term: number) => string> = { en: (t) => `Report card term ${t}.pdf`, ur: (t) => `رپورٹ کارڈ ٹرم ${t}.pdf` };
 /** Uploads at the same time. Drawing itself is one at a time. */
 const PARALLEL = 4;
@@ -112,7 +111,7 @@ export class ResultSendingService {
     const r = l.recipients.get(studentId), out: Blocker[] = [];
     if (!l.cards.has(studentId)) out.push('incomplete_marks');
     else if (!l.sectionReady) out.push('section_incomplete');
-    if (!r?.guardianId || !r.whatsappE164 || !E164.test(r.whatsappE164)) out.push('invalid_number');
+    if (!r?.guardianId || !isE164(r.whatsappE164)) out.push('invalid_number');
     else if (r.optedOutByStop) out.push('opted_out_stop');
     else if (!r.optedIn) out.push('no_consent');
     if (l.next.get(studentId)?.previous === 'same') out.push('already_sent');
@@ -161,7 +160,7 @@ export class ResultSendingService {
         return {
           studentId: id, idempotencyKey: now.next.get(id)!.key, templateName: 'result_report', language: card.lang,
           variables: resultVariables({ school: card.school, term: q.term_no, student: s.name, className: s.class_name, section: s.section_name, outcome: v.outcome!, percentage: v.percentage!, language: card.lang }),
-          media: { ref: refs.get(id) ?? NOT_MADE, filename: FILE_NAME[card.lang](q.term_no) },
+          media: { ref: refs.get(id) ?? PDF_NOT_MADE, filename: FILE_NAME[card.lang](q.term_no) },
         };
       });
       const { sec } = now.comp, unchanged = chosen.flatMap((id) => { const x = now.next.get(id)!; return x.previous === 'same' ? [x.last!.id] : []; });
@@ -217,10 +216,5 @@ export class ResultSendingService {
   }
 }
 
-/**
- * Stands in for the PDF of a message that is not going out. Should consent arrive in the moment between the two steps, the message
- * fails with MEDIA_ERROR, and sending again makes the PDF.
- */
-const NOT_MADE = 'not-made';
 /** Everything printed on the card. Publishing freezes the grading scheme, which may give it a new id but changes nothing on the card. */
 const snapshot = (c: ReportCardInput) => JSON.stringify({ ...c, result: { ...c.result, publication: null, scheme: { ...c.result.scheme, id: null } } });

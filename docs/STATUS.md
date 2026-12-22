@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 584 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 601 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -19,15 +19,15 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## In review
 - SN1 send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one.
+- SN3 diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
-- SN3 diary and notices
 - **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
 - After the pilot: ST2 Excel import, UC1 usage counters and platform APIs, YR1 year rollover
 
 ## Waiting on something
-- NA1 notice approval (needs SN3)
+- NA1 notice approval (after the pilot, needs SN3 merged)
 - QA1 cross-tenant suite, QA2 security fixes, QA3 end-to-end: after the above
 - **Android, 10 tasks (AN1-AN10), about 100 estimated hours.** The empty app now builds on GitHub, so AN1 (API client and mock server) can start. The screens need AN2 first, and checking them needs an emulator or a phone; this workspace has neither.
 
@@ -44,6 +44,8 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 10. Migration number 0004 is reserved and missing for now; the test harness allows gaps.
 11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, the Android app on a device, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
+13. `GET /messages/...` is admin only, so a teacher who sends a diary or notice sees the counts of the send but not the progress of each message.
+14. The answers of `/messages/batches` and `/messages` differ from the contract's `MessageBatch` and `Message`; settle this before AN1 generates the client.
 
 ## Pilot scope
 Pilot needs: students, marks and results, attendance and QR, diary, notices, send results. Deferred: Excel import, notice approval and CNIC family dedupe, usage counters, Super Admin screens, year rollover.

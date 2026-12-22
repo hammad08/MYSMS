@@ -1,0 +1,64 @@
+// Mirrors db/migrations/0013_diary_notices.sql (task SN3). Raw-SQL-only: checks, RLS, grants, the partial unique index (one live diary per section and day).
+
+model DiaryEntry {
+  id              String    @id @default(uuid()) @db.Uuid
+  schoolId        String    @map("school_id") @db.Uuid
+  sectionId       String    @map("section_id") @db.Uuid
+  date            DateTime  @db.Date
+  version         Int       @default(1)
+  lastSentVersion Int?      @map("last_sent_version")
+  createdBy       String    @map("created_by") @db.Uuid
+  createdByName   String?   @map("created_by_name")
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  versions DiaryVersion[]
+
+  @@unique([schoolId, id], map: "diary_entries_school_id_id")
+  @@map("diary_entries")
+}
+
+model DiaryVersion {
+  id           String    @id @default(uuid()) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  diaryId      String    @map("diary_id") @db.Uuid
+  version      Int
+  lines        Json
+  editedBy     String    @map("edited_by") @db.Uuid
+  editedByName String?   @map("edited_by_name")
+  editedAt     DateTime  @default(now()) @map("edited_at") @db.Timestamptz(6)
+  sentAt       DateTime? @map("sent_at") @db.Timestamptz(6)
+
+  entry DiaryEntry @relation(fields: [schoolId, diaryId], references: [schoolId, id])
+
+  @@unique([schoolId, diaryId, version], map: "diary_versions_one")
+  @@map("diary_versions")
+}
+
+model Notice {
+  id               String    @id @default(uuid()) @db.Uuid
+  schoolId         String    @map("school_id") @db.Uuid
+  title            String
+  body             String
+  language         String
+  translationTitle String?   @map("translation_title")
+  translationBody  String?   @map("translation_body")
+  status           String    @default("draft")
+  audienceType     String?   @map("audience_type")
+  audienceRef      String?   @map("audience_ref") @db.Uuid
+  asPdf            Boolean   @default(false) @map("as_pdf")
+  createdBy        String    @map("created_by") @db.Uuid
+  createdByName    String?   @map("created_by_name")
+  submittedAt      DateTime? @map("submitted_at") @db.Timestamptz(6)
+  approvedBy       String?   @map("approved_by") @db.Uuid
+  approvedAt       DateTime? @map("approved_at") @db.Timestamptz(6)
+  rejectionReason  String?   @map("rejection_reason")
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt        DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([schoolId, id], map: "notices_school_id_id")
+  @@map("notices")
+}

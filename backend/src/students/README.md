@@ -16,7 +16,8 @@ All take the caller's transaction `db` (`TenantTx.run((db) => ...)`, or `SystemT
 
 `GuardiansService`
 - `listSectionRecipients(db, sectionId, { academicYearId?, schoolId? }): SectionRecipient[]` - one row per active student of the section, ordered by roll number: `studentId, admissionNo, name, rollNo, preferredLanguage, guardianId, whatsappE164, whatsappMasked, optedIn, optedOutByStop, eligible`. `eligible` = has a number, opted in, not STOPped. `whatsappE164` is the full number for sending only. Does not check teacher scope: the route must call `TeacherScopeService.assertSection`. Use `schoolId` under `SystemTx`.
-- `getPrimaryContact(db, studentId)` - `{ guardianId, whatsappE164, whatsappMasked, optedIn, optedOutByStop } | null`.
+- `listRecipients(db, { sectionId | classId | studentId, academicYearId })` - the same rows for a class, one student or, with only a session, the whole school.
+- `getPrimaryContacts(db, studentIds)` - `Map<studentId, { guardianId, whatsappE164, whatsappMasked, optedIn, optedOutByStop }>`.
 - `recordOptOutByNumber(db, e164, source = 'stop_reply', { schoolId? })` - for the STOP handler (run in `SystemTx`): opts the number out on every guardian and student row carrying it (all schools unless `schoolId`). Returns the number of guardians changed.
 - `mirrorPrimary`, `updatePrimaryContact`, `createPrimary`, `consentForNumber` - internal helpers used by this module (import tasks may call `createPrimary` + `mirrorPrimary` inside their own transaction; use `nextConsent(prev, wantOptIn, 'import')` from `consent.ts` for consent fields).
 

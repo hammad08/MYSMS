@@ -1,0 +1,144 @@
+import { randomUUID } from 'crypto';
+import request from 'supertest';
+import { FakeMeta } from '../../test/fake-meta';
+import { signTestToken } from '../auth/testing/tokens';
+import { seedSchool, SeededSchool } from '../common/testing/fixtures';
+import { createApiTestApp, TestApp } from '../common/testing/test-app';
+import { mkApi, Who } from '../exams/testing/api-helpers';
+import { ExamFixture, seedExam } from '../exams/testing/fixtures';
+import { MemoryPdfStorage } from '../pdf/storage/memory-storage';
+import { PDF_STORAGE } from '../pdf/storage/pdf-storage';
+import { OutboxWorker } from '../whatsapp/outbox.worker';
+
+jest.setTimeout(180_000);
+let t: TestApp, fake: FakeMeta, S: SeededSchool, B: SeededSchool, fx: ExamFixture, files: MemoryPdfStorage, worker: OutboxWorker;
+const api = mkApi({ get http() { return t.http; } } as TestApp, () => ({ school: S, englishTeacherUserId: fx.englishTeacherUserId }));
+const sql = async (q: string, p: unknown[] = []) => (await t.db.admin.query<any>(q, p)).rows;
+const kid = (i: number) => fx.students[i].studentId;
+const WINTER = { title: 'Winter vacation', body: 'School is closed from 25 December.\nClasses start on 6 January.', language: 'en' };
+const create = async (over: object = {}, who: Who = 'admin') => (await api.post(who, '/notices', { ...WINTER, audience_type: 'all', ...over })).body;
+const preview = async (id: string, body: object = {}, who: Who = 'admin') => (await api.post(who, `/notices/${id}/preview`, body)).body;
+const send = (id: string, n: number, over: object = {}, who: Who = 'admin') => api.post(who, `/notices/${id}/send`, { confirm_recipient_count: n, ...over });
+const canSend = (on: boolean) => sql(`UPDATE staff_profiles SET can_send = $1 WHERE role = 'teacher'`, [on]);
+
+beforeAll(async () => {
+  fake = await FakeMeta.start();
+  process.env.WHATSAPP_GRAPH_BASE_URL = fake.url;
+  t = await createApiTestApp(54707, { env: { THROTTLE_DEFAULT_LIMIT: '100000' } });
+  files = t.app.get(PDF_STORAGE); worker = t.app.get(OutboxWorker); worker.pace = async () => undefined;
+  S = await seedSchool(t.db, 'Alpha'); B = await seedSchool(t.db, 'Beta');
+  fx = await seedExam(t.db, S, 5);
+  await sql(`UPDATE enrollments SET section_id = $1 WHERE student_id = ANY($2::uuid[])`, [S.sectionB, [kid(1), kid(4)]]); // Students 2 and 5
+  const cfg = await request(t.http).put('/api/v1/platform/whatsapp/config').set('Authorization', `Bearer ${await signTestToken({ sub: randomUUID(), role: 'super_admin', schoolId: null })}`)
+    .send({ phone_number_id: '1234567890', waba_id: '9876543210', access_token: 'EAAtest-token-value-000001', app_secret: 'app-secret-value-00001', verify_token: 'verify-token-value-0001', send_rate_per_sec: 80 });
+  if (cfg.status !== 200) throw new Error(JSON.stringify(cfg.body));
+  await sql(`UPDATE whatsapp_templates SET status = 'approved'`);
+});
+afterAll(async () => { await t?.close(); await fake?.stop(); delete process.env.WHATSAPP_GRAPH_BASE_URL; });
+beforeEach(async () => {
+  for (const x of ['messages', 'message_batches', 'notices', 'guardians']) await sql(`DELETE FROM ${x}`);
+  // Students 1 (section A) and 2 (section B) are siblings with one number.
+  for (let i = 0; i < 5; i++) await sql(`INSERT INTO guardians(school_id, student_id, relation, name, whatsapp_number, is_primary, whatsapp_opt_in) VALUES ($1,$2,'father','Dad',$3,true,true)`, [S.schoolId, kid(i), `+92300100000${i === 1 ? 0 : i}`]);
+  await sql(`UPDATE students SET preferred_language = NULL`); await canSend(false); files.files.clear(); fake.reset();
+});
+
+describe('notices', () => {
+  it('sends a notice once per phone number, on one line', async () => {
+    const n = await create();
+    expect(n).toMatchObject({ ...WINTER, status: 'draft', translation: null, audience_type: 'all', audience_ref: null, as_pdf: false, created_by: S.adminUserId, sent_at: null });
+    const p = await preview(n.id);
+    expect(p).toMatchObject({ template_name: 'school_notice', counts: { students: 5, will_send: 4, already_sent: 0, same_family: 1, skipped: 0, en: 4, ur: 0 } });
+    expect(p.recipients[1]).toMatchObject({ student: { name: 'Student 2', section_name: 'B' }, disposition: 'same_family', sent_via_student_id: kid(0) });
+    expect(JSON.stringify(p)).not.toContain('300100000');
+    expect((await send(n.id, 5)).status).toBe(409);
+    const r = await send(n.id, 4);
+    expect(r.status).toBe(202); expect(r.body).toEqual({ batch_id: expect.any(String), queued: 4, skipped: 0, duplicates: 0 });
+    expect((await worker.tick({ limit: 50 })).sent).toBe(4);
+    const sent = fake.sentMessages();
+    expect(new Set(sent.map((m) => m.to)).size).toBe(4);
+    expect(sent[0].params).toEqual(['Alpha', 'Winter vacation', 'School is closed from 25 December. Classes start on 6 January.']);
+    expect(JSON.stringify(sent)).not.toContain('Student'); // names no child
+    expect((await api.get('admin', `/notices/${n.id}`)).body).toMatchObject({ status: 'sent', approved_by: S.adminUserId, sent_at: expect.any(String) });
+  });
+
+  it('never repeats a notice: not on a second tap, from two admins at once, or through a sibling in another section', async () => {
+    const n = await create({ audience_type: 'section', audience_ref: S.sectionA });
+    const both = await Promise.all([send(n.id, 3), send(n.id, 3)]);
+    expect(both.map((r) => r.status).sort()).toEqual([202, 409]);
+    expect((await send(n.id, 3)).status).toBe(409);
+    const audience = { audience_type: 'section', audience_ref: S.sectionB };
+    const p = await preview(n.id, audience);
+    expect(p.counts).toMatchObject({ students: 2, will_send: 1, already_sent: 1 });
+    expect((await send(n.id, 1, { audience })).body).toMatchObject({ queued: 1, duplicates: 1 });
+    expect((await worker.tick({ limit: 50 })).sent).toBe(4);
+  });
+
+  it('gives each parent the text in their language, and a long notice as a PDF', async () => {
+    await sql(`UPDATE students SET preferred_language = 'ur' WHERE id = $1`, [kid(2)]);
+    const urdu = 'اسکول 25 دسمبر سے بند رہے گا۔', a = await create({ translation: { body: urdu } });
+    expect((await preview(a.id)).counts).toMatchObject({ en: 3, ur: 1 });
+    await send(a.id, 4); await worker.tick({ limit: 50 });
+    expect(fake.sentMessages().filter((m) => m.language === 'ur').map((m) => m.params)).toEqual([['Alpha', 'Winter vacation', urdu]]);
+    fake.reset();
+    const b = await create({ body: 'Please read this. '.repeat(60), translation: { title: 'اطلاع', body: urdu } });
+    expect(b.as_pdf).toBe(true); expect((await preview(b.id)).template_name).toBe('school_notice_pdf');
+    await send(b.id, 4); expect(files.files.size).toBe(2);
+    expect((await worker.tick({ limit: 50 })).sent).toBe(4);
+    expect(fake.sentMessages().map((m) => m.params).sort()).toEqual([['Alpha', 'Winter vacation'], ['Alpha', 'Winter vacation'], ['Alpha', 'Winter vacation'], ['Alpha', 'اطلاع']]);
+    expect((await api.post('admin', '/notices', { ...WINTER, language: 'ur' })).body.audience_type).toBeNull();
+  });
+
+  it('skips parents who cannot be messaged, but uses a sibling whose parent agreed', async () => {
+    await sql(`UPDATE guardians SET whatsapp_opt_in = false WHERE student_id = ANY($1::uuid[])`, [[kid(0), kid(2)]]);
+    await sql(`UPDATE guardians SET whatsapp_opt_in = false, opt_out_source = 'stop_reply', opted_out_at = now() WHERE student_id = $1`, [kid(3)]);
+    const n = await create(), p = await preview(n.id);
+    expect(p.recipients.map((r: any) => r.disposition)).toEqual(['same_family', 'will_send', 'skipped_no_consent', 'skipped_opted_out', 'will_send']);
+    expect((await send(n.id, 2)).body).toMatchObject({ queued: 2, skipped: 2 });
+    await sql(`UPDATE guardians SET whatsapp_opt_in = true WHERE student_id = $1`, [kid(2)]);
+    expect((await preview(n.id)).counts).toMatchObject({ will_send: 1, already_sent: 2, skipped: 1 });
+    expect((await send(n.id, 1)).body).toMatchObject({ queued: 1 });
+  });
+
+  it('can be edited until it is sent, and the audience is checked', async () => {
+    const n = await create({ audience_type: undefined });
+    expect((await send(n.id, 4)).status).toBe(422); // nobody chosen
+    const e = await api.patch('admin', `/notices/${n.id}`, { title: ' New title ', audience_type: 'class', audience_ref: S.classId, translation: { body: 'اردو' } });
+    expect(e.body).toMatchObject({ title: 'New title', body: WINTER.body, audience_type: 'class', audience_ref: S.classId, translation: { title: null, body: 'اردو' } });
+    expect((await api.patch('admin', `/notices/${n.id}`, { audience_type: 'section' })).status).toBe(422); // the class is not kept as a section
+    expect((await api.patch('admin', `/notices/${n.id}`, { translation: null })).body.translation).toBeNull();
+    for (const bad of [{ title: ' ' }, { title: null }, { audience_type: 'student' }, { audience_type: 'all', audience_ref: kid(0) }, { translation: { title: 'x' } }]) expect((await api.patch('admin', `/notices/${n.id}`, bad)).status).toBe(422);
+    expect((await api.patch('admin', `/notices/${n.id}`, { audience_type: 'student', audience_ref: randomUUID() })).status).toBe(404);
+    expect((await preview(n.id)).counts.will_send).toBe(4);
+    expect((await send(n.id, 1, { audience: { audience_type: 'student', audience_ref: kid(3) } })).status).toBe(202);
+    expect((await api.patch('admin', `/notices/${n.id}`, { title: 'x' })).status).toBe(409);
+  });
+
+  it('teachers draft, and send only with can_send, only their own notice, only to their sections', async () => {
+    expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'all' })).status).toBe(403);
+    expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'section', audience_ref: S.sectionB })).status).toBe(403);
+    expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'class', audience_ref: S.classId })).status).toBe(403);
+    expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'student', audience_ref: kid(1) })).status).toBe(403);
+    const mine = await create({ audience_type: 'section', audience_ref: S.sectionA }, 'teacher'), theirs = await create();
+    expect((await send(mine.id, 3, {}, 'teacher')).status).toBe(403);
+    expect((await api.get('teacher', '/me')).body.permissions).not.toContain('notices.send_scoped');
+    await canSend(true);
+    expect((await api.get('teacher', '/me')).body.permissions).toEqual(expect.arrayContaining(['diary.send_scoped', 'notices.send_scoped']));
+    expect((await send(theirs.id, 4, {}, 'teacher')).status).toBe(403); expect((await api.get('teacher', `/notices/${theirs.id}`)).status).toBe(403);
+    expect((await send(mine.id, 4, { audience: { audience_type: 'all' } }, 'teacher')).status).toBe(403);
+    expect((await send(mine.id, 3, {}, 'teacher')).status).toBe(202);
+    expect((await api.get('teacher', '/notices')).body.data.map((x: any) => x.id)).toEqual([mine.id]);
+    expect((await api.get('admin', '/notices')).body.pagination.total).toBe(2); expect((await api.get('admin', '/notices?mine=true')).body.pagination.total).toBe(1); expect((await api.get('admin', '/notices?status=sent')).body.pagination.total).toBe(1);
+    expect((await api.get('teacher', '/notices/history')).status).toBe(403);
+    expect((await api.as(B, 'admin', 'get', `/notices/${mine.id}`)).status).toBe(404); expect((await api.as(B, 'admin', 'post', '/notices', { ...WINTER, audience_type: 'section', audience_ref: S.sectionA })).status).toBe(404);
+  });
+
+  it('keeps a history of every send with its progress', async () => {
+    const n = await create({ audience_type: 'section', audience_ref: S.sectionA });
+    await send(n.id, 3); await worker.tick({ limit: 50 });
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Karachi' }).format(new Date());
+    const h = (await api.get('admin', `/notices/history?from=${today}&to=${today}`)).body;
+    expect(h).toMatchObject({ data: [{ notice: { id: n.id, title: 'Winter vacation' }, batch: { kind: 'notice', notice_id: n.id, section_id: S.sectionA, created_by: S.adminUserId, counts: { total: 3, sent: 3, pending: 0 } } }], pagination: { total: 1 } });
+    expect((await api.get('admin', '/notices/history?to=2020-01-01')).body.data).toEqual([]);
+    expect((await api.as(B, 'admin', 'get', '/notices/history')).body.data).toEqual([]);
+  });
+});

@@ -8,5 +8,7 @@ export const PERMISSIONS: Record<Role, string[]> = {
     'marks.enter', 'attendance.manage', 'attendance.correct', 'diary.manage', 'diary.send', 'results.send', 'notices.send', 'notices.approve', 'audit.read', 'usage.read',
   ],
   gate: ['attendance.scan'],
-  teacher: ['students.read_scoped', 'marks.enter_scoped', 'attendance.manage_scoped', 'attendance.correct_scoped', 'diary.manage_scoped', 'diary.send_scoped', 'notices.draft'],
+  teacher: ['students.read_scoped', 'marks.enter_scoped', 'attendance.manage_scoped', 'attendance.correct_scoped', 'diary.manage_scoped', 'notices.draft'],
 };
+/** Added for a teacher whom an admin allowed to send (staff_profiles.can_send). */
+export const CAN_SEND_PERMISSIONS = ['diary.send_scoped', 'notices.send_scoped'];

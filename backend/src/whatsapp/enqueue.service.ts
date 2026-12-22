@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ApiError } from '../common/errors/api-error';
-import { GuardiansService } from '../students/guardians.service';
+import { GuardiansService, PrimaryContact } from '../students/guardians.service';
 import { RequestContext } from '../tenancy/request-context';
 import { TenantTx } from '../tenancy/tenant-tx';
 import type { Tx } from '../tenancy/prisma-client';
@@ -32,12 +32,16 @@ export type SkipReason = 'NO_NUMBER' | 'INVALID_NUMBER' | 'OPTED_OUT' | 'NO_CONS
 export interface EnqueueItemResult { student_id: string; status: EnqueueStatus; message_id: string | null; reason?: SkipReason }
 export interface EnqueueResult { batch_id: string; queued: number; skipped: number; duplicates: number; items: EnqueueItemResult[] }
 
+const E164 = /^\+[1-9][0-9]{7,14}$/;
+export const isE164 = (n: string | null | undefined): n is string => !!n && E164.test(n);
+
+/** Stands in for the PDF of a message that is not going out (no consent, or sent before). If it is used after all, the message fails with MEDIA_ERROR. */
+export const PDF_NOT_MADE = 'not-made';
+
 export interface ExistingMessage { status: string; errorCode: string | null; sendStartedAt: Date | null }
 /** True when sending with a key that already has this message puts it on the queue again; otherwise the send counts as a duplicate. */
 export const isRevivable = (m: ExistingMessage): boolean =>
   !m.sendStartedAt && (m.status === 'skipped' || m.status === 'cancelled' || (m.status === 'failed' && m.errorCode === 'MEDIA_ERROR'));
-
-const E164 = /^\+[1-9][0-9]{7,14}$/;
 
 /**
  * The only way other modules put WhatsApp messages on the queue (results, notices, diary). It runs in the caller's
@@ -87,9 +91,20 @@ export class EnqueueService {
       `INSERT INTO message_batches (school_id, kind, label, ref, created_by, created_by_name) VALUES ($1::uuid,$2,$3,$4::jsonb,$5::uuid,$6) RETURNING id`,
       schoolId, batch.kind, batch.label ?? null, JSON.stringify(batch.ref ?? {}), auth?.userId ?? null, auth?.displayName ?? auth?.email ?? null))[0];
 
-    // 3. Items.
+    // 3. Items: insert all at once, then look one by one at those whose key was used before.
+    const contacts = await this.guardians.getPrimaryContacts(db, ids);
+    const rows = batch.items.map((it) => this.row(it, contacts.get(it.studentId)));
+    const added = new Map((await db.$queryRawUnsafe<{ id: string; key: string }[]>(
+      `INSERT INTO messages (school_id, batch_id, student_id, guardian_id, kind, idempotency_key, recipient_e164, template_name, language, variables, media_ref, media_filename, status, error_code)
+       SELECT $1::uuid, $2::uuid, r.student_id, r.guardian_id, $3, r.key, r.number, r.template, r.language, r.variables, r.media_ref, r.media_filename, CASE WHEN r.skip IS NULL THEN 'pending' ELSE 'skipped' END, r.skip
+       FROM jsonb_to_recordset($4::jsonb) AS r(student_id uuid, guardian_id uuid, key text, number text, template text, language text, variables jsonb, media_ref text, media_filename text, skip text)
+       ON CONFLICT (school_id, idempotency_key) DO NOTHING RETURNING id, idempotency_key AS key`, schoolId, b.id, batch.kind, JSON.stringify(rows))).map((r) => [r.key, r.id]));
     const results: EnqueueItemResult[] = [];
-    for (const it of batch.items) results.push(await this.one(db, schoolId, b.id, batch.kind, it));
+    for (const r of rows) {
+      const id = added.get(r.key);
+      added.delete(r.key); // the same key again in this batch is a duplicate
+      results.push(id ? outcome(r, id) : await this.existing(db, schoolId, b.id, r));
+    }
 
     const count = (s: EnqueueStatus) => results.filter((r) => r.status === s).length;
     const out = { batch_id: b.id, queued: count('queued'), skipped: count('skipped'), duplicates: count('duplicate'), items: results };
@@ -97,34 +112,35 @@ export class EnqueueService {
     return out;
   }
 
-  private async one(db: Tx, schoolId: string, batchId: string, kind: MessageKind, it: EnqueueItem): Promise<EnqueueItemResult> {
-    const contact = await this.guardians.getPrimaryContact(db, it.studentId);
-    let skip: SkipReason | undefined;
-    if (!contact || !contact.whatsappE164) skip = 'NO_NUMBER';
-    else if (!E164.test(contact.whatsappE164)) skip = 'INVALID_NUMBER';
+  private row(it: EnqueueItem, contact: PrimaryContact | undefined): Row {
+    let skip: SkipReason | null = null;
+    if (!contact?.whatsappE164) skip = 'NO_NUMBER';
+    else if (!isE164(contact.whatsappE164)) skip = 'INVALID_NUMBER';
     else if (contact.optedOutByStop) skip = 'OPTED_OUT';
     else if (!contact.optedIn) skip = 'NO_CONSENT';
-    const status = skip ? 'skipped' : 'pending';
-    const number = skip === 'NO_NUMBER' || skip === 'INVALID_NUMBER' ? null : contact?.whatsappE164 ?? null;
+    return {
+      student_id: it.studentId, guardian_id: contact?.guardianId ?? null, key: it.idempotencyKey, number: isE164(contact?.whatsappE164) ? contact!.whatsappE164 : null,
+      template: it.templateName, language: it.language, variables: it.variables, media_ref: it.media?.ref ?? null, media_filename: it.media?.filename ?? null, skip,
+    };
+  }
 
-    const params = [schoolId, batchId, it.studentId, contact?.guardianId ?? null, kind, it.idempotencyKey, number, it.templateName, it.language,
-      JSON.stringify(it.variables), it.media?.ref ?? null, it.media?.filename ?? null, status, skip ?? null];
-    const ins = await db.$queryRawUnsafe<{ id: string }[]>(
-      `INSERT INTO messages (school_id, batch_id, student_id, guardian_id, kind, idempotency_key, recipient_e164, template_name, language, variables, media_ref, media_filename, status, error_code)
-       VALUES ($1::uuid,$2::uuid,$3::uuid,$4::uuid,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13,$14)
-       ON CONFLICT (school_id, idempotency_key) DO NOTHING RETURNING id`, ...params);
-    if (ins.length) return skip ? { student_id: it.studentId, status: 'skipped', message_id: ins[0].id, reason: skip } : { student_id: it.studentId, status: 'queued', message_id: ins[0].id };
-
-    // Key already used: look at what is there.
-    const ex = (await db.$queryRawUnsafe<({ id: string } & ExistingMessage)[]>(`SELECT id, status, error_code AS "errorCode", send_started_at AS "sendStartedAt" FROM messages WHERE school_id = $1::uuid AND idempotency_key = $2 FOR UPDATE`, schoolId, it.idempotencyKey))[0];
-    if (ex && isRevivable(ex)) {
-      if (skip) return { student_id: it.studentId, status: 'skipped', message_id: ex.id, reason: skip };
+  private async existing(db: Tx, schoolId: string, batchId: string, r: Row): Promise<EnqueueItemResult> {
+    const ex = (await db.$queryRawUnsafe<({ id: string } & ExistingMessage)[]>(
+      `SELECT id, status, error_code AS "errorCode", send_started_at AS "sendStartedAt" FROM messages WHERE school_id = $1::uuid AND idempotency_key = $2 FOR UPDATE`, schoolId, r.key))[0];
+    if (!ex || !isRevivable(ex)) return { student_id: r.student_id, status: 'duplicate', message_id: ex?.id ?? null };
+    if (!r.skip) {
       await db.$executeRawUnsafe(
         `UPDATE messages SET status = 'pending', batch_id = $2::uuid, guardian_id = $3::uuid, recipient_e164 = $4, language = $5, template_name = $6, variables = $7::jsonb,
            media_ref = $8, media_filename = $9, media_id = NULL, media_uploaded_at = NULL, attempts = 0, next_attempt_at = now(), error_code = NULL, error_message = NULL
-         WHERE id = $1::uuid`, ex.id, batchId, contact?.guardianId ?? null, number, it.language, it.templateName, JSON.stringify(it.variables), it.media?.ref ?? null, it.media?.filename ?? null);
-      return { student_id: it.studentId, status: 'queued', message_id: ex.id };
+         WHERE id = $1::uuid`, ex.id, batchId, r.guardian_id, r.number, r.language, r.template, JSON.stringify(r.variables), r.media_ref, r.media_filename);
     }
-    return { student_id: it.studentId, status: 'duplicate', message_id: ex?.id ?? null };
+    return outcome(r, ex.id);
   }
 }
+
+interface Row {
+  student_id: string; guardian_id: string | null; key: string; number: string | null; template: string; language: Lang; variables: string[];
+  media_ref: string | null; media_filename: string | null; skip: SkipReason | null;
+}
+const outcome = (r: Row, id: string): EnqueueItemResult => (r.skip
+  ? { student_id: r.student_id, status: 'skipped', message_id: id, reason: r.skip } : { student_id: r.student_id, status: 'queued', message_id: id });
