@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.Me
@@ -71,15 +72,16 @@ fun HomeScreen(
     val admin = me.role == Role.ADMIN
     // Small phone or large letters: the green panel gives its room to attendance.
     val compact = LocalConfiguration.current.run { screenHeightDp / fontScale } < 700
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // The strip behind the clock and the battery stays blue, and nothing scrolls into it.
+    Column(Modifier.fillMaxSize().background(RegisterColors.Blue).statusBarsPadding().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Column(Modifier.fillMaxWidth().background(RegisterColors.Blue).statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                TopLine(me, date, admin, onOpen, onSignOut, onLanguage)
+            Column(Modifier.fillMaxWidth().background(RegisterColors.Blue).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                TopLine(me, date, admin, compact, onOpen, onSignOut, onLanguage)
                 AttendanceToday(today, onOpen, onRetry)
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HeaderButton({ onOpen(Route.Scanner) }, Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), filled = true) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(painterResource(UiR.drawable.ic_scan), contentDescription = null, Modifier.size(22.dp))
+                            if (!compact) Icon(painterResource(UiR.drawable.ic_scan), contentDescription = null, Modifier.size(22.dp))
                             Text(stringResource(R.string.home_scan), style = MaterialTheme.typography.labelLarge)
                         }
                     }
@@ -106,13 +108,13 @@ private fun PhoneStrip(text: String, ground: Color, color: Color, onClick: () ->
 }
 
 @Composable
-private fun TopLine(me: Me, date: LocalDate, admin: Boolean, onOpen: (Route) -> Unit, onSignOut: () -> Unit, onLanguage: (String) -> Unit) {
+private fun TopLine(me: Me, date: LocalDate, admin: Boolean, compact: Boolean, onOpen: (Route) -> Unit, onSignOut: () -> Unit, onLanguage: (String) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val comma = if (locale.language == "ur") "،" else ","
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(date.format(DateTimeFormatter.ofPattern("EEEE'$comma' d MMMM", locale)), Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-            Text(if (admin) me.schoolName.orEmpty() else stringResource(R.string.home_teacher, me.name), color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            Text(if (admin) me.schoolName.orEmpty() else stringResource(R.string.home_teacher, me.name), color = Color.White, maxLines = if (compact) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
         }
         LanguageSwitch(onLanguage)
         // An admin signs out in Settings.
