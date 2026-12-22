@@ -95,7 +95,7 @@ import com.school.sms.feature.settings.Overview
 import com.school.sms.feature.settings.SessionActions
 import com.school.sms.feature.settings.SessionsScreen
 import com.school.sms.feature.settings.SettingsScreen
-import com.school.sms.feature.settings.SetupState
+import com.school.sms.core.ui.page.PageState
 import com.school.sms.feature.settings.SubjectList
 import com.school.sms.feature.settings.SubjectsScreen
 import com.school.sms.feature.settings.TeacherActions
@@ -104,6 +104,22 @@ import com.school.sms.feature.settings.TeacherRow
 import com.school.sms.feature.settings.TeacherScreen
 import com.school.sms.feature.settings.TeachersScreen
 import com.school.sms.core.ui.R as UiR
+import androidx.compose.ui.test.assertIsOff
+import com.school.sms.core.network.api.Enrollment
+import com.school.sms.core.network.api.Gender
+import com.school.sms.core.network.api.QrCard
+import com.school.sms.core.network.api.Student
+import com.school.sms.core.network.api.StudentSummary
+import com.school.sms.feature.students.CardData
+import com.school.sms.feature.students.CardScreen
+import com.school.sms.feature.students.FormData
+import com.school.sms.feature.students.StudentForm
+import com.school.sms.feature.students.StudentFormScreen
+import com.school.sms.feature.students.StudentPage
+import com.school.sms.feature.students.StudentScreen
+import com.school.sms.feature.students.StudentsActions
+import com.school.sms.feature.students.StudentsScreen
+import com.school.sms.feature.students.StudentsState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -330,7 +346,7 @@ class ScreensTest {
     private fun tap(text: String) = compose.onAllNodesWithText(text).onLast().performClick()
 
     @Test fun settingsHome() {
-        val opened = tapped { log -> SettingsScreen(SetupState(overview), me(Role.ADMIN), log::add, {}, {}, { log += "out" }, {}) }
+        val opened = tapped { log -> SettingsScreen(PageState(overview), me(Role.ADMIN), log::add, {}, {}, { log += "out" }, {}) }
         compose.onNodeWithText("3 sections").assertIsDisplayed()
         compose.onNodeWithText("Not set up yet").assertIsDisplayed() // the teachers
         picture("settings-en")
@@ -340,19 +356,19 @@ class ScreensTest {
     }
 
     @Test fun settingsHomeUrdu() {
-        show("ur") { SettingsScreen(SetupState(overview), me(Role.ADMIN), {}, {}, {}, {}, {}) }
+        show("ur") { SettingsScreen(PageState(overview), me(Role.ADMIN), {}, {}, {}, {}, {}) }
         picture("settings-ur")
     }
 
     /** Without internet there is still a way out. */
     @Test fun settingsHomeOffline() {
-        val log = tapped { log -> SettingsScreen(SetupState(loading = false, failure = UiR.string.ui_offline), me(Role.ADMIN), {}, {}, {}, { log += "out" }, {}) }
+        val log = tapped { log -> SettingsScreen(PageState(loading = false, failure = UiR.string.ui_offline), me(Role.ADMIN), {}, {}, {}, { log += "out" }, {}) }
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
         assertEquals(listOf<Any?>("out"), log)
     }
 
     @Test fun schoolYears() {
-        val log = tapped { log -> SessionsScreen(SetupState(listOf(year, Session("o", "2025-26", "2025-04-01", "2026-03-31", false))), SessionActions({ id, a, b, _ -> log.add(listOf(id, "$a", "$b")) }, { id, _ -> log += id }, { _, _ -> }, {}), {}, {}, LocalDate.of(2026, 12, 21)) }
+        val log = tapped { log -> SessionsScreen(PageState(listOf(year, Session("o", "2025-26", "2025-04-01", "2026-03-31", false))), SessionActions({ id, a, b, _ -> log.add(listOf(id, "$a", "$b")) }, { id, _ -> log += id }, { _, _ -> }, {}), {}, {}, LocalDate.of(2026, 12, 21)) }
         picture("setup-years-en")
         tap("Make current")
         screen("setup-years-switch-en")
@@ -369,7 +385,7 @@ class ScreensTest {
     private val classList = ClassList(year, listOf(classFour to listOf(section(classFour, "A"), section(classFour, "B")), classFive to listOf(section(classFive, "A"))))
 
     @Test fun classesAndSections() {
-        val log = tapped { log -> ClassesScreen(SetupState(classList), classes(log), {}, {}, {}) }
+        val log = tapped { log -> ClassesScreen(PageState(classList), classes(log), {}, {}, {}) }
         picture("setup-classes-en")
         compose.onNodeWithContentDescription("Add a section to Class 4").performClick()
         screen("setup-section-en")
@@ -381,19 +397,19 @@ class ScreensTest {
     }
 
     @Test fun classesUrdu() {
-        show("ur") { ClassesScreen(SetupState(classList), classes(mutableListOf()), {}, {}, {}) }
+        show("ur") { ClassesScreen(PageState(classList), classes(mutableListOf()), {}, {}, {}) }
         picture("setup-classes-ur")
     }
 
     @Test fun classesNeedASchoolYear() {
-        val log = tapped { log -> ClassesScreen(SetupState(ClassList(null)), classes(mutableListOf()), { log += "years" }, {}, {}) }
+        val log = tapped { log -> ClassesScreen(PageState(ClassList(null)), classes(mutableListOf()), { log += "years" }, {}, {}) }
         tap("Add a school year")
         assertEquals(listOf<Any?>("years"), log)
     }
 
     @Test fun subjectsOfAClass() {
         val studied = mapOf("4" to subjects.take(2).map { ClassSubject("c" + it.id, "4", it.id, it.name, 1) })
-        val log = tapped { log -> SubjectsScreen(SetupState(SubjectList(listOf(classFour, classFive), subjects, studied)), { _, _ -> }, { id, ticked, _ -> log += id to ticked }, {}, {}, { log += "back" }, {}) }
+        val log = tapped { log -> SubjectsScreen(PageState(SubjectList(listOf(classFour, classFive), subjects, studied)), { _, _ -> }, { id, ticked, _ -> log += id to ticked }, {}, {}, { log += "back" }, {}) }
         compose.onNodeWithText("Saved").assertIsNotEnabled()
         tap("Science")
         picture("setup-subjects-en")
@@ -410,7 +426,7 @@ class ScreensTest {
     }
 
     @Test fun teachers() {
-        val log = tapped { log -> TeachersScreen(SetupState(listOf(TeacherRow(sara, teacher.given), TeacherRow(sara.copy(id = "n", name = "Bilal Khan"), emptyList()))), log::add, {}, {}) }
+        val log = tapped { log -> TeachersScreen(PageState(listOf(TeacherRow(sara, teacher.given), TeacherRow(sara.copy(id = "n", name = "Bilal Khan"), emptyList()))), log::add, {}, {}) }
         compose.onNodeWithText("Not given a class yet").assertIsDisplayed()
         picture("setup-teachers-en")
         tap("Bilal Khan")
@@ -420,7 +436,7 @@ class ScreensTest {
     private fun teacherActions(log: MutableList<Any?>) = TeacherActions({ n, e, p, s -> log.add(listOf(n, e, p, s)) }, log::add, log::add, { on, _ -> log += "sign-in $on" }, { p, _ -> log += p }, { s, m, _ -> log += "$s $m" }, { id, _ -> log += id }, {})
 
     @Test fun oneTeacher() {
-        val log = tapped { log -> TeacherScreen(SetupState(teacher), teacherActions(log), {}, {}) }
+        val log = tapped { log -> TeacherScreen(PageState(teacher), teacherActions(log), {}, {}) }
         picture("setup-teacher-en")
         compose.onNodeWithText("May send to parents").performScrollTo().performClick()
         compose.onNodeWithText("Give another class").performScrollTo().performClick()
@@ -436,12 +452,12 @@ class ScreensTest {
     }
 
     @Test fun oneTeacherUrdu() {
-        show("ur") { TeacherScreen(SetupState(teacher), teacherActions(mutableListOf()), {}, {}) }
+        show("ur") { TeacherScreen(PageState(teacher), teacherActions(mutableListOf()), {}, {}) }
         picture("setup-teacher-ur")
     }
 
     @Test fun newTeacher() {
-        val log = tapped { log -> TeacherScreen(SetupState(TeacherData(null)), teacherActions(log), {}, {}) }
+        val log = tapped { log -> TeacherScreen(PageState(TeacherData(null)), teacherActions(log), {}, {}) }
         fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performTextInput(text)
         type("Teacher's name", "Bilal Khan")
         type("Email for signing in", "bilal@alnoor.example")
@@ -454,7 +470,7 @@ class ScreensTest {
     }
 
     @Test fun attendanceTimes() {
-        val log = tapped { log -> AttendanceTimesScreen(SetupState(overview.attendance), { t, off, _ -> log += t to off.sorted() }, {}, {}) }
+        val log = tapped { log -> AttendanceTimesScreen(PageState(overview.attendance), { t, off, _ -> log += t to off.sorted() }, {}, {}) }
         compose.onNodeWithText("Save").assertIsNotEnabled()
         tap("Fri")
         picture("setup-times-en")
@@ -467,7 +483,7 @@ class ScreensTest {
 
     @Test fun admissionNumbers() {
         val saved = AdmissionNumbering("GHS", true, 4)
-        val log = tapped { log -> NumberingScreen(SetupState(Numbering(saved, AdmissionNumberPreview("GHS-2026-0042", 2026, emptyList(), 42))), { n, _ -> log += n }, {}, {}) }
+        val log = tapped { log -> NumberingScreen(PageState(Numbering(saved, AdmissionNumberPreview("GHS-2026-0042", 2026, emptyList(), 42))), { n, _ -> log += n }, {}, {}) }
         compose.onNodeWithText("The next student gets").assertIsDisplayed()
         tap("5")
         compose.onNodeWithText("\u2066GHS-2026-00042\u2069").assertIsDisplayed()
@@ -498,6 +514,133 @@ class ScreensTest {
     @Test fun activityLogUrdu() {
         show("ur") { AuditScreen(log(), {}, {}, {}, LocalDate.of(2026, 12, 21)) }
         picture("setup-log-ur")
+    }
+
+    // Students
+
+    private val names = listOf("Ayesha Khan", "Bilal Raza", "Fatima Noor", "Hamza Ali", "Zainab Ali", "Usman Tariq", "Sana Malik", "Ali Hassan")
+    private val room = section(classFive, "A")
+    private fun summary(n: Int, agreed: Boolean = true) = StudentSummary("s$n", "2026-%04d".format(100 + n), names[n - 1], "Class 5", "A", "5A", n, agreed, "+92 *** ***$n")
+    private val fiveA = StudentsState(teacher.sections, room, "", (1..8).map { summary(it, it != 3 && it != 7) }, 8, loading = false)
+    private fun actions(log: MutableList<Any?>) = StudentsActions(log::add, { log.add(it) }, { log += "more" }, log::add, { log += "add" }, { log += "again" })
+
+    @Test fun studentsOfAClass() {
+        val log = tapped { log -> StudentsScreen(fiveA, true, actions(log)) {} }
+        compose.onNodeWithText("${sectionLabel("Class 5", "A")}, 8 students").assertIsDisplayed()
+        picture("students-en")
+        compose.onNodeWithText("2 parents can't get messages").performClick()
+        compose.onNodeWithText("Ayesha Khan").assertDoesNotExist()
+        compose.onNodeWithText("Fatima Noor").performClick()
+        compose.onNodeWithText("Show all").performClick()
+        compose.onNodeWithText("Ayesha Khan").assertIsDisplayed()
+        tap("Class")
+        screen("students-class-en")
+        compose.onNodeWithText("All classes").performClick()
+        compose.onNodeWithText("Add student").performClick()
+        assertEquals(listOf("s3", null, "add"), log)
+    }
+
+    @Test fun studentsUrdu() {
+        show("ur") { StudentsScreen(fiveA, true, actions(mutableListOf())) {} }
+        picture("students-ur")
+    }
+
+    @Test fun studentsForATeacherAndNoMatch() {
+        val log = tapped { log -> StudentsScreen(fiveA.copy(query = "xyz"), false, actions(log)) {} }
+        compose.onNodeWithText("Add student").assertDoesNotExist()
+        compose.onNodeWithText("Search all classes").performClick()
+        assertEquals(listOf<Any?>(null), log)
+    }
+
+    private val ayesha = Student(
+        "s1", "2026-0101", "Ayesha Khan", Gender.F, "2015-04-12", Enrollment("e", "y", "5", "Class 5", "5A", "A", 1), "Imran Khan", "Sana Imran", "Gulgasht Colony, Multan",
+        "+923001234567", "+92 *** ***4567", true, false, Language.UR, 1, "*****-*****67-1", "f", "2026-04-06T05:00:00Z", "2026-04-06T05:00:00Z", "2026-04-06T05:00:00Z",
+    )
+
+    @Composable
+    private fun Page(student: Student, admin: Boolean, log: MutableList<Any?> = mutableListOf()) =
+        StudentScreen(PageState(StudentPage(student, if (admin) listOf(summary(4)) else emptyList(), "89.47")), admin, { log += "edit" }, { log += "card" }, log::add, {}, {})
+
+    @Test fun oneStudent() {
+        val log = tapped { log -> Page(ayesha, true, log) }
+        compose.onNodeWithText("Yes, 6 April 2026").assertIsDisplayed()
+        picture("student-en")
+        compose.onNodeWithText("QR card").performClick()
+        compose.onNodeWithText("Edit student").performClick()
+        compose.onNodeWithText("Hamza Ali").performScrollTo().performClick()
+        assertEquals(listOf<Any?>("card", "edit", "s4"), log)
+    }
+
+    @Test fun oneStudentUrdu() {
+        show("ur") { Page(ayesha, true) }
+        picture("student-ur")
+    }
+
+    /** As the server answers a teacher: no full number, no CNIC. */
+    @Test fun oneStudentForATeacher() {
+        show("en") { Page(ayesha.copy(whatsappNumber = null, fatherCnicMasked = null, familyId = null, whatsappOptIn = false, optedOutByStop = true), false) }
+        compose.onNodeWithText("No, the parent replied STOP").assertIsDisplayed()
+        for (text in listOf("Edit student", "QR card", "Father's CNIC")) compose.onNodeWithText(text).assertDoesNotExist()
+        picture("student-teacher-en")
+    }
+
+    private val fiveClasses = listOf(classFour to listOf(section(classFour, "A"), section(classFour, "B")), classFive to listOf(room))
+    private fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
+
+    @Test fun addAStudent() {
+        val saved = tapped { log -> StudentFormScreen(PageState(FormData(null, fiveClasses, Language.UR, "2026-0106", StudentForm(sectionId = "5A", language = Language.UR))), log::add, {}, {}, {}, LocalDate.of(2026, 12, 21)) }
+        compose.onNodeWithText("Parent agrees to get messages").performScrollTo().assertIsOff()
+        type("Student name", "Hiba Khan")
+        compose.onNodeWithText("Save student").performClick()
+        compose.onNodeWithText("Some fields need a look. They are marked in red.").assertIsDisplayed()
+        compose.onNodeWithText("Girl").performScrollTo().performClick()
+        type("Date of birth", "12042015")
+        picture("student-add-wrong-en")
+        type("Father's name", "Imran Khan")
+        type("Father's CNIC", "3520212345671")
+        type("Address", "Gulgasht Colony, Multan")
+        type("WhatsApp number", "03001234567")
+        compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
+        picture("student-add-en")
+        assertEquals(0, saved.size)
+        compose.onNodeWithText("Save student").performClick()
+        assertEquals(listOf<Any?>(StudentForm("Hiba Khan", Gender.F, "12042015", "5A", "Imran Khan", "3520212345671", "Gulgasht Colony, Multan", phone = "03001234567", language = Language.UR, agreed = true)), saved)
+    }
+
+    private fun editing(student: Student) = StudentForm(
+        student.name, student.gender, "12042015", "5A", student.fatherName, "", student.address, student.admissionNo, "1", student.guardianName!!, "0300 1234567", Language.UR, student.whatsappOptIn,
+    ).let { PageState(FormData(student, fiveClasses, Language.UR, null, it)) }
+
+    @Test fun editAStudentUrdu() {
+        show("ur") { StudentFormScreen(editing(ayesha), {}, {}, {}, {}) }
+        picture("student-edit-ur")
+    }
+
+    @Test fun removeAStudentAndStop() {
+        val log = tapped { log -> StudentFormScreen(editing(ayesha.copy(whatsappOptIn = false, optedOutByStop = true)), {}, { log += "removed" }, {}, {}) }
+        compose.onNodeWithText("Parent agrees to get messages").performScrollTo().assertIsNotEnabled()
+        picture("student-edit-stop-en")
+        tap("Remove this student")
+        screen("student-remove-en")
+        compose.onNodeWithText("Remove this student").performScrollTo()
+        tap("Remove this student")
+        assertEquals(listOf<Any?>("removed"), log)
+    }
+
+    private val code = java.io.ByteArrayOutputStream().also {
+        android.graphics.Bitmap.createBitmap(29, 29, android.graphics.Bitmap.Config.ARGB_8888).apply { for (x in 0 until 29) for (y in 0 until 29) setPixel(x, y, if ((x * 7 + y * 13 + x * y) % 3 == 0) android.graphics.Color.BLACK else android.graphics.Color.WHITE) }
+            .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+    }.let { java.util.Base64.getEncoder().encodeToString(it.toByteArray()) }
+
+    @Test fun qrCard() {
+        val log = tapped { log -> CardScreen(PageState(CardData(QrCard("s1", "Ayesha Khan", "2026-0101", "Class 5", "A", 1, "t", code), "5A")), "Al-Noor Public School", log::add, { log += "new" }, {}, {}) }
+        picture("student-card-en")
+        compose.onNodeWithText("Print this card").performClick()
+        compose.onNodeWithText("Print all cards of ${sectionLabel("Class 5", "A")}").performClick()
+        compose.onNodeWithText("Make a new card").performClick()
+        assertEquals(2, log.size) // it asks first
+        tap("Make a new card")
+        assertEquals(listOf<Any?>(false, true, "new"), log)
     }
 
     /** With the panels that lie over the screen. */

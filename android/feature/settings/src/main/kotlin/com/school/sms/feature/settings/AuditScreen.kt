@@ -33,6 +33,10 @@ import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.messageText
+import com.school.sms.core.ui.page.CancelButton
+import com.school.sms.core.ui.page.Heading
+import com.school.sms.core.ui.page.Hint
+import com.school.sms.core.ui.page.Problem
 import com.school.sms.core.ui.theme.RegisterColors
 import java.time.LocalDate
 

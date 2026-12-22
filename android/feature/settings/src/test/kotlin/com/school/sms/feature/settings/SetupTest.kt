@@ -5,6 +5,7 @@ import com.school.sms.core.network.api.AuditLog
 import com.school.sms.core.network.api.Session
 import com.school.sms.core.network.api.SessionPage
 import com.school.sms.core.network.api.SessionsApi
+import com.school.sms.core.network.all
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers

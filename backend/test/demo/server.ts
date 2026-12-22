@@ -17,7 +17,7 @@ const CHILDREN = ['Ali Raza', 'Ayesha Noor', 'Bilal Ahmed', 'Fatima Tariq', 'Ham
 async function main() {
   const meta = await FakeMeta.start();
   process.env.WHATSAPP_GRAPH_BASE_URL = meta.url;
-  const t = await createApiTestApp(Number(process.env.DEMO_DB_PORT ?? 54790), { env: { THROTTLE_DEFAULT_LIMIT: '100000' } });
+  const t = await createApiTestApp(Number(process.env.DEMO_DB_PORT ?? 54790), { env: { THROTTLE_DEFAULT_LIMIT: '100000', THROTTLE_LOGIN_IP_LIMIT: '1000', THROTTLE_LOGIN_ACCOUNT_LIMIT: '1000' } });
   await t.app.listen(PORT, process.env.HOST ?? '0.0.0.0');
   const call = async (token: string | null, method: string, path: string, body?: object) => {
     const r = await fetch(`http://127.0.0.1:${PORT}/api/v1${path}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });

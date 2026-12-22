@@ -61,6 +61,9 @@ describe('QR cards', () => {
     expect(r.status).toBe(200); expect(r.headers['content-type']).toBe('application/pdf');
     expect((await as('teacher', 'get', `/sections/${A.sectionA}/qr-cards.pdf`)).status).toBe(403);
     expect((await as('admin', 'get', `/sections/${env.B.sectionA}/qr-cards.pdf`)).status).toBe(404);
+    const one = await as('admin', 'get', `/sections/${A.sectionA}/qr-cards.pdf?studentId=${kid(1).studentId}`);
+    expect(one.status).toBe(200); expect(one.body.length).toBeLessThan(r.body.length);
+    expect((await as('admin', 'get', `/sections/${A.sectionB}/qr-cards.pdf?studentId=${kid(1).studentId}`)).status).toBe(404);
   });
 });
 

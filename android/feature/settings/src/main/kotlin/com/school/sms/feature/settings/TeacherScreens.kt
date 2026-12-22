@@ -33,7 +33,17 @@ import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
 import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.sectionLabel
+import com.school.sms.core.ui.page.CancelButton
+import com.school.sms.core.ui.page.ConfirmPanel
+import com.school.sms.core.ui.page.DangerButton
+import com.school.sms.core.ui.page.FormPage
+import com.school.sms.core.ui.page.Heading
+import com.school.sms.core.ui.page.Hint
+import com.school.sms.core.ui.page.PageRow
+import com.school.sms.core.ui.page.PageState
+import com.school.sms.core.ui.page.Problem
 import com.school.sms.core.ui.theme.RegisterColors
+import com.school.sms.core.ui.R as UiR
 
 /** The server takes nothing shorter. */
 internal const val PASSWORD_LENGTH = 10
@@ -41,9 +51,9 @@ internal const val PASSWORD_LENGTH = 10
 private val TeacherAssignment.room get() = "\u2066${sectionLabel.orEmpty()}\u2069".replace(' ', '\u00A0')
 
 @Composable
-fun TeachersScreen(state: SetupState<List<TeacherRow>>, onOpen: (String) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
+fun TeachersScreen(state: PageState<List<TeacherRow>>, onOpen: (String) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     val count = state.data?.size
-    SetupPage(stringResource(R.string.teachers_title), state, onBack, onRetry, subtitle = count?.let { pluralStringResource(R.plurals.teacher_count, it, it) }, footer = {
+    FormPage(stringResource(R.string.teachers_title), state, onBack, onRetry, subtitle = count?.let { pluralStringResource(R.plurals.teacher_count, it, it) }, footer = {
         PrimaryButton(stringResource(R.string.teacher_add), { onOpen(TeacherViewModel.NEW) }, Modifier.fillMaxWidth())
     }) { rows ->
         if (rows.isEmpty()) Hint(stringResource(R.string.teachers_none), Modifier.padding(16.dp))
@@ -51,7 +61,7 @@ fun TeachersScreen(state: SetupState<List<TeacherRow>>, onOpen: (String) -> Unit
             // "Class 5 A" for a whole class, "Class 4 B: Maths" for one subject.
             val classes = given.joinToString(stringResource(R.string.list_separator)) { if (it.subjectName == null) it.room else "${it.room}: ${it.subjectName}" }
             val detail = if (!t.isActive) stringResource(R.string.teacher_stopped) else classes.ifEmpty { stringResource(R.string.teacher_no_class) }
-            SetupRow(t.name, detail, alert = !t.isActive || given.isEmpty(), onClick = { onOpen(t.id) })
+            PageRow(t.name, detail, alert = !t.isActive || given.isEmpty(), onClick = { onOpen(t.id) })
         }
     }
 }
@@ -62,7 +72,7 @@ class TeacherActions(
 )
 
 @Composable
-fun TeacherScreen(state: SetupState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit) {
+fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit) {
     val teacher = state.data?.teacher
     if (state.data != null && teacher == null) return NewTeacher(state, act, onBack, onRetry)
     var name by remember(teacher?.name) { mutableStateOf(teacher?.name.orEmpty()) }
@@ -71,8 +81,8 @@ fun TeacherScreen(state: SetupState<TeacherData>, act: TeacherActions, onBack: (
     var password by remember { mutableStateOf(false) }
     var stopping by remember { mutableStateOf(false) }
     val renamed = teacher != null && name.trim() != teacher.name
-    SetupPage(teacher?.name.orEmpty(), state, onBack, onRetry, subtitle = stringResource(R.string.teacher_subtitle), unsaved = renamed, footer = if (!renamed) null else ({
-        PrimaryButton(stringResource(R.string.save), { act.rename(name) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank(), loading = state.busy)
+    FormPage(teacher?.name.orEmpty(), state, onBack, onRetry, subtitle = stringResource(R.string.teacher_subtitle), unsaved = renamed, footer = if (!renamed) null else ({
+        PrimaryButton(stringResource(UiR.string.ui_save), { act.rename(name) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank(), loading = state.busy)
     })) { d ->
         val t = d.teacher!!
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -85,9 +95,9 @@ fun TeacherScreen(state: SetupState<TeacherData>, act: TeacherActions, onBack: (
             }
         }
         Heading(stringResource(R.string.teacher_classes))
-        if (d.given.isEmpty()) SetupRow(stringResource(R.string.teacher_no_class), alert = true)
+        if (d.given.isEmpty()) PageRow(stringResource(R.string.teacher_no_class), alert = true)
         d.given.forEach { g ->
-            SetupRow(g.room, if (g.subjectName == null) stringResource(R.string.teacher_all_subjects) else stringResource(R.string.teacher_one_subject, g.subjectName!!), end = {
+            PageRow(g.room, if (g.subjectName == null) stringResource(R.string.teacher_all_subjects) else stringResource(R.string.teacher_one_subject, g.subjectName!!), end = {
                 DangerButton(stringResource(R.string.teacher_take), { act.clear(); taking = g }, enabled = !state.busy)
             })
         }
@@ -110,18 +120,18 @@ fun TeacherScreen(state: SetupState<TeacherData>, act: TeacherActions, onBack: (
         PasswordField(text) { text = it }
         Hint(stringResource(R.string.teacher_password_tell, teacher!!.name))
         Problem(state.message)
-        PrimaryButton(stringResource(R.string.save), { act.setPassword(text) { password = false } }, Modifier.fillMaxWidth(), enabled = text.length >= PASSWORD_LENGTH, loading = state.busy)
+        PrimaryButton(stringResource(UiR.string.ui_save), { act.setPassword(text) { password = false } }, Modifier.fillMaxWidth(), enabled = text.length >= PASSWORD_LENGTH, loading = state.busy)
         CancelButton { password = false }
     }
 }
 
 @Composable
-private fun NewTeacher(state: SetupState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit) {
+private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var canSend by remember { mutableStateOf(false) }
-    SetupPage(stringResource(R.string.teacher_add), state, onBack, onRetry, unsaved = name.isNotBlank() || email.isNotBlank(), footer = {
+    FormPage(stringResource(R.string.teacher_add), state, onBack, onRetry, unsaved = name.isNotBlank() || email.isNotBlank(), footer = {
         PrimaryButton(stringResource(R.string.teacher_create), { act.create(name, email, password, canSend) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && '@' in email && password.length >= PASSWORD_LENGTH, loading = state.busy)
     }) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -155,7 +165,7 @@ private fun SendingSwitch(on: Boolean, enabled: Boolean, onChange: (Boolean) -> 
 }
 
 @Composable
-private fun GivePanel(d: TeacherData, state: SetupState<*>, act: TeacherActions, onClose: () -> Unit) = BottomPanel(onClose) {
+private fun GivePanel(d: TeacherData, state: PageState<*>, act: TeacherActions, onClose: () -> Unit) = BottomPanel(onClose) {
     var section by remember { mutableStateOf<Section?>(null) }
     var subject by remember { mutableStateOf<String?>(null) }
     PanelTitle(stringResource(R.string.teacher_give))

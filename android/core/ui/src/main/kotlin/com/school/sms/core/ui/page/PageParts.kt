@@ -1,4 +1,4 @@
-package com.school.sms.feature.settings
+package com.school.sms.core.ui.page
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -51,12 +51,12 @@ import com.school.sms.core.ui.components.SchoolTextField
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.theme.RegisterColors
-import com.school.sms.core.ui.R as UiR
+import com.school.sms.core.ui.R
 
-/** The frame of a settings screen. While [unsaved] is true, leaving asks first. */
+/** The frame of a screen with a form or a list. While [unsaved] is true, leaving asks first. */
 @Composable
-internal fun <T> SetupPage(
-    title: String, state: SetupState<T>, onBack: () -> Unit, onRetry: () -> Unit, subtitle: String? = null, unsaved: Boolean = false,
+fun <T> FormPage(
+    title: String, state: PageState<T>, onBack: () -> Unit, onRetry: () -> Unit, subtitle: String? = null, unsaved: Boolean = false,
     actions: @Composable RowScope.() -> Unit = {}, footer: (@Composable ColumnScope.(T) -> Unit)? = null, content: @Composable ColumnScope.(T) -> Unit,
 ) {
     var asking by remember { mutableStateOf(false) }
@@ -80,25 +80,25 @@ internal fun <T> SetupPage(
             else -> LoadingState(Modifier.weight(1f))
         }
     }
-    if (asking) ConfirmPanel(stringResource(R.string.unsaved_title), stringResource(R.string.unsaved_text), stringResource(R.string.unsaved_leave), false, null, { asking = false; onBack() }) { asking = false }
+    if (asking) ConfirmPanel(stringResource(R.string.ui_unsaved_title), stringResource(R.string.ui_unsaved_text), stringResource(R.string.ui_unsaved_leave), false, null, { asking = false; onBack() }) { asking = false }
 }
 
 @Composable
-internal fun Problem(@StringRes message: Int?) {
+fun Problem(@StringRes message: Int?) {
     if (message != null) Text(messageText(message), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = RegisterColors.Red, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
-internal fun Heading(text: String) = Text(
+fun Heading(text: String) = Text(
     text, Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 11.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall,
 )
 
 @Composable
-internal fun Hint(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium)
+fun Hint(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium)
 
 /** A line of a list. With [onClick] it opens something, unless [end] shows what else is there. */
 @Composable
-internal fun SetupRow(title: String, detail: String? = null, value: String? = null, alert: Boolean = false, onClick: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
+fun PageRow(title: String, detail: String? = null, value: String? = null, alert: Boolean = false, onClick: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
     val tone = if (alert) RegisterColors.Amber else RegisterColors.Quiet
     Row(
         Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).heightIn(min = 56.dp).padding(start = 16.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
@@ -109,21 +109,21 @@ internal fun SetupRow(title: String, detail: String? = null, value: String? = nu
             if (detail != null) Text(detail, color = tone, style = MaterialTheme.typography.bodyMedium)
         }
         if (value != null) Text(value, Modifier.widthIn(max = 160.dp), color = tone, textAlign = TextAlign.End, style = MaterialTheme.typography.bodyMedium)
-        if (end != null) end() else if (onClick != null) Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, Modifier.size(20.dp), tint = RegisterColors.Quiet)
+        if (end != null) end() else if (onClick != null) Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, Modifier.size(20.dp), tint = RegisterColors.Quiet)
     }
     HorizontalDivider(color = RegisterColors.Rule)
 }
 
 @Composable
-internal fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+fun DangerButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
     OutlinedButton(onClick, modifier.heightIn(min = 48.dp), enabled, MaterialTheme.shapes.small, border = BorderStroke(1.5.dp, RegisterColors.Red)) { Text(text, color = RegisterColors.Red) }
 
 @Composable
-internal fun CancelButton(onClick: () -> Unit) = TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text(stringResource(R.string.cancel)) }
+fun CancelButton(onClick: () -> Unit) = TextButton(onClick, Modifier.fillMaxWidth().heightIn(min = 46.dp)) { Text(stringResource(R.string.ui_cancel)) }
 
 /** Asks before something that others will notice. */
 @Composable
-internal fun ConfirmPanel(title: String, text: String, confirm: String, busy: Boolean, @StringRes message: Int?, onConfirm: () -> Unit, onClose: () -> Unit) = BottomPanel(onClose) {
+fun ConfirmPanel(title: String, text: String, confirm: String, busy: Boolean, @StringRes message: Int?, onConfirm: () -> Unit, onClose: () -> Unit) = BottomPanel(onClose) {
     PanelTitle(title)
     Text(text, color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyLarge)
     Problem(message)
@@ -133,13 +133,13 @@ internal fun ConfirmPanel(title: String, text: String, confirm: String, busy: Bo
 
 /** Gives something a name or a new one; [onDelete] is offered for what exists already. */
 @Composable
-internal fun NamePanel(title: String, label: String, name: String, hint: String?, busy: Boolean, @StringRes message: Int?, onSave: (String) -> Unit, onClose: () -> Unit, deleteLabel: String? = null, onDelete: () -> Unit = {}) = BottomPanel(onClose) {
+fun NamePanel(title: String, label: String, name: String, hint: String?, busy: Boolean, @StringRes message: Int?, onSave: (String) -> Unit, onClose: () -> Unit, deleteLabel: String? = null, onDelete: () -> Unit = {}) = BottomPanel(onClose) {
     var text by remember { mutableStateOf(name) }
     PanelTitle(title)
     SchoolTextField(text, { text = it.take(100) }, label)
     if (hint != null) Hint(hint)
     Problem(message)
-    PrimaryButton(stringResource(R.string.save), { onSave(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank() && text.trim() != name, loading = busy)
+    PrimaryButton(stringResource(R.string.ui_save), { onSave(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank() && text.trim() != name, loading = busy)
     if (deleteLabel != null) DangerButton(deleteLabel, onDelete, Modifier.fillMaxWidth(), !busy)
     CancelButton(onClose)
 }

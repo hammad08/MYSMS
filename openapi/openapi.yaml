@@ -3406,6 +3406,13 @@ paths:
           type: string
           format: uuid
         description: Resource id
+      - name: studentId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only the card of this student
       responses:
         '200':
           description: File

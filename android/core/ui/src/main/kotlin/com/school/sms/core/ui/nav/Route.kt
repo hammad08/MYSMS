@@ -54,7 +54,7 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
 
     // Students
     data object StudentList : Route("students", "Students", Access.STAFF)
-    data object StudentAdd : Route("students/add", "Add student", Access.ADMIN_ONLY)
+    data object StudentAdd : Route("students/add/{sectionId}", "Add student", Access.ADMIN_ONLY)
     data object StudentImportCsv : Route("students/import", "Import CSV", Access.ADMIN_ONLY)
     data object StudentBulkCards : Route("students/cards", "Bulk card sheet", Access.ADMIN_ONLY)
     data object StudentProfile : Route("students/profile/{studentId}", "Student profile", Access.STAFF)

@@ -6,6 +6,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
+import retrofit2.http.Query
 import retrofit2.http.Streaming
 
 interface QRApi {
@@ -20,7 +21,10 @@ interface QRApi {
     /** Printable QR cards for a section. Roles: admin. */
     @Streaming
     @GET("sections/{id}/qr-cards.pdf")
-    suspend fun getSectionQrCards(@Path("id") id: String): ResponseBody
+    suspend fun getSectionQrCards(
+        @Path("id") id: String,
+        @Query("studentId") studentId: String? = null,
+    ): ResponseBody
 
     /** Verify a QR token on the server. Roles: admin, teacher. */
     @POST("qr/verify")

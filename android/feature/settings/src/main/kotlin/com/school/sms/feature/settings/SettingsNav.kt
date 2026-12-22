@@ -7,6 +7,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.ui.nav.Route
+import com.school.sms.core.ui.page.PageState
+import com.school.sms.core.ui.page.PageViewModel
 
 /** Draws the settings screen of [route]; false when the route is not one of them. [onOpen] takes a path. */
 @Composable
@@ -37,7 +39,7 @@ fun SettingsRoute(route: Route, me: Me, onOpen: (String) -> Unit, onBack: () -> 
 
 /** Loads again whenever the screen comes back, because a screen opened from it may have changed something. */
 @Composable
-private fun <T, M : SetupViewModel<T>> Loaded(model: M, content: @Composable (M, SetupState<T>) -> Unit) {
+private fun <T, M : PageViewModel<T>> Loaded(model: M, content: @Composable (M, PageState<T>) -> Unit) {
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         model.refresh()

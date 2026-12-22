@@ -7,4 +7,10 @@
     <string name="ui_no_answer">اسکول کا سرور جواب نہیں دے رہا۔ چند منٹ بعد دوبارہ کوشش کریں۔</string>
     <string name="ui_ok">ٹھیک ہے</string>
     <string name="ui_close">بند کریں</string>
+    <string name="ui_cancel">رہنے دیں</string>
+    <string name="ui_save">محفوظ کریں</string>
+    <string name="ui_unsaved_title">محفوظ کیے بغیر جائیں؟</string>
+    <string name="ui_unsaved_text">اس سکرین پر کی گئی تبدیلیاں ختم ہو جائیں گی۔</string>
+    <string name="ui_unsaved_leave">محفوظ کیے بغیر جائیں</string>
+    <string name="ui_clear">مٹائیں</string>
 </resources>

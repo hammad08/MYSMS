@@ -47,6 +47,15 @@ import com.school.sms.core.ui.components.PickDate
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
 import com.school.sms.core.ui.components.SecondaryButton
+import com.school.sms.core.ui.page.CancelButton
+import com.school.sms.core.ui.page.ConfirmPanel
+import com.school.sms.core.ui.page.DangerButton
+import com.school.sms.core.ui.page.FormPage
+import com.school.sms.core.ui.page.Hint
+import com.school.sms.core.ui.page.NamePanel
+import com.school.sms.core.ui.page.PageRow
+import com.school.sms.core.ui.page.PageState
+import com.school.sms.core.ui.page.Problem
 import com.school.sms.core.ui.theme.RegisterColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -61,16 +70,16 @@ private fun range(s: Session) = stringResource(R.string.session_range, date(Loca
 class SessionActions(val save: (String?, LocalDate, LocalDate, () -> Unit) -> Unit, val makeCurrent: (String, () -> Unit) -> Unit, val delete: (String, () -> Unit) -> Unit, val clear: () -> Unit)
 
 @Composable
-fun SessionsScreen(state: SetupState<List<Session>>, act: SessionActions, onBack: () -> Unit, onRetry: () -> Unit, today: LocalDate = SchoolTime.today()) {
+fun SessionsScreen(state: PageState<List<Session>>, act: SessionActions, onBack: () -> Unit, onRetry: () -> Unit, today: LocalDate = SchoolTime.today()) {
     var adding by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Session?>(null) }
     var switching by remember { mutableStateOf<Session?>(null) }
-    SetupPage(stringResource(R.string.sessions_title), state, onBack, onRetry, subtitle = stringResource(R.string.sessions_subtitle), footer = {
+    FormPage(stringResource(R.string.sessions_title), state, onBack, onRetry, subtitle = stringResource(R.string.sessions_subtitle), footer = {
         PrimaryButton(stringResource(R.string.session_add), { act.clear(); adding = true }, Modifier.fillMaxWidth(), enabled = !state.busy)
     }) { sessions ->
         if (sessions.isEmpty()) Hint(stringResource(R.string.sessions_none), Modifier.padding(16.dp))
         sessions.forEach { s ->
-            SetupRow(s.name, range(s), onClick = { act.clear(); editing = s }, end = {
+            PageRow(s.name, range(s), onClick = { act.clear(); editing = s }, end = {
                 if (s.isCurrent) Text(stringResource(R.string.session_current), color = RegisterColors.Blue, style = MaterialTheme.typography.titleSmall)
                 else SecondaryButton(stringResource(R.string.session_make_current), { act.clear(); switching = s }, enabled = !state.busy)
             })
@@ -85,7 +94,7 @@ fun SessionsScreen(state: SetupState<List<Session>>, act: SessionActions, onBack
 }
 
 @Composable
-private fun SessionPanel(session: Session?, all: List<Session>, dates: Pair<LocalDate, LocalDate>, state: SetupState<*>, act: SessionActions, onClose: () -> Unit) = BottomPanel(onClose) {
+private fun SessionPanel(session: Session?, all: List<Session>, dates: Pair<LocalDate, LocalDate>, state: PageState<*>, act: SessionActions, onClose: () -> Unit) = BottomPanel(onClose) {
     var start by remember { mutableStateOf(dates.first) }
     var end by remember { mutableStateOf(dates.second) }
     var picking by remember { mutableStateOf<Boolean?>(null) } // true: the start
@@ -100,7 +109,7 @@ private fun SessionPanel(session: Session?, all: List<Session>, dates: Pair<Loca
         }
     }
     Problem(wrong ?: state.message)
-    PrimaryButton(stringResource(if (session == null) R.string.session_add else R.string.save), { act.save(session?.id, start, end, onClose) }, Modifier.fillMaxWidth(), enabled = wrong == null && (session == null || start to end != dates), loading = state.busy)
+    PrimaryButton(stringResource(if (session == null) R.string.session_add else UiR.string.ui_save), { act.save(session?.id, start, end, onClose) }, Modifier.fillMaxWidth(), enabled = wrong == null && (session == null || start to end != dates), loading = state.busy)
     if (session != null && !session.isCurrent) DangerButton(stringResource(R.string.session_delete), { act.delete(session.id, onClose) }, Modifier.fillMaxWidth(), !state.busy)
     CancelButton(onClose)
     picking?.let { first ->
@@ -123,12 +132,12 @@ private sealed interface ClassPanel {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ClassesScreen(state: SetupState<ClassList>, act: ClassActions, onSessions: () -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
+fun ClassesScreen(state: PageState<ClassList>, act: ClassActions, onSessions: () -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     var panel by remember { mutableStateOf<ClassPanel?>(null) }
     fun open(p: ClassPanel) { act.clear(); panel = p }
     val close = { panel = null }
     val session = state.data?.session
-    SetupPage(stringResource(R.string.classes_title), state, onBack, onRetry, subtitle = session?.let { stringResource(R.string.classes_subtitle, it.name) }, footer = if (session == null) null else ({
+    FormPage(stringResource(R.string.classes_title), state, onBack, onRetry, subtitle = session?.let { stringResource(R.string.classes_subtitle, it.name) }, footer = if (session == null) null else ({
         PrimaryButton(stringResource(R.string.class_add), { open(ClassPanel.NewClass) }, Modifier.fillMaxWidth(), enabled = !state.busy)
     })) { list ->
         if (list.session == null) NeedsSession(onSessions)
@@ -157,12 +166,12 @@ fun ClassesScreen(state: SetupState<ClassList>, act: ClassActions, onSessions: (
 
 /** The next letter is already filled in, so one more tap is enough. */
 @Composable
-private fun SectionPanel(p: ClassPanel.NewSection, state: SetupState<*>, act: ClassActions, onClose: () -> Unit) = BottomPanel(onClose) {
+private fun SectionPanel(p: ClassPanel.NewSection, state: PageState<*>, act: ClassActions, onClose: () -> Unit) = BottomPanel(onClose) {
     var name by remember { mutableStateOf(p.name) }
     PanelTitle(stringResource(R.string.section_add_to, p.c.name))
     SchoolTextField(name, { name = it.take(100) }, stringResource(R.string.section_name))
     Problem(state.message)
-    PrimaryButton(stringResource(R.string.save), { act.addSection(p.c.id, name, onClose) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank(), loading = state.busy)
+    PrimaryButton(stringResource(UiR.string.ui_save), { act.addSection(p.c.id, name, onClose) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank(), loading = state.busy)
     CancelButton(onClose)
 }
 
@@ -173,7 +182,7 @@ private fun NeedsSession(onSessions: () -> Unit) = Column(Modifier.padding(16.dp
 }
 
 @Composable
-fun SubjectsScreen(state: SetupState<SubjectList>, onAdd: (String, () -> Unit) -> Unit, onSave: (String, Set<String>, () -> Unit) -> Unit, onClear: () -> Unit, onClasses: () -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
+fun SubjectsScreen(state: PageState<SubjectList>, onAdd: (String, () -> Unit) -> Unit, onSave: (String, Set<String>, () -> Unit) -> Unit, onClear: () -> Unit, onClasses: () -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     val data = state.data
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
     val current = data?.classes?.let { list -> list.find { it.id == chosen } ?: list.firstOrNull() }
@@ -184,7 +193,7 @@ fun SubjectsScreen(state: SetupState<SubjectList>, onAdd: (String, () -> Unit) -
     var removing by remember { mutableStateOf(false) }
     val gone = data?.subjects.orEmpty().filter { it.id in had && it.id !in ticked }
     val save = { current?.let { onSave(it.id, ticked) { removing = false } } ?: Unit }
-    SetupPage(
+    FormPage(
         stringResource(R.string.subjects_title), state, onBack, onRetry, subtitle = current?.name, unsaved = ticked != had,
         actions = { if (current != null && data!!.classes.size > 1) HeaderButton({ choosing = true }, Modifier.padding(end = 12.dp)) { Text(stringResource(R.string.subjects_class), style = MaterialTheme.typography.titleSmall) } },
         footer = if (current == null) null else ({

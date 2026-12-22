@@ -19,6 +19,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -29,6 +30,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -42,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -59,6 +62,7 @@ import java.util.Collections
 import java.util.Date
 import java.util.Enumeration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
 import javax.crypto.KeyGeneratorSpi
 import javax.crypto.SecretKey
@@ -276,6 +280,67 @@ class DemoAppTest {
 
         signIn("bilal", "Enter marks", "a-second-password")
         see(hasText("Class 9 B"))
+    }
+
+    @Test fun `the admin adds a student, changes the number, replaces the card and removes the student`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
+        fun back() = compose.onNodeWithContentDescription("Back").performClick()
+        signIn("admin", "Send reports")
+        compose.onNodeWithText("Students").performClick()
+        see(hasText("Ali Raza"))
+        compose.onNode(hasText("Name or admission number") and hasSetTextAction()).performTextInput("ayesha")
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS) // the search waits until the typing stops
+        compose.waitUntilDoesNotExist(hasText("Ali Raza"), WAIT)
+        see(hasText("Ayesha Noor"))
+        compose.onNodeWithContentDescription("Clear").performClick()
+
+        compose.onNodeWithText("Add student").performClick()
+        see(hasText("Student name"))
+        type("Student name", "Hiba Khan")
+        compose.onNodeWithText("Girl").performClick()
+        type("Date of birth", "12042015")
+        compose.onNodeWithText("Choose a class").performScrollTo().performClick()
+        compose.onNodeWithText("Class\u00A05\u00A0A", substring = true).performClick()
+        type("Father's name", "Imran Khan")
+        type("Father's CNIC", "3520299999991")
+        type("Address", "Multan")
+        type("WhatsApp number", "0300 7654321")
+        compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
+        compose.onNodeWithText("Save student").performClick()
+        compose.waitUntilDoesNotExist(hasText("Save student"), WAIT)
+        see(hasText("Hiba Khan", substring = true))
+        compose.onNodeWithText("Hiba Khan", substring = true).performClick()
+        see(hasText("0300 7654321", substring = true))
+        see(hasText("Yes, ", substring = true))
+
+        compose.onNodeWithText("Edit student").performClick()
+        see(hasText("WhatsApp number"))
+        compose.onNode(hasText("WhatsApp number") and hasSetTextAction()).performScrollTo().performTextReplacement("0300 7654322")
+        compose.onNodeWithText("Save changes").performClick()
+        see(hasText("0300 7654322", substring = true))
+        see(hasText("Not yet, so nothing is sent")) // another number has not agreed
+
+        compose.onNodeWithText("QR card").performClick()
+        see(hasText("Print this card"))
+        val id = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Hiba", adminToken))!!.groupValues[1]
+        fun version() = Regex("\"qr_version\":(\\d+)").find(call("/students/$id/qr", adminToken))!!.groupValues[1]
+        assertEquals("1", version())
+        compose.onNodeWithText("Make a new card").performClick()
+        compose.onAllNodesWithText("Make a new card").onLast().performClick()
+        compose.waitUntilDoesNotExist(hasText("Make a new card?"), WAIT)
+        assertEquals("2", version())
+        back()
+
+        see(hasText("Edit student"))
+        compose.onNodeWithText("Edit student").performClick()
+        see(hasText("Remove this student"))
+        compose.onNodeWithText("Remove this student").performScrollTo().performClick()
+        compose.onAllNodesWithText("Remove this student").onLast().performClick()
+        see(hasText("Ali Raza")) // the list again
+        compose.waitUntilDoesNotExist(hasText("Hiba Khan"), WAIT)
+        assertTrue("\"total\":0" in call("/students?q=Hiba", adminToken))
     }
 
     private var cable: Cable? = null

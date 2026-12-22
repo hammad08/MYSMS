@@ -30,24 +30,29 @@ import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
 import com.school.sms.core.ui.components.SecondaryButton
+import com.school.sms.core.ui.page.CancelButton
+import com.school.sms.core.ui.page.FormPage
+import com.school.sms.core.ui.page.Hint
+import com.school.sms.core.ui.page.PageState
 import com.school.sms.core.ui.theme.RegisterColors
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.school.sms.core.ui.R as UiR
 
 /** "8:30 am" for the server's "08:30". */
 internal fun clock(time: String, locale: Locale): String = "\u2066" + LocalTime.parse(time).format(DateTimeFormatter.ofPattern("h:mm a", locale)).lowercase(locale) + "\u2069"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AttendanceTimesScreen(state: SetupState<AttendanceSettings>, onSave: (String, List<Int>, () -> Unit) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
+fun AttendanceTimesScreen(state: PageState<AttendanceSettings>, onSave: (String, List<Int>, () -> Unit) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     var cutoff by remember(state.data) { mutableStateOf(state.data?.lateCutoff ?: "08:30") }
     var off by remember(state.data) { mutableStateOf(state.data?.weeklyOff.orEmpty().toSet()) }
     var picking by remember { mutableStateOf(false) }
     val changed = state.data?.let { it.lateCutoff != cutoff || it.weeklyOff.toSet() != off } == true
-    SetupPage(stringResource(R.string.times_title), state, onBack, onRetry, unsaved = changed, footer = {
-        PrimaryButton(stringResource(R.string.save), { onSave(cutoff, off.toList(), onBack) }, Modifier.fillMaxWidth(), enabled = changed, loading = state.busy)
+    FormPage(stringResource(R.string.times_title), state, onBack, onRetry, unsaved = changed, footer = {
+        PrimaryButton(stringResource(UiR.string.ui_save), { onSave(cutoff, off.toList(), onBack) }, Modifier.fillMaxWidth(), enabled = changed, loading = state.busy)
     }) {
         Column(Modifier.fillMaxWidth().background(RegisterColors.LightBlue).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.times_late_after), style = MaterialTheme.typography.bodyLarge)
@@ -75,15 +80,15 @@ fun AttendanceTimesScreen(state: SetupState<AttendanceSettings>, onSave: (String
 }
 
 @Composable
-fun NumberingScreen(state: SetupState<Numbering>, onSave: (AdmissionNumbering, () -> Unit) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
+fun NumberingScreen(state: PageState<Numbering>, onSave: (AdmissionNumbering, () -> Unit) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     val saved = state.data?.saved
     var prefix by remember(saved) { mutableStateOf(saved?.prefix.orEmpty()) }
     var year by remember(saved) { mutableStateOf(saved?.includeYear ?: true) }
     var digits by remember(saved) { mutableStateOf(saved?.digits ?: 4) }
     val draft = AdmissionNumbering(prefix.ifEmpty { null }, year, digits)
     val changed = saved != null && (draft.prefix.orEmpty() != saved.prefix.orEmpty() || year != saved.includeYear || digits != saved.digits)
-    SetupPage(stringResource(R.string.numbers_title), state, onBack, onRetry, subtitle = stringResource(R.string.numbers_subtitle), unsaved = changed, footer = {
-        PrimaryButton(stringResource(R.string.save), { onSave(draft, onBack) }, Modifier.fillMaxWidth(), enabled = changed, loading = state.busy)
+    FormPage(stringResource(R.string.numbers_title), state, onBack, onRetry, subtitle = stringResource(R.string.numbers_subtitle), unsaved = changed, footer = {
+        PrimaryButton(stringResource(UiR.string.ui_save), { onSave(draft, onBack) }, Modifier.fillMaxWidth(), enabled = changed, loading = state.busy)
     }) { d ->
         d.preview?.let { p ->
             Column(Modifier.fillMaxWidth().background(RegisterColors.LightBlue).padding(horizontal = 16.dp, vertical = 20.dp)) {

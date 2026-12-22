@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_language">App language</string>
-    <string name="cancel">Cancel</string>
     <string name="class_add">Add a class</string>
     <string name="class_delete">Delete this class</string>
     <string name="class_hint">It starts with section A. You can add more sections afterwards.</string>
@@ -109,7 +108,6 @@
     <string name="numbers_title">Admission numbers</string>
     <string name="numbers_value">Next: %1$s</string>
     <string name="numbers_year">Show the year</string>
-    <string name="save">Save</string>
     <string name="school_language">Language for student cards and printed lists</string>
     <string name="school_language_hint">Parents still get messages in the language chosen for each guardian.</string>
     <string name="school_name">School name</string>
@@ -202,9 +200,6 @@
     <string name="times_late_after">Late after</string>
     <string name="times_title">Attendance times</string>
     <string name="times_value">Late after %1$s</string>
-    <string name="unsaved_leave">Leave without saving</string>
-    <string name="unsaved_text">Your changes on this screen will be lost.</string>
-    <string name="unsaved_title">Leave without saving?</string>
     <string name="urdu">اردو</string>
     <string name="yes">Yes</string>
     <plurals name="section_count">

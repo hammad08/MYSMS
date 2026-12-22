@@ -3,6 +3,8 @@ package com.school.sms.feature.settings
 import androidx.lifecycle.SavedStateHandle
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.Clearable
+import com.school.sms.core.network.PAGE
+import com.school.sms.core.network.all
 import com.school.sms.core.network.api.AdmissionNumberPreview
 import com.school.sms.core.network.api.AdmissionNumbering
 import com.school.sms.core.network.api.AssignmentWrite
@@ -35,22 +37,13 @@ import com.school.sms.core.network.api.TeacherAssignment
 import com.school.sms.core.network.api.TeacherCreate
 import com.school.sms.core.network.api.TeacherUpdate
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.of
+import com.school.sms.core.ui.page.PageViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 import javax.inject.Inject
-
-internal suspend fun SessionsApi.all() = all({ listSessions(it, PAGE) }, { it.data }, { it.pagination })
-internal suspend fun ClassesApi.all(session: String) = all({ listSchoolClasses(it, PAGE, session) }, { it.data }, { it.pagination })
-internal suspend fun SubjectsApi.all() = all({ listSubjects(it, PAGE) }, { it.data }, { it.pagination })
-internal suspend fun StaffApi.all() = all({ listTeachers(it, PAGE) }, { it.data }, { it.pagination })
-
-/** The sections of [classes]; the server lists those of older sessions too. */
-internal suspend fun SectionsApi.of(classes: List<SchoolClass>): List<Section> {
-    val ids = classes.map { it.id }.toSet()
-    return all({ listSections(it, PAGE) }, { it.data }, { it.pagination }).filter { it.classId in ids }
-}
 
 data class Overview(
     val school: School, val session: Session?, val classes: Int, val sections: Int, val subjects: Int, val teachers: Int,
@@ -61,7 +54,7 @@ data class Overview(
 class OverviewViewModel @Inject constructor(
     private val settings: SettingsApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi,
     private val subjects: SubjectsApi, private val staff: StaffApi,
-) : SetupViewModel<Overview>() {
+) : PageViewModel<Overview>() {
     override suspend fun fetch() = coroutineScope {
         val school = async { settings.getSchoolSettings() }
         val attendance = async { settings.getAttendanceSettings() }
@@ -75,13 +68,13 @@ class OverviewViewModel @Inject constructor(
 }
 
 @HiltViewModel
-class SchoolViewModel @Inject constructor(private val api: SettingsApi) : SetupViewModel<School>() {
+class SchoolViewModel @Inject constructor(private val api: SettingsApi) : PageViewModel<School>() {
     override suspend fun fetch() = api.getSchoolSettings()
     fun save(name: String, language: Language, then: () -> Unit) = change(then = then) { api.updateSchoolSettings(SchoolSettingsUpdate(name.trim(), language)) }
 }
 
 @HiltViewModel
-class SessionsViewModel @Inject constructor(private val api: SessionsApi) : SetupViewModel<List<Session>>() {
+class SessionsViewModel @Inject constructor(private val api: SessionsApi) : PageViewModel<List<Session>>() {
     override suspend fun fetch() = api.all()
     /** [id] is null for a new session. The first one becomes the current one by itself. */
     fun save(id: String?, start: LocalDate, end: LocalDate, then: () -> Unit) = change(R.string.session_taken, then = then) {
@@ -95,7 +88,7 @@ class SessionsViewModel @Inject constructor(private val api: SessionsApi) : Setu
 data class ClassList(val session: Session?, val classes: List<Pair<SchoolClass, List<Section>>> = emptyList())
 
 @HiltViewModel
-class ClassesViewModel @Inject constructor(private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi) : SetupViewModel<ClassList>() {
+class ClassesViewModel @Inject constructor(private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi) : PageViewModel<ClassList>() {
     override suspend fun fetch(): ClassList {
         val session = sessions.all().find { it.isCurrent } ?: return ClassList(null)
         val list = classes.all(session.id)
@@ -119,7 +112,7 @@ class ClassesViewModel @Inject constructor(private val sessions: SessionsApi, pr
 data class SubjectList(val classes: List<SchoolClass>, val subjects: List<Subject>, val studied: Map<String, List<ClassSubject>>)
 
 @HiltViewModel
-class SubjectsViewModel @Inject constructor(private val sessions: SessionsApi, private val classes: ClassesApi, private val subjects: SubjectsApi, private val classSubjects: ClassSubjectsApi) : SetupViewModel<SubjectList>() {
+class SubjectsViewModel @Inject constructor(private val sessions: SessionsApi, private val classes: ClassesApi, private val subjects: SubjectsApi, private val classSubjects: ClassSubjectsApi) : PageViewModel<SubjectList>() {
     override suspend fun fetch(): SubjectList {
         val list = sessions.all().find { it.isCurrent }?.let { classes.all(it.id) }.orEmpty()
         return SubjectList(list, subjects.all(), all({ classSubjects.listClassSubjects(it, PAGE) }, { it.data }, { it.pagination }).groupBy { it.classId })
@@ -141,7 +134,7 @@ class SubjectsViewModel @Inject constructor(private val sessions: SessionsApi, p
 data class TeacherRow(val teacher: StaffUser, val given: List<TeacherAssignment>)
 
 @HiltViewModel
-class TeachersViewModel @Inject constructor(private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, private val staff: StaffApi) : SetupViewModel<List<TeacherRow>>() {
+class TeachersViewModel @Inject constructor(private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, private val staff: StaffApi) : PageViewModel<List<TeacherRow>>() {
     override suspend fun fetch() = coroutineScope {
         val given = async { all({ staff.listTeacherAssignments(it, PAGE) }, { it.data }, { it.pagination }) }
         val teachers = async { staff.all() }
@@ -158,7 +151,7 @@ data class TeacherData(val teacher: StaffUser?, val given: List<TeacherAssignmen
 class TeacherViewModel @Inject constructor(
     private val saved: SavedStateHandle, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi,
     private val classSubjects: ClassSubjectsApi, private val staff: StaffApi,
-) : SetupViewModel<TeacherData>() {
+) : PageViewModel<TeacherData>() {
     private val id get() = saved.get<String>(ID).takeIf { it != NEW }
 
     override suspend fun fetch(): TeacherData {
@@ -195,7 +188,7 @@ class TeacherViewModel @Inject constructor(
 }
 
 @HiltViewModel
-class AttendanceTimesViewModel @Inject constructor(private val api: SettingsApi) : SetupViewModel<AttendanceSettings>() {
+class AttendanceTimesViewModel @Inject constructor(private val api: SettingsApi) : PageViewModel<AttendanceSettings>() {
     override suspend fun fetch() = api.getAttendanceSettings()
     fun save(cutoff: String, off: List<Int>, then: () -> Unit) = change(then = then) { api.putAttendanceSettings(AttendanceSettings(cutoff, off.sorted())) }
 }
@@ -204,7 +197,7 @@ class AttendanceTimesViewModel @Inject constructor(private val api: SettingsApi)
 data class Numbering(val saved: AdmissionNumbering, val preview: AdmissionNumberPreview?)
 
 @HiltViewModel
-class NumberingViewModel @Inject constructor(private val api: SettingsApi) : SetupViewModel<Numbering>() {
+class NumberingViewModel @Inject constructor(private val api: SettingsApi) : PageViewModel<Numbering>() {
     override suspend fun fetch() = Numbering(api.getAdmissionNumbering(), (apiCall { api.previewAdmissionNumber() } as? ApiResult.Success)?.value)
     fun save(numbering: AdmissionNumbering, then: () -> Unit) = change(then = then) { api.putAdmissionNumbering(numbering) }
 }

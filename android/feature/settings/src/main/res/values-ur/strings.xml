@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_language">ایپ کی زبان</string>
-    <string name="cancel">رہنے دیں</string>
     <string name="class_add">کلاس شامل کریں</string>
     <string name="class_delete">یہ کلاس حذف کریں</string>
     <string name="class_hint">اس میں سیکشن A خود بن جائے گا۔ مزید سیکشن بعد میں شامل کیے جا سکتے ہیں۔</string>
@@ -109,7 +108,6 @@
     <string name="numbers_title">داخلہ نمبر</string>
     <string name="numbers_value">اگلا: %1$s</string>
     <string name="numbers_year">سال دکھائیں</string>
-    <string name="save">محفوظ کریں</string>
     <string name="school_language">طلبہ کے کارڈ اور چھپنے والی فہرستوں کی زبان</string>
     <string name="school_language_hint">والدین کو پیغام اسی زبان میں ملے گا جو ہر سرپرست کے لیے چنی گئی ہے۔</string>
     <string name="school_name">سکول کا نام</string>
@@ -202,9 +200,6 @@
     <string name="times_late_after">اس کے بعد دیر</string>
     <string name="times_title">حاضری کے اوقات</string>
     <string name="times_value">%1$s کے بعد دیر</string>
-    <string name="unsaved_leave">محفوظ کیے بغیر جائیں</string>
-    <string name="unsaved_text">اس سکرین پر کی گئی تبدیلیاں ختم ہو جائیں گی۔</string>
-    <string name="unsaved_title">محفوظ کیے بغیر جائیں؟</string>
     <string name="urdu">اردو</string>
     <string name="yes">ہاں</string>
     <plurals name="section_count">
