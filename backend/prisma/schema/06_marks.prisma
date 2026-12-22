@@ -1,0 +1,21 @@
+// Mirrors db/migrations/0006_marks.sql (task BD2). Raw-SQL-only: partial unique index on live cells, guard triggers, RLS, grants.
+
+model Mark {
+  id             String    @id @default(uuid()) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  enrollmentId   String    @map("enrollment_id") @db.Uuid
+  classSubjectId String    @map("class_subject_id") @db.Uuid
+  termNo         Int       @map("term_no") @db.SmallInt
+  obtained       Decimal   @db.Decimal(6, 2)
+  isAbsent       Boolean   @default(false) @map("is_absent")
+  enteredBy      String?   @map("entered_by") @db.Uuid
+  enteredByName  String?   @map("entered_by_name")
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  updatedByName  String?   @map("updated_by_name")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([schoolId, id], map: "marks_school_id_id")
+  @@map("marks")
+}

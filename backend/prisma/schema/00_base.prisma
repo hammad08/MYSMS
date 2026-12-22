@@ -1,0 +1,16 @@
+// Mirrors backend/db/migrations (hand-written SQL is the source of truth; Prisma Migrate is not used).
+// Run: npm run prisma:generate:v2
+// Raw-SQL-only items Prisma cannot express: partial unique indexes (WHERE deleted_at IS NULL), the
+// COALESCE unique index on teacher_assignments, RLS policies, triggers, grants.
+generator client {
+  provider        = "prisma-client-js"
+  engineType      = "client"
+  previewFeatures = ["driverAdapters"]
+  // Not the default location: the first-build code in src/ still uses the old generated client.
+  output          = "../generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

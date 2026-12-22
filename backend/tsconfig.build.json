@@ -1,0 +1,1 @@
+{ "extends": "./tsconfig.json", "exclude": ["node_modules", "dist", "prisma", "src-v1-reference", "test", "**/*.spec.ts", "src/**/testing/**"] }

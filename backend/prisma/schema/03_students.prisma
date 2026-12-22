@@ -1,0 +1,87 @@
+// Mirrors db/migrations/0003_students.sql. Relations to tables owned by other files (schools, academic_years, sections) are
+// plain uuid columns here so this file does not need back-relations in 01_ and 02_; the database still enforces the FKs.
+// Raw-SQL-only: partial unique indexes (one primary guardian, one enrollment per year, roll numbers), the deferred
+// "exactly one primary guardian" constraint trigger, the monotonic counter trigger, RLS and grants.
+
+model Student {
+  id                 String    @id @default(uuid()) @db.Uuid
+  schoolId           String    @map("school_id") @db.Uuid
+  admissionNo        String    @map("admission_no")
+  name               String
+  gender             String
+  dateOfBirth        DateTime  @map("date_of_birth") @db.Date
+  address            String    @default("")
+  fatherName         String    @map("father_name")
+  guardianName       String?   @map("guardian_name")
+  fatherCnicEnc      String?   @map("father_cnic_enc")
+  fatherCnicHash     String?   @map("father_cnic_hash")
+  whatsappNumber     String?   @map("whatsapp_number")
+  whatsappOptIn      Boolean   @default(false) @map("whatsapp_opt_in")
+  optedInAt          DateTime? @map("opted_in_at") @db.Timestamptz(6)
+  optInSource        String?   @map("opt_in_source")
+  optedOutAt         DateTime? @map("opted_out_at") @db.Timestamptz(6)
+  optOutSource       String?   @map("opt_out_source")
+  preferredLanguage  String?   @map("preferred_language")
+  qrVersion          Int       @default(1) @map("qr_version")
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  enrollments Enrollment[]
+  guardians   Guardian[]
+
+  @@unique([schoolId, id], map: "students_school_id_id")
+  @@unique([schoolId, admissionNo], map: "students_school_admission_no")
+  @@map("students")
+}
+
+model Enrollment {
+  id             String    @id @default(uuid()) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  studentId      String    @map("student_id") @db.Uuid
+  academicYearId String    @map("academic_year_id") @db.Uuid
+  sectionId      String    @map("section_id") @db.Uuid
+  rollNo         Int?      @map("roll_no")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id])
+
+  @@unique([schoolId, id], map: "enrollments_school_id_id")
+  @@map("enrollments")
+}
+
+model Guardian {
+  id             String    @id @default(uuid()) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  studentId      String    @map("student_id") @db.Uuid
+  relation       String
+  name           String
+  whatsappNumber String    @map("whatsapp_number")
+  isPrimary      Boolean   @default(false) @map("is_primary")
+  whatsappOptIn  Boolean   @default(false) @map("whatsapp_opt_in")
+  optedInAt      DateTime? @map("opted_in_at") @db.Timestamptz(6)
+  optInSource    String?   @map("opt_in_source")
+  optedOutAt     DateTime? @map("opted_out_at") @db.Timestamptz(6)
+  optOutSource   String?   @map("opt_out_source")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  student Student @relation(fields: [schoolId, studentId], references: [schoolId, id])
+
+  @@unique([schoolId, id], map: "guardians_school_id_id")
+  @@map("guardians")
+}
+
+model AdmissionCounter {
+  schoolId  String   @map("school_id") @db.Uuid
+  year      Int
+  lastValue Int      @default(0) @map("last_value")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@id([schoolId, year])
+  @@map("admission_counters")
+}

@@ -1,0 +1,106 @@
+package com.school.sms.core.ui.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
+import com.school.sms.core.ui.theme.Spacing
+
+/** Text field that shows [error] inline under the field (and marks the field as invalid). */
+@Composable
+fun SchoolTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    error: String? = null,
+    helperText: String? = null,
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+) {
+    val message = error ?: helperText
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(label) },
+        enabled = enabled,
+        singleLine = singleLine,
+        isError = error != null,
+        supportingText = if (message != null) {
+            { Text(message) }
+        } else {
+            null
+        },
+        keyboardOptions = keyboardOptions,
+        visualTransformation = visualTransformation,
+        shape = MaterialTheme.shapes.small,
+    )
+}
+
+/** Rounded search field with a clear button; typing is reported through [onQueryChange]. */
+@Composable
+fun SchoolSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    placeholder: String = "Search by name or admission number",
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier.fillMaxWidth(),
+        placeholder = { Text(placeholder) },
+        singleLine = true,
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = if (query.isNotEmpty()) {
+            {
+                IconButton(onClick = { onQueryChange("") }) {
+                    Icon(Icons.Default.Close, contentDescription = "Clear search")
+                }
+            }
+        } else {
+            null
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
+        shape = MaterialTheme.shapes.extraLarge,
+    )
+}
+
+@LightDarkPreviews
+@Composable
+private fun TextFieldPreview() {
+    PreviewHost {
+        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SchoolTextField(value = "Aisha Khan", onValueChange = {}, label = "Student name")
+            SchoolTextField(value = "03001", onValueChange = {}, label = "WhatsApp number", error = "Enter a full number with country code")
+            SchoolTextField(value = "", onValueChange = {}, label = "Admission number", helperText = "Printed on the admission form")
+        }
+    }
+}
+
+@LightDarkPreviews
+@Composable
+private fun SearchBarPreview() {
+    PreviewHost {
+        Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            SchoolSearchBar(query = "", onQueryChange = {})
+            SchoolSearchBar(query = "Aisha", onQueryChange = {})
+        }
+    }
+}

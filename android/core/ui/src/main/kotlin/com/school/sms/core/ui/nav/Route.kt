@@ -1,0 +1,140 @@
+package com.school.sms.core.ui.nav
+
+/** Roles from ARCHITECTURE.md section 1.1. Plain Kotlin: no Android dependencies. */
+enum class Role { ADMIN, TEACHER, GATE }
+
+/** Who may open a route. */
+enum class Access {
+    /** Reachable without a session (splash, login). */
+    PUBLIC,
+
+    /** Any signed-in role, including the gate account. */
+    ANY_ROLE,
+
+    /** Admin and teacher. Gate is excluded. */
+    STAFF,
+
+    /** Admin only. Hidden from teachers. */
+    ADMIN_ONLY;
+
+    fun allows(role: Role): Boolean = when (this) {
+        PUBLIC -> true
+        ANY_ROLE -> true
+        STAFF -> role == Role.ADMIN || role == Role.TEACHER
+        ADMIN_ONLY -> role == Role.ADMIN
+    }
+}
+
+/**
+ * Typed route contract for every screen in ARCHITECTURE.md section 7.
+ * Feature modules depend on this (via core:ui) instead of on each other.
+ * Arguments are declared as `{name}` placeholders in [pattern]; build a concrete path with [path].
+ */
+sealed class Route(val pattern: String, val title: String, val access: Access) {
+
+    /** Argument names in the order they appear in [pattern]. */
+    val args: List<String> = ARG_REGEX.findAll(pattern).map { it.groupValues[1] }.toList()
+
+    /** Substitutes [values] for the placeholders, in order. */
+    fun path(vararg values: String): String {
+        require(values.size == args.size) { "Route '$pattern' needs ${args.size} argument(s), got ${values.size}" }
+        var result = pattern
+        args.forEachIndexed { i, name -> result = result.replace("{$name}", values[i]) }
+        return result
+    }
+
+    // Entry
+    data object Splash : Route("splash", "Splash", Access.PUBLIC)
+    data object Login : Route("login", "Sign in", Access.PUBLIC)
+
+    // Gate kiosk (also available to admin and teacher)
+    data object Scanner : Route("scanner", "Scanner Mode", Access.ANY_ROLE)
+
+    data object Home : Route("home", "Home", Access.STAFF)
+
+    // Students
+    data object StudentList : Route("students", "Students", Access.STAFF)
+    data object StudentAdd : Route("students/add", "Add student", Access.STAFF)
+    data object StudentImportCsv : Route("students/import", "Import CSV", Access.STAFF)
+    data object StudentBulkCards : Route("students/cards", "Bulk card sheet", Access.STAFF)
+    data object StudentProfile : Route("students/profile/{studentId}", "Student profile", Access.STAFF)
+    data object StudentEdit : Route("students/profile/{studentId}/edit", "Edit student", Access.STAFF)
+    data object StudentGuardians : Route("students/profile/{studentId}/guardians", "Guardians", Access.STAFF)
+    data object StudentQrCard : Route("students/profile/{studentId}/card", "QR card", Access.STAFF)
+
+    // Examinations
+    data object ExamsTermPicker : Route("exams", "Examinations", Access.STAFF)
+    data object ExamsClassSection : Route("exams/term/{term}", "Class and section", Access.STAFF)
+    data object ExamsMarksEntry : Route("exams/term/{term}/marks/{classId}/{sectionId}", "Marks entry", Access.STAFF)
+    data object ExamsResults : Route("exams/results/{term}/{classId}/{sectionId}", "Class results", Access.STAFF)
+    data object ExamsStudentReport : Route("exams/report/{term}/{studentId}", "Student report", Access.STAFF)
+    data object ExamsConfig : Route("exams/config", "Maximum marks", Access.STAFF)
+    data object ExamsGrading : Route("exams/grading", "Grading criteria", Access.ADMIN_ONLY)
+
+    // Attendance
+    data object AttendanceHome : Route("attendance", "Attendance", Access.STAFF)
+    data object AttendanceTake : Route("attendance/take", "Take attendance", Access.STAFF)
+    data object AttendanceReviewUnscanned : Route("attendance/review", "Review unscanned", Access.STAFF)
+    data object AttendanceToday : Route("attendance/today", "Today", Access.STAFF)
+    data object AttendanceReports : Route("attendance/reports", "Attendance reports", Access.STAFF)
+
+    // Daily diary
+    data object DiaryPicker : Route("diary", "Daily Diary", Access.STAFF)
+    data object DiaryEntries : Route("diary/{classId}/{sectionId}/{date}", "Diary entries", Access.STAFF)
+    data object DiaryEntryForm : Route("diary/{classId}/{sectionId}/{date}/entry", "Diary entry", Access.STAFF)
+    data object DiaryPublish : Route("diary/{classId}/{sectionId}/{date}/publish", "Publish and send", Access.STAFF)
+
+    // Send Reports (WhatsApp)
+    data object SendReportsWizard : Route("send-reports", "Send Reports", Access.STAFF)
+    data object SendReportsPreview : Route("send-reports/preview", "Preview reports", Access.STAFF)
+    data object SendReportsStatus : Route("send-reports/status/{batchId}", "Sending status", Access.STAFF)
+
+    // Send Notice (WhatsApp)
+    data object SendNoticeCompose : Route("send-notice", "Send Notice", Access.STAFF)
+    data object SendNoticeAudience : Route("send-notice/audience", "Audience", Access.STAFF)
+    data object SendNoticePreview : Route("send-notice/preview", "Preview notice", Access.STAFF)
+    data object SendNoticeStatus : Route("send-notice/status/{batchId}", "Sending status", Access.STAFF)
+    data object SendNoticeHistory : Route("send-notice/history", "Notice history", Access.STAFF)
+
+    // Settings (admin only)
+    data object SettingsHome : Route("settings", "Settings", Access.ADMIN_ONLY)
+    data object SettingsSessions : Route("settings/sessions", "Academic sessions", Access.ADMIN_ONLY)
+    data object SettingsStructure : Route("settings/structure", "Classes, sections, subjects", Access.ADMIN_ONLY)
+    data object SettingsTeachers : Route("settings/teachers", "Teachers", Access.ADMIN_ONLY)
+    data object SettingsLateCutoff : Route("settings/late-cutoff", "Late cut-off", Access.ADMIN_ONLY)
+    data object SettingsWhatsApp : Route("settings/whatsapp", "WhatsApp", Access.ADMIN_ONLY)
+    data object SettingsAuditLogs : Route("settings/audit-logs", "Audit logs", Access.ADMIN_ONLY)
+
+    private companion object {
+        val ARG_REGEX = Regex("\\{(\\w+)}")
+    }
+}
+
+/** Every route, for the NavHost and for lookups. */
+object RouteCatalog {
+    val all: List<Route> = listOf(
+        Route.Splash, Route.Login, Route.Scanner, Route.Home,
+        Route.StudentList, Route.StudentAdd, Route.StudentImportCsv, Route.StudentBulkCards,
+        Route.StudentProfile, Route.StudentEdit, Route.StudentGuardians, Route.StudentQrCard,
+        Route.ExamsTermPicker, Route.ExamsClassSection, Route.ExamsMarksEntry, Route.ExamsResults,
+        Route.ExamsStudentReport, Route.ExamsConfig, Route.ExamsGrading,
+        Route.AttendanceHome, Route.AttendanceTake, Route.AttendanceReviewUnscanned,
+        Route.AttendanceToday, Route.AttendanceReports,
+        Route.DiaryPicker, Route.DiaryEntries, Route.DiaryEntryForm, Route.DiaryPublish,
+        Route.SendReportsWizard, Route.SendReportsPreview, Route.SendReportsStatus,
+        Route.SendNoticeCompose, Route.SendNoticeAudience, Route.SendNoticePreview,
+        Route.SendNoticeStatus, Route.SendNoticeHistory,
+        Route.SettingsHome, Route.SettingsSessions, Route.SettingsStructure, Route.SettingsTeachers,
+        Route.SettingsLateCutoff, Route.SettingsWhatsApp, Route.SettingsAuditLogs,
+    )
+
+    /** The six dashboard tiles from the requirements, in order. */
+    val homeTiles: List<Route> = listOf(
+        Route.StudentList, Route.ExamsTermPicker, Route.AttendanceHome,
+        Route.DiaryPicker, Route.SendReportsWizard, Route.SendNoticeCompose,
+    )
+
+    private val byPattern: Map<String, Route> = all.associateBy { it.pattern }
+
+    fun fromPattern(pattern: String): Route? = byPattern[pattern]
+}

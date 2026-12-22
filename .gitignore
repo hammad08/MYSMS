@@ -1,0 +1,9 @@
+node_modules/
+dist/
+backend/prisma/generated/
+.env
+*.log
+coverage/
+.gradle/
+build/
+*.tsbuildinfo

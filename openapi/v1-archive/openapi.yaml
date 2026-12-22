@@ -1,0 +1,4233 @@
+openapi: 3.1.0
+info:
+  title: School Management System API
+  version: 1.0.0
+  description: Contract v1. Errors use the Problem schema. CARD_INVALID (404) and NOT_ENROLLED (409) come from POST /attendance/scan;
+    ALREADY_MARKED is returned with HTTP 200 (result=already_marked, code=ALREADY_MARKED) and changes nothing.
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+servers:
+- url: /api/v1
+security:
+- bearerAuth: []
+tags:
+- name: Academic
+  description: Academic endpoints
+- name: Admin
+  description: Admin endpoints
+- name: Attendance
+  description: Attendance endpoints
+- name: Auth
+  description: Auth endpoints
+- name: Communication
+  description: Communication endpoints
+- name: Diary
+  description: Diary endpoints
+- name: Exams
+  description: Exams endpoints
+- name: QR cards
+  description: QR cards endpoints
+- name: Students
+  description: Students endpoints
+- name: Users
+  description: Users endpoints
+- name: Webhooks
+  description: Webhooks endpoints
+paths:
+  /auth/login:
+    post:
+      tags:
+      - Auth
+      summary: Log in
+      operationId: postAuthLogin
+      x-roles: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      security: []
+  /auth/refresh:
+    post:
+      tags:
+      - Auth
+      summary: Rotate refresh token
+      operationId: postAuthRefresh
+      x-roles: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenPair'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      security: []
+  /auth/logout:
+    post:
+      tags:
+      - Auth
+      summary: Revoke refresh token
+      operationId: postAuthLogout
+      x-roles: &id001
+      - admin
+      - teacher
+      - gate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshRequest'
+      responses:
+        '204':
+          description: Logged out
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /me:
+    get:
+      tags:
+      - Auth
+      summary: Current user
+      operationId: getMe
+      x-roles: *id001
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /auth/change-password:
+    post:
+      tags:
+      - Auth
+      summary: Change own password
+      operationId: postAuthChangePassword
+      x-roles: *id001
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Changed
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /users:
+    get:
+      tags:
+      - Users
+      summary: List users
+      operationId: getUsers
+      x-roles: &id002
+      - admin
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageUser'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - Users
+      summary: Create user
+      operationId: postUsers
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /users/{id}:
+    patch:
+      tags:
+      - Users
+      summary: Update user
+      operationId: patchUsersId
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /users/{id}/reset-password:
+    post:
+      tags:
+      - Users
+      summary: Reset password (returns one-time temp password)
+      operationId: postUsersIdResetPassword
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TempPassword'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /teachers/{id}/assignments:
+    get:
+      tags:
+      - Users
+      summary: Get teacher assignments
+      operationId: getTeachersIdAssignments
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags:
+      - Users
+      summary: Replace teacher assignments
+      operationId: putTeachersIdAssignments
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssignmentList'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /sessions:
+    get:
+      tags:
+      - Academic
+      summary: List academic sessions
+      operationId: getSessions
+      x-roles: &id003
+      - admin
+      - teacher
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageAcademicSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - Academic
+      summary: Create session
+      operationId: postSessions
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcademicSessionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademicSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /sessions/{id}/set-current:
+    post:
+      tags:
+      - Academic
+      summary: Mark session current
+      operationId: postSessionsIdSetCurrent
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AcademicSession'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /classes:
+    get:
+      tags:
+      - Academic
+      summary: List classes
+      operationId: getClasses
+      x-roles: *id003
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageSchoolClass'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - Academic
+      summary: Create class
+      operationId: postClasses
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolClassCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolClass'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /classes/{id}/sections:
+    get:
+      tags:
+      - Academic
+      summary: List sections of class
+      operationId: getClassesIdSections
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageSection'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - Academic
+      summary: Create section
+      operationId: postClassesIdSections
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SectionCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Section'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /subjects:
+    get:
+      tags:
+      - Academic
+      summary: List subjects
+      operationId: getSubjects
+      x-roles: *id003
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageSubject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - Academic
+      summary: Create subject
+      operationId: postSubjects
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubjectCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subject'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /classes/{id}/subjects:
+    put:
+      tags:
+      - Academic
+      summary: Set subjects taught in class for a session
+      operationId: putClassesIdSubjects
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - name: session
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClassSubjectsUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassSubjects'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students:
+    get:
+      tags:
+      - Students
+      summary: Search and filter students
+      operationId: getStudents
+      x-roles: *id003
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+        description: Name search
+      - name: class
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: admission_no
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: session
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageStudent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - Students
+      summary: Create student
+      operationId: postStudents
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/{id}:
+    get:
+      tags:
+      - Students
+      summary: Get student
+      operationId: getStudentsId
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    patch:
+      tags:
+      - Students
+      summary: Update student
+      operationId: patchStudentsId
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/{id}/photo:
+    post:
+      tags:
+      - Students
+      summary: Upload photo
+      operationId: postStudentsIdPhoto
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/{id}/enroll:
+    post:
+      tags:
+      - Students
+      summary: Enroll in class/section for a session
+      operationId: postStudentsIdEnroll
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EnrollmentCreate'
+      responses:
+        '201':
+          description: Enrolled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Enrollment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/{id}/guardians:
+    get:
+      tags:
+      - Students
+      summary: List guardians
+      operationId: getStudentsIdGuardians
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Guardian'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - Students
+      summary: Add guardian
+      operationId: postStudentsIdGuardians
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardianCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guardian'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/{id}/guardians/{guardianId}:
+    patch:
+      tags:
+      - Students
+      summary: Update guardian
+      operationId: patchStudentsIdGuardiansGuardianid
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - name: guardianId
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardianUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Guardian'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/import:
+    post:
+      tags:
+      - Students
+      summary: Import students from CSV
+      operationId: postStudentsImport
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+              - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                dry_run:
+                  type: boolean
+                  default: false
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImportResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/{id}/card:
+    post:
+      tags:
+      - QR cards
+      summary: Issue or reissue QR card (revokes previous active card)
+      operationId: postStudentsIdCard
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardIssueRequest'
+      responses:
+        '201':
+          description: Issued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrCardIssued'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /cards/{id}/revoke:
+    post:
+      tags:
+      - QR cards
+      summary: Revoke card
+      operationId: postCardsIdRevoke
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardRevokeRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrCard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /students/{id}/card.pdf:
+    get:
+      tags:
+      - QR cards
+      summary: Printable card PDF
+      operationId: getStudentsIdCardPdf
+      x-roles: *id002
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /cards/sheet:
+    post:
+      tags:
+      - QR cards
+      summary: Bulk card sheet PDF for a class/section
+      operationId: postCardsSheet
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CardSheetRequest'
+      responses:
+        '200':
+          description: PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/scan:
+    post:
+      tags:
+      - Attendance
+      summary: Mark attendance by QR scan
+      operationId: scanAttendance
+      x-roles: &id004
+      - admin
+      - gate
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanRequest'
+      responses:
+        '200':
+          description: Marked, or ALREADY_MARKED (status already_marked)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/scan/batch:
+    post:
+      tags:
+      - Attendance
+      summary: Upload offline scans
+      operationId: postAttendanceScanBatch
+      x-roles: *id004
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScanBatchRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanBatchResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/today:
+    get:
+      tags:
+      - Attendance
+      summary: Today's attendance for a section
+      operationId: getAttendanceToday
+      x-roles: *id003
+      parameters:
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AttendanceRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/manual:
+    put:
+      tags:
+      - Attendance
+      summary: Bulk manual marking
+      operationId: putAttendanceManual
+      x-roles: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ManualAttendanceRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ManualAttendanceResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/unscanned:
+    get:
+      tags:
+      - Attendance
+      summary: Students with no record for a date
+      operationId: getAttendanceUnscanned
+      x-roles: *id003
+      parameters:
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/StudentRef'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/close-day:
+    post:
+      tags:
+      - Attendance
+      summary: Confirm review and mark remaining students
+      operationId: postAttendanceCloseDay
+      x-roles: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CloseDayRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayClosure'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/{id}:
+    patch:
+      tags:
+      - Attendance
+      summary: Correct a record (reason required)
+      operationId: patchAttendanceId
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceCorrection'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/reports/daily:
+    get:
+      tags:
+      - Attendance
+      summary: Daily report
+      operationId: getAttendanceReportsDaily
+      x-roles: *id003
+      parameters:
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      - name: class
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DailyAttendanceReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/reports/monthly:
+    get:
+      tags:
+      - Attendance
+      summary: Monthly report
+      operationId: getAttendanceReportsMonthly
+      x-roles: *id003
+      parameters:
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+        description: YYYY-MM
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonthlyAttendanceReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/reports/student/{id}:
+    get:
+      tags:
+      - Attendance
+      summary: Student attendance report
+      operationId: getAttendanceReportsStudentId
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentAttendanceReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /attendance/settings:
+    get:
+      tags:
+      - Attendance
+      summary: Get attendance settings
+      operationId: getAttendanceSettings
+      x-roles: *id003
+      parameters:
+      - name: session
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags:
+      - Attendance
+      summary: Update attendance settings
+      operationId: putAttendanceSettings
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttendanceSettings'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /exams/config:
+    get:
+      tags:
+      - Exams
+      summary: Max marks per subject for a term
+      operationId: getExamsConfig
+      x-roles: *id003
+      parameters:
+      - name: session
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamConfig'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags:
+      - Exams
+      summary: Set max/pass marks (confirm flag needed if marks exist)
+      operationId: putExamsConfig
+      x-roles: *id002
+      parameters:
+      - name: session
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExamConfigUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExamConfig'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /marks:
+    get:
+      tags:
+      - Exams
+      summary: Marks grid for class/section/subject/term
+      operationId: getMarks
+      x-roles: *id003
+      parameters:
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: subject
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarksGrid'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /marks/bulk:
+    put:
+      tags:
+      - Exams
+      summary: Bulk upsert marks
+      operationId: putMarksBulk
+      x-roles: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarksBulkRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarksBulkResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /results/student/{id}:
+    get:
+      tags:
+      - Exams
+      summary: Student result for a term
+      operationId: getResultsStudentId
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /results/class:
+    get:
+      tags:
+      - Exams
+      summary: Class/section result table
+      operationId: getResultsClass
+      x-roles: *id003
+      parameters:
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /results/student/{id}/pdf:
+    get:
+      tags:
+      - Exams
+      summary: Student result PDF
+      operationId: getResultsStudentIdPdf
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200': &id005
+          description: PDF
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /results/class/pdf:
+    get:
+      tags:
+      - Exams
+      summary: Class result PDF
+      operationId: getResultsClassPdf
+      x-roles: *id003
+      parameters:
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: term
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200': *id005
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /grading/scales:
+    get:
+      tags:
+      - Exams
+      summary: List grading scales
+      operationId: getGradingScales
+      x-roles: *id003
+      parameters:
+      - name: session
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/GradingScale'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    put:
+      tags:
+      - Exams
+      summary: Replace grading scale and bands
+      operationId: putGradingScales
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GradingScaleUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GradingScale'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /diary:
+    get:
+      tags:
+      - Diary
+      summary: List diary entries
+      operationId: getDiary
+      x-roles: *id003
+      parameters:
+      - name: class
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: section
+        in: query
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DiaryEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    post:
+      tags:
+      - Diary
+      summary: Create entry
+      operationId: postDiary
+      x-roles: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiaryEntryCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /diary/{id}:
+    patch:
+      tags:
+      - Diary
+      summary: Edit entry
+      operationId: patchDiaryId
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiaryEntryUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags:
+      - Diary
+      summary: Delete entry
+      operationId: deleteDiaryId
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '204':
+          description: Deleted
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /diary/publish:
+    post:
+      tags:
+      - Diary
+      summary: Publish draft entries for a class/section/date
+      operationId: postDiaryPublish
+      x-roles: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiaryPublishRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DiaryPublishResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /whatsapp/templates:
+    get:
+      tags:
+      - Communication
+      summary: List message templates
+      operationId: getWhatsappTemplates
+      x-roles: *id003
+      parameters:
+      - name: purpose
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WhatsappTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /whatsapp/templates/sync:
+    post:
+      tags:
+      - Communication
+      summary: Sync template approval status from Meta
+      operationId: postWhatsappTemplatesSync
+      x-roles: *id002
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WhatsappTemplate'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /reports/send/preview:
+    post:
+      tags:
+      - Communication
+      summary: Preview report recipients and per-student readiness
+      operationId: postReportsSendPreview
+      x-roles: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportSendRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportPreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /reports/send:
+    post:
+      tags:
+      - Communication
+      summary: Send result reports (creates batch)
+      operationId: postReportsSend
+      x-roles: *id003
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportSendRequest'
+      responses:
+        '202':
+          description: Batch accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /notices:
+    post:
+      tags:
+      - Communication
+      summary: Create notice
+      operationId: postNotices
+      x-roles: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoticeCreate'
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    get:
+      tags:
+      - Communication
+      summary: List notices
+      operationId: getNotices
+      x-roles: *id003
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageNotice'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /notices/send/preview:
+    post:
+      tags:
+      - Communication
+      summary: Preview notice audience
+      operationId: postNoticesSendPreview
+      x-roles: *id003
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoticeSendRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NoticePreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /notices/send:
+    post:
+      tags:
+      - Communication
+      summary: Send notice (creates batch)
+      operationId: postNoticesSend
+      x-roles: *id003
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoticeSendRequest'
+      responses:
+        '202':
+          description: Batch accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /diary/send:
+    post:
+      tags:
+      - Communication
+      summary: Send diary update to parents
+      operationId: postDiarySend
+      x-roles: *id003
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DiarySendRequest'
+      responses:
+        '202':
+          description: Batch accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /batches/{id}:
+    get:
+      tags:
+      - Communication
+      summary: Batch status and counts
+      operationId: getBatchesId
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /batches/{id}/messages:
+    get:
+      tags:
+      - Communication
+      summary: Per-recipient messages of a batch
+      operationId: getBatchesIdMessages
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageMessage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /batches/{id}/retry:
+    post:
+      tags:
+      - Communication
+      summary: Retry failed retryable messages
+      operationId: postBatchesIdRetry
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Batch accepted
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Batch'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /messages/{id}/retry:
+    post:
+      tags:
+      - Communication
+      summary: Retry one message
+      operationId: postMessagesIdRetry
+      x-roles: *id003
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Resource id
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Message re-queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /notices/history:
+    get:
+      tags:
+      - Communication
+      summary: Sent-notice history
+      operationId: getNoticesHistory
+      x-roles: *id003
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageNoticeHistoryItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /webhooks/whatsapp:
+    get:
+      tags:
+      - Webhooks
+      summary: Meta verification handshake
+      operationId: getWebhooksWhatsapp
+      x-roles: []
+      parameters:
+      - name: hub.mode
+        in: query
+        schema:
+          type: string
+      - name: hub.verify_token
+        in: query
+        schema:
+          type: string
+      - name: hub.challenge
+        in: query
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Echo of hub.challenge
+          content:
+            text/plain:
+              schema:
+                type: string
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      security: []
+    post:
+      tags:
+      - Webhooks
+      summary: Meta delivery status callback (X-Hub-Signature-256 verified)
+      operationId: postWebhooksWhatsapp
+      x-roles: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: Meta webhook payload (opaque)
+              additionalProperties: true
+      responses:
+        '200':
+          description: Accepted
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+      security: []
+  /settings/whatsapp:
+    get:
+      tags:
+      - Admin
+      summary: Get WhatsApp config (secrets never returned)
+      operationId: getSettingsWhatsapp
+      x-roles: *id002
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsappSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    put:
+      tags:
+      - Admin
+      summary: Update WhatsApp config (secrets write-only)
+      operationId: putSettingsWhatsapp
+      x-roles: *id002
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WhatsappSettingsUpdate'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsappSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /audit-logs:
+    get:
+      tags:
+      - Admin
+      summary: Query audit logs
+      operationId: getAuditLogs
+      x-roles: *id002
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      - name: actor
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - name: action
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: entity_type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: from
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      - name: to
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date-time
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PageAuditLog'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: page_size
+      in: query
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated UUID; replays return the original response.
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthorized:
+      description: Missing or invalid token
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Role or assignment does not permit this
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: 'Not found (scan: CARD_INVALID)'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: 'Conflict (scan: NOT_ENROLLED)'
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationError:
+      description: Validation failed; see fields[]
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+  schemas:
+    Role:
+      type: string
+      enum:
+      - admin
+      - teacher
+      - gate
+    AttendanceStatus:
+      type: string
+      enum:
+      - present
+      - absent
+      - late
+      - leave
+    AttendanceSource:
+      type: string
+      enum:
+      - qr
+      - manual
+    MessageStatus:
+      type: string
+      enum:
+      - pending
+      - queued
+      - sent
+      - delivered
+      - read
+      - failed
+    ErrorCode:
+      type: string
+      description: Stable machine code
+      enum:
+      - CARD_INVALID
+      - NOT_ENROLLED
+      - ALREADY_MARKED
+      - VALIDATION_ERROR
+      - UNAUTHORIZED
+      - FORBIDDEN
+      - NOT_FOUND
+      - CONFLICT
+      - DUPLICATE_MESSAGE
+      - IDEMPOTENCY_KEY_REUSED
+      - RATE_LIMITED
+      - INTERNAL_ERROR
+    Problem:
+      type: object
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+        request_id:
+          type: string
+      required:
+      - code
+      - message
+      description: Problem-detail error body
+    FieldError:
+      type: object
+      properties:
+        field:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - field
+      - message
+    PageMeta:
+      type: object
+      properties:
+        page: &id006
+          type: integer
+        page_size: *id006
+        total: *id006
+      required:
+      - page
+      - page_size
+      - total
+    LoginRequest:
+      type: object
+      properties:
+        login:
+          type: string
+          description: Email or phone
+        password:
+          type: string
+          format: password
+        device_name:
+          type: string
+      required:
+      - login
+      - password
+    RefreshRequest:
+      type: object
+      properties:
+        refresh_token:
+          type: string
+      required:
+      - refresh_token
+    TokenPair:
+      type: object
+      properties:
+        access_token:
+          type: string
+        refresh_token:
+          type: string
+        expires_in: *id006
+        token_type:
+          type: string
+          enum:
+          - Bearer
+        user:
+          $ref: '#/components/schemas/Me'
+      required:
+      - access_token
+      - refresh_token
+      - expires_in
+    ChangePasswordRequest:
+      type: object
+      properties:
+        current_password:
+          type: string
+          format: password
+        new_password:
+          type: string
+          format: password
+          minLength: 8
+      required:
+      - current_password
+      - new_password
+    Me:
+      type: object
+      properties:
+        id: &id007
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        permissions:
+          type: object
+          properties:
+            can_send_notices:
+              type: boolean
+            can_send_reports:
+              type: boolean
+        assignments:
+          $ref: '#/components/schemas/AssignmentList'
+      required:
+      - id
+      - name
+      - role
+    User:
+      type: object
+      properties:
+        id: *id007
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        is_active:
+          type: boolean
+      required:
+      - id
+      - name
+      - role
+      - is_active
+    UserCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        password:
+          type: string
+          format: password
+        employee_no:
+          type: string
+      required:
+      - name
+      - role
+      - password
+    UserUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        is_active:
+          type: boolean
+    TempPassword:
+      type: object
+      properties:
+        temporary_password:
+          type: string
+      required:
+      - temporary_password
+    Assignment:
+      type: object
+      properties:
+        session_id: *id007
+        class_id: *id007
+        section_id: *id007
+        subject_id:
+          oneOf:
+          - *id007
+          - type: 'null'
+        can_send_notices:
+          type: boolean
+        can_send_reports:
+          type: boolean
+      required:
+      - session_id
+      - class_id
+      - section_id
+    AssignmentList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Assignment'
+      required:
+      - items
+    AcademicSession:
+      type: object
+      properties:
+        id: *id007
+        name:
+          type: string
+          examples:
+          - 2026-27
+        start_date: &id008
+          type: string
+          format: date
+        end_date: *id008
+        is_current:
+          type: boolean
+      required:
+      - id
+      - name
+      - start_date
+      - end_date
+      - is_current
+    AcademicSessionCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        start_date: *id008
+        end_date: *id008
+      required:
+      - name
+      - start_date
+      - end_date
+    SchoolClass:
+      type: object
+      properties:
+        id: *id007
+        name:
+          type: string
+        level_order: *id006
+      required:
+      - id
+      - name
+      - level_order
+    SchoolClassCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        level_order: *id006
+      required:
+      - name
+      - level_order
+    Section:
+      type: object
+      properties:
+        id: *id007
+        class_id: *id007
+        name:
+          type: string
+      required:
+      - id
+      - class_id
+      - name
+    SectionCreate:
+      type: object
+      properties:
+        name:
+          type: string
+      required:
+      - name
+    Subject:
+      type: object
+      properties:
+        id: *id007
+        name:
+          type: string
+        code:
+          type: string
+      required:
+      - id
+      - name
+    SubjectCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        code:
+          type: string
+      required:
+      - name
+    ClassSubjectsUpdate:
+      type: object
+      properties:
+        subject_ids:
+          type: array
+          items: *id007
+      required:
+      - subject_ids
+    ClassSubjects:
+      type: object
+      properties:
+        session_id: *id007
+        class_id: *id007
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subject'
+    Gender:
+      type: string
+      enum:
+      - male
+      - female
+      - other
+    Student:
+      type: object
+      properties:
+        id: *id007
+        admission_no:
+          type: string
+        full_name:
+          type: string
+        dob: *id008
+        gender:
+          $ref: '#/components/schemas/Gender'
+        photo_url:
+          type: string
+          format: uri
+        address:
+          type: string
+        is_active:
+          type: boolean
+        enrollment:
+          $ref: '#/components/schemas/Enrollment'
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/Guardian'
+      required:
+      - id
+      - admission_no
+      - full_name
+      - is_active
+    StudentCreate:
+      type: object
+      properties:
+        admission_no:
+          type: string
+        full_name:
+          type: string
+        dob: *id008
+        gender:
+          $ref: '#/components/schemas/Gender'
+        address:
+          type: string
+        enrollment:
+          $ref: '#/components/schemas/EnrollmentCreate'
+        guardians:
+          type: array
+          items:
+            $ref: '#/components/schemas/GuardianCreate'
+      required:
+      - admission_no
+      - full_name
+    StudentUpdate:
+      type: object
+      properties:
+        full_name:
+          type: string
+        dob: *id008
+        gender:
+          $ref: '#/components/schemas/Gender'
+        address:
+          type: string
+        is_active:
+          type: boolean
+    StudentRef:
+      type: object
+      properties:
+        id: *id007
+        admission_no:
+          type: string
+        full_name:
+          type: string
+        roll_no:
+          type: string
+        photo_url:
+          type: string
+          format: uri
+      required:
+      - id
+      - admission_no
+      - full_name
+    Enrollment:
+      type: object
+      properties:
+        id: *id007
+        student_id: *id007
+        session_id: *id007
+        class_id: *id007
+        section_id: *id007
+        roll_no:
+          type: string
+      required:
+      - id
+      - student_id
+      - session_id
+      - class_id
+      - section_id
+    EnrollmentCreate:
+      type: object
+      properties:
+        session_id: *id007
+        class_id: *id007
+        section_id: *id007
+        roll_no:
+          type: string
+      required:
+      - session_id
+      - class_id
+      - section_id
+    Guardian:
+      type: object
+      properties:
+        id: *id007
+        student_id: *id007
+        name:
+          type: string
+        relation:
+          type: string
+        whatsapp_e164: &id009
+          type: string
+          pattern: ^\+[1-9]\d{7,14}$
+          examples:
+          - '+923001234567'
+        is_primary:
+          type: boolean
+      required:
+      - id
+      - name
+      - whatsapp_e164
+    GuardianCreate:
+      type: object
+      properties:
+        name:
+          type: string
+        relation:
+          type: string
+        whatsapp_e164: *id009
+        is_primary:
+          type: boolean
+      required:
+      - name
+      - whatsapp_e164
+    GuardianUpdate:
+      type: object
+      properties:
+        name:
+          type: string
+        relation:
+          type: string
+        whatsapp_e164: *id009
+        is_primary:
+          type: boolean
+    ImportResult:
+      type: object
+      properties:
+        created: *id006
+        updated: *id006
+        rejected: *id006
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              row: *id006
+              message:
+                type: string
+            required:
+            - row
+            - message
+      required:
+      - created
+      - rejected
+    QrCard:
+      type: object
+      properties:
+        id: *id007
+        student_id: *id007
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+        issued_at: &id010
+          type: string
+          format: date-time
+        revoked_at: *id010
+        revoke_reason:
+          type: string
+      required:
+      - id
+      - student_id
+      - status
+      - issued_at
+    QrCardIssued:
+      allOf:
+      - $ref: '#/components/schemas/QrCard'
+      - type: object
+        properties:
+          qr_content:
+            type: string
+            description: SMS1.<token>; shown once, only hash stored
+        required:
+        - qr_content
+    CardIssueRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+    CardRevokeRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+      - reason
+    CardSheetRequest:
+      type: object
+      properties:
+        session_id: *id007
+        class_id: *id007
+        section_id: *id007
+        reissue:
+          type: boolean
+          default: false
+      required:
+      - session_id
+      - class_id
+    ScanRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          description: Scanned QR content
+        client_event_id: *id007
+        scanned_at: *id010
+        device_id: *id007
+      required:
+      - token
+      - client_event_id
+      - scanned_at
+    ScanResult:
+      type: object
+      properties:
+        result:
+          type: string
+          enum:
+          - marked
+          - already_marked
+        code:
+          type: string
+          enum:
+          - ALREADY_MARKED
+          description: Present when result=already_marked
+        status:
+          $ref: '#/components/schemas/AttendanceStatus'
+        marked_at: *id010
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        class_name:
+          type: string
+        section_name:
+          type: string
+        server_time: *id010
+      required:
+      - result
+      - status
+      - student
+      - server_time
+    ScanBatchRequest:
+      type: object
+      properties:
+        scans:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScanRequest'
+      required:
+      - scans
+    ScanBatchResult:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              client_event_id: *id007
+              result:
+                type: string
+                enum:
+                - marked
+                - already_marked
+                - error
+              status:
+                $ref: '#/components/schemas/AttendanceStatus'
+              error:
+                $ref: '#/components/schemas/Problem'
+            required:
+            - client_event_id
+            - result
+        server_time: *id010
+      required:
+      - results
+    AttendanceRecord:
+      type: object
+      properties:
+        id: *id007
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        date: *id008
+        status:
+          $ref: '#/components/schemas/AttendanceStatus'
+        source:
+          $ref: '#/components/schemas/AttendanceSource'
+        scanned_at: *id010
+        marked_by: *id007
+        note:
+          type: string
+      required:
+      - id
+      - student
+      - date
+      - status
+      - source
+    ManualEntry:
+      type: object
+      properties:
+        student_id: *id007
+        status:
+          $ref: '#/components/schemas/AttendanceStatus'
+        note:
+          type: string
+      required:
+      - student_id
+      - status
+    ManualAttendanceRequest:
+      type: object
+      properties:
+        date: *id008
+        class_id: *id007
+        section_id: *id007
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManualEntry'
+      required:
+      - date
+      - class_id
+      - section_id
+      - entries
+    ManualAttendanceResult:
+      type: object
+      properties:
+        saved: *id006
+        skipped_existing:
+          type: array
+          items: *id007
+      required:
+      - saved
+    CloseDayRequest:
+      type: object
+      properties:
+        date: *id008
+        class_id: *id007
+        section_id: *id007
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ManualEntry'
+      required:
+      - date
+      - class_id
+      - section_id
+    DayClosure:
+      type: object
+      properties:
+        session_id: *id007
+        class_id: *id007
+        section_id: *id007
+        date: *id008
+        confirmed_by: *id007
+        confirmed_at: *id010
+        absent_marked: *id006
+      required:
+      - date
+      - confirmed_at
+    AttendanceCorrection:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/AttendanceStatus'
+        reason:
+          type: string
+          minLength: 3
+      required:
+      - status
+      - reason
+    AttendanceCounts:
+      type: object
+      properties:
+        present: *id006
+        absent: *id006
+        late: *id006
+        leave: *id006
+        unmarked: *id006
+    DailyAttendanceReport:
+      type: object
+      properties:
+        date: *id008
+        totals:
+          $ref: '#/components/schemas/AttendanceCounts'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttendanceRecord'
+      required:
+      - date
+      - totals
+    MonthlyAttendanceReport:
+      type: object
+      properties:
+        month:
+          type: string
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              student:
+                $ref: '#/components/schemas/StudentRef'
+              counts:
+                $ref: '#/components/schemas/AttendanceCounts'
+              attendance_percent: &id011
+                type: string
+                pattern: ^-?\d+(\.\d{1,2})?$
+                description: Decimal as string, never float
+                examples:
+                - '87.50'
+            required:
+            - student
+            - counts
+      required:
+      - month
+      - rows
+    StudentAttendanceReport:
+      type: object
+      properties:
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        from: *id008
+        to: *id008
+        counts:
+          $ref: '#/components/schemas/AttendanceCounts'
+        attendance_percent: *id011
+        records:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttendanceRecord'
+      required:
+      - student
+      - counts
+    AttendanceSettings:
+      type: object
+      properties:
+        session_id: *id007
+        school_start_time:
+          type: string
+          format: time
+        late_after_time:
+          type: string
+          format: time
+        timezone:
+          type: string
+          examples:
+          - Asia/Karachi
+      required:
+      - late_after_time
+      - timezone
+    Term:
+      type: object
+      properties:
+        id: *id007
+        number:
+          type: integer
+          enum:
+          - 1
+          - 2
+          - 3
+        name:
+          type: string
+      required:
+      - id
+      - number
+    ExamSubjectConfig:
+      type: object
+      properties:
+        subject_id: *id007
+        max_marks: *id011
+        pass_marks: *id011
+      required:
+      - subject_id
+      - max_marks
+    ExamConfig:
+      type: object
+      properties:
+        session_id: *id007
+        class_id: *id007
+        term:
+          $ref: '#/components/schemas/Term'
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamSubjectConfig'
+      required:
+      - subjects
+    ExamConfigUpdate:
+      type: object
+      properties:
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/ExamSubjectConfig'
+        confirm_marks_exist:
+          type: boolean
+          default: false
+          description: Required when marks already entered
+      required:
+      - subjects
+    MarkCell:
+      type: object
+      properties:
+        student_id: *id007
+        obtained_marks:
+          oneOf:
+          - *id011
+          - type: 'null'
+        is_absent:
+          type: boolean
+      required:
+      - student_id
+    MarksGrid:
+      type: object
+      properties:
+        subject_id: *id007
+        term_id: *id007
+        max_marks: *id011
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              student:
+                $ref: '#/components/schemas/StudentRef'
+              obtained_marks:
+                oneOf:
+                - *id011
+                - type: 'null'
+              is_absent:
+                type: boolean
+              updated_at: *id010
+            required:
+            - student
+      required:
+      - max_marks
+      - rows
+    MarksBulkRequest:
+      type: object
+      properties:
+        class_id: *id007
+        section_id: *id007
+        subject_id: *id007
+        term_id: *id007
+        marks:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarkCell'
+      required:
+      - subject_id
+      - term_id
+      - marks
+    MarksBulkResult:
+      type: object
+      properties:
+        saved: *id006
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              student_id: *id007
+              message:
+                type: string
+            required:
+            - student_id
+            - message
+      required:
+      - saved
+    SubjectResult:
+      type: object
+      properties:
+        subject:
+          $ref: '#/components/schemas/Subject'
+        max_marks: *id011
+        obtained_marks:
+          oneOf:
+          - *id011
+          - type: 'null'
+        is_absent:
+          type: boolean
+        percentage: *id011
+        grade:
+          type: string
+        is_fail:
+          type: boolean
+      required:
+      - subject
+      - max_marks
+    CumulativeResult:
+      type: object
+      properties:
+        t1_obtained: *id011
+        t2_obtained: *id011
+        t3_obtained: *id011
+        cumulative_obtained: *id011
+        cumulative_max: *id011
+        cumulative_percentage: *id011
+        cumulative_grade:
+          type: string
+      description: Only present for term 3
+    StudentResult:
+      type: object
+      properties:
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        term:
+          $ref: '#/components/schemas/Term'
+        class_name:
+          type: string
+        section_name:
+          type: string
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubjectResult'
+        total_obtained: *id011
+        total_max: *id011
+        percentage: *id011
+        grade:
+          type: string
+        is_pass:
+          type: boolean
+        rank: *id006
+        cumulative:
+          $ref: '#/components/schemas/CumulativeResult'
+        is_complete:
+          type: boolean
+      required:
+      - student
+      - term
+      - subjects
+      - total_obtained
+      - total_max
+      - percentage
+    ClassResult:
+      type: object
+      properties:
+        term:
+          $ref: '#/components/schemas/Term'
+        subjects:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subject'
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentResult'
+      required:
+      - term
+      - rows
+    GradeBand:
+      type: object
+      properties:
+        grade:
+          type: string
+        min_percent: *id011
+        max_percent: *id011
+        remark:
+          type: string
+        is_fail:
+          type: boolean
+      required:
+      - grade
+      - min_percent
+      - max_percent
+    GradingScale:
+      type: object
+      properties:
+        id: *id007
+        session_id: *id007
+        name:
+          type: string
+        is_active:
+          type: boolean
+        bands:
+          type: array
+          items:
+            $ref: '#/components/schemas/GradeBand'
+      required:
+      - name
+      - bands
+    GradingScaleUpdate:
+      type: object
+      properties:
+        id: *id007
+        session_id: *id007
+        name:
+          type: string
+        is_active:
+          type: boolean
+        bands:
+          type: array
+          items:
+            $ref: '#/components/schemas/GradeBand'
+      required:
+      - name
+      - bands
+    DiaryStatus:
+      type: string
+      enum:
+      - draft
+      - published
+    DiaryEntry:
+      type: object
+      properties:
+        id: *id007
+        session_id: *id007
+        class_id: *id007
+        section_id: *id007
+        date: *id008
+        subject:
+          $ref: '#/components/schemas/Subject'
+        homework:
+          type: string
+        notes:
+          type: string
+        due_date: *id008
+        status:
+          $ref: '#/components/schemas/DiaryStatus'
+        created_by: *id007
+        updated_at: *id010
+      required:
+      - id
+      - class_id
+      - section_id
+      - date
+      - subject
+      - homework
+      - status
+    DiaryEntryCreate:
+      type: object
+      properties:
+        class_id: *id007
+        section_id: *id007
+        date: *id008
+        subject_id: *id007
+        homework:
+          type: string
+        notes:
+          type: string
+        due_date: *id008
+        status:
+          $ref: '#/components/schemas/DiaryStatus'
+      required:
+      - class_id
+      - section_id
+      - date
+      - subject_id
+      - homework
+    DiaryEntryUpdate:
+      type: object
+      properties:
+        subject_id: *id007
+        homework:
+          type: string
+        notes:
+          type: string
+        due_date: *id008
+    DiaryPublishRequest:
+      type: object
+      properties:
+        class_id: *id007
+        section_id: *id007
+        date: *id008
+      required:
+      - class_id
+      - section_id
+      - date
+    DiaryPublishResult:
+      type: object
+      properties:
+        published: *id006
+      required:
+      - published
+    DiarySendRequest:
+      type: object
+      properties:
+        class_id: *id007
+        section_id: *id007
+        date: *id008
+        student_ids:
+          type: array
+          items: *id007
+        resend:
+          type: boolean
+          default: false
+      required:
+      - class_id
+      - section_id
+      - date
+    WhatsappTemplate:
+      type: object
+      properties:
+        id: *id007
+        name:
+          type: string
+        language:
+          type: string
+        purpose:
+          type: string
+          enum:
+          - result
+          - notice
+          - diary
+        status:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+        variables_schema:
+          type: object
+          additionalProperties: true
+      required:
+      - id
+      - name
+      - purpose
+      - status
+    ReportSendRequest:
+      type: object
+      properties:
+        session_id: *id007
+        class_id: *id007
+        section_id: *id007
+        term_id: *id007
+        student_ids:
+          type: array
+          items: *id007
+        template_id: *id007
+        resend:
+          type: boolean
+          default: false
+          description: Explicit resend; new idempotency key, audit logged
+      required:
+      - session_id
+      - class_id
+      - section_id
+      - term_id
+    ReportReadiness:
+      type: string
+      enum:
+      - ready
+      - marks_incomplete
+      - no_whatsapp_number
+      - already_sent
+    ReportPreview:
+      type: object
+      properties:
+        counts:
+          type: object
+          properties:
+            ready: *id006
+            marks_incomplete: *id006
+            no_whatsapp_number: *id006
+            already_sent: *id006
+        students:
+          type: array
+          items:
+            type: object
+            properties:
+              student:
+                $ref: '#/components/schemas/StudentRef'
+              readiness:
+                $ref: '#/components/schemas/ReportReadiness'
+              guardian_id: *id007
+              last_status:
+                $ref: '#/components/schemas/MessageStatus'
+            required:
+            - student
+            - readiness
+      required:
+      - counts
+      - students
+    NoticeAudienceType:
+      type: string
+      enum:
+      - all
+      - class
+      - section
+      - student
+    Audience:
+      type: object
+      properties:
+        type:
+          $ref: '#/components/schemas/NoticeAudienceType'
+        session_id: *id007
+        class_id: *id007
+        section_id: *id007
+        student_id: *id007
+      required:
+      - type
+    NoticeCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 120
+        body:
+          type: string
+        template_id: *id007
+      required:
+      - title
+      - body
+    Notice:
+      type: object
+      properties:
+        id: *id007
+        title:
+          type: string
+        body:
+          type: string
+        template_id: *id007
+        created_by: *id007
+        created_at: *id010
+      required:
+      - id
+      - title
+      - body
+    NoticeSendRequest:
+      type: object
+      properties:
+        notice_id: *id007
+        audience:
+          $ref: '#/components/schemas/Audience'
+        resend:
+          type: boolean
+          default: false
+      required:
+      - notice_id
+      - audience
+    NoticePreview:
+      type: object
+      properties:
+        recipient_count: *id006
+        already_sent: *id006
+        no_whatsapp_number: *id006
+        recipients:
+          type: array
+          items:
+            $ref: '#/components/schemas/StudentRef'
+      required:
+      - recipient_count
+    NoticeHistoryItem:
+      type: object
+      properties:
+        batch_id: *id007
+        notice:
+          $ref: '#/components/schemas/Notice'
+        audience:
+          $ref: '#/components/schemas/Audience'
+        sent_at: *id010
+        counts:
+          $ref: '#/components/schemas/BatchCounts'
+      required:
+      - batch_id
+      - notice
+    BatchCounts:
+      type: object
+      properties:
+        total: *id006
+        pending: *id006
+        queued: *id006
+        sent: *id006
+        delivered: *id006
+        read: *id006
+        failed: *id006
+      required:
+      - total
+    Batch:
+      type: object
+      properties:
+        id: *id007
+        kind:
+          type: string
+          enum:
+          - report
+          - notice
+          - diary
+        created_by: *id007
+        created_at: *id010
+        counts:
+          $ref: '#/components/schemas/BatchCounts'
+        skipped_duplicates: *id006
+      required:
+      - id
+      - kind
+      - counts
+    Message:
+      type: object
+      properties:
+        id: *id007
+        batch_id: *id007
+        student:
+          $ref: '#/components/schemas/StudentRef'
+        guardian_id: *id007
+        to_e164: *id009
+        status:
+          $ref: '#/components/schemas/MessageStatus'
+        attempts: *id006
+        error_code:
+          type: string
+        error_message:
+          type: string
+        retryable:
+          type: boolean
+        sent_at: *id010
+        updated_at: *id010
+      required:
+      - id
+      - student
+      - status
+    WhatsappSettings:
+      type: object
+      properties:
+        phone_number_id:
+          type: string
+        waba_id:
+          type: string
+        verify_token_set:
+          type: boolean
+        access_token_set:
+          type: boolean
+        webhook_secret_set:
+          type: boolean
+        send_rate_per_sec: *id006
+      description: Secrets are never returned; only *_set flags
+    WhatsappSettingsUpdate:
+      type: object
+      properties:
+        phone_number_id:
+          type: string
+        waba_id:
+          type: string
+        access_token:
+          type: string
+          writeOnly: true
+        webhook_secret:
+          type: string
+          writeOnly: true
+        verify_token:
+          type: string
+          writeOnly: true
+        send_rate_per_sec: *id006
+    AuditLog:
+      type: object
+      properties:
+        id: *id007
+        actor_user_id: *id007
+        action:
+          type: string
+        entity_type:
+          type: string
+        entity_id:
+          type: string
+        before:
+          type: object
+          additionalProperties: true
+        after:
+          type: object
+          additionalProperties: true
+        ip:
+          type: string
+        device_id: *id007
+        created_at: *id010
+      required:
+      - id
+      - action
+      - created_at
+    PageUser:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageAcademicSession:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AcademicSession'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageSchoolClass:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SchoolClass'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageSection:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Section'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageSubject:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Subject'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageStudent:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Student'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageNotice:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Notice'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageMessage:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageNoticeHistoryItem:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/NoticeHistoryItem'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta
+    PageAuditLog:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLog'
+        meta:
+          $ref: '#/components/schemas/PageMeta'
+      required:
+      - data
+      - meta

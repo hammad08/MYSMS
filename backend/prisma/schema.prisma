@@ -1,0 +1,652 @@
+// School Management System - data model (ARCHITECTURE.md section 3).
+// Field names are snake_case so they match the SQL in migrations/0001_init_extras.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------- Enums ----------
+enum Role {
+  admin
+  teacher
+  gate
+}
+
+enum Gender {
+  male
+  female
+  other
+}
+
+enum QrCardStatus {
+  active
+  revoked
+}
+
+enum AttendanceStatus {
+  present
+  absent
+  late
+  leave
+}
+
+enum AttendanceSource {
+  qr
+  manual
+}
+
+enum DiaryStatus {
+  draft
+  published
+  archived // soft delete: hidden from normal lists
+}
+
+enum TemplatePurpose {
+  result
+  notice
+  diary
+}
+
+enum TemplateStatus {
+  pending
+  approved
+  rejected
+}
+
+enum BatchKind {
+  report
+  notice
+  diary
+}
+
+enum OutboxStatus {
+  pending
+  queued
+  sent
+  delivered
+  read
+  failed
+}
+
+// ---------- Identity and access ----------
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  name          String
+  email         String?  @unique
+  phone         String?  @unique
+  password_hash String
+  role          Role
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  teacher        Teacher?
+  devices        Device[]
+  refresh_tokens RefreshToken[]
+  qr_cards_issued  QrCard[]  @relation("QrIssuedBy")
+  qr_cards_revoked QrCard[]  @relation("QrRevokedBy")
+  attendance_marked AttendanceRecord[]
+  corrections       AttendanceCorrection[]
+  closures          AttendanceDayClosure[]
+  marks_entered     Mark[]
+  diary_created     DiaryEntry[] @relation("DiaryCreatedBy")
+  diary_updated     DiaryEntry[] @relation("DiaryUpdatedBy")
+  notices           Notice[]
+  batches           MessageBatch[]
+  audit_logs        AuditLog[]
+
+  @@map("users")
+}
+
+model Teacher {
+  id          String   @id @default(uuid()) @db.Uuid
+  user_id     String   @unique @db.Uuid
+  employee_no String   @unique
+  phone       String?
+  created_at  DateTime @default(now())
+
+  user        User                @relation(fields: [user_id], references: [id])
+  assignments TeacherAssignment[]
+
+  @@map("teachers")
+}
+
+model TeacherAssignment {
+  id               String  @id @default(uuid()) @db.Uuid
+  teacher_id       String  @db.Uuid
+  session_id       String  @db.Uuid
+  class_id         String  @db.Uuid
+  section_id       String  @db.Uuid
+  subject_id       String? @db.Uuid
+  can_send_notices Boolean @default(false)
+  can_send_reports Boolean @default(false)
+
+  teacher Teacher         @relation(fields: [teacher_id], references: [id])
+  session AcademicSession @relation(fields: [session_id], references: [id])
+  class   Class           @relation(fields: [class_id], references: [id])
+  section Section         @relation(fields: [section_id], references: [id])
+  subject Subject?        @relation(fields: [subject_id], references: [id])
+
+  // NULL subject_id is distinct in Postgres; extras migration adds a partial unique index for that case.
+  @@unique([teacher_id, session_id, class_id, section_id, subject_id])
+  @@index([class_id, section_id])
+  @@map("teacher_assignments")
+}
+
+model Device {
+  id           String    @id @default(uuid()) @db.Uuid
+  name         String
+  user_id      String    @db.Uuid
+  last_seen    DateTime?
+  created_at   DateTime  @default(now())
+
+  user               User               @relation(fields: [user_id], references: [id])
+  refresh_tokens     RefreshToken[]
+  attendance_records AttendanceRecord[]
+
+  @@map("devices")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Uuid
+  user_id    String    @db.Uuid
+  token_hash String    @unique
+  device_id  String?   @db.Uuid
+  expires_at DateTime
+  revoked_at DateTime?
+  created_at DateTime  @default(now())
+
+  user   User    @relation(fields: [user_id], references: [id])
+  device Device? @relation(fields: [device_id], references: [id])
+
+  @@index([user_id])
+  @@map("refresh_tokens")
+}
+
+// ---------- Academic structure ----------
+model AcademicSession {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @unique
+  start_date DateTime @db.Date
+  end_date   DateTime @db.Date
+  is_current Boolean  @default(false)
+
+  enrollments         Enrollment[]
+  class_subjects      ClassSubject[]
+  teacher_assignments TeacherAssignment[]
+  attendance_settings AttendanceSetting?
+  attendance_records  AttendanceRecord[]
+  day_closures        AttendanceDayClosure[]
+  terms               Term[]
+  exam_configs        ExamSubjectConfig[]
+  grading_scales      GradingScale[]
+  term_weights        TermWeight[]
+  result_snapshots    ResultSnapshot[]
+  diary_entries       DiaryEntry[]
+  message_batches     MessageBatch[]
+
+  @@map("academic_sessions")
+}
+
+model Class {
+  id          String @id @default(uuid()) @db.Uuid
+  name        String @unique
+  level_order Int
+
+  sections            Section[]
+  enrollments         Enrollment[]
+  class_subjects      ClassSubject[]
+  teacher_assignments TeacherAssignment[]
+  day_closures        AttendanceDayClosure[]
+  exam_configs        ExamSubjectConfig[]
+  term_weights        TermWeight[]
+  diary_entries       DiaryEntry[]
+
+  @@map("classes")
+}
+
+model Section {
+  id       String @id @default(uuid()) @db.Uuid
+  class_id String @db.Uuid
+  name     String
+
+  class               Class                  @relation(fields: [class_id], references: [id])
+  enrollments         Enrollment[]
+  teacher_assignments TeacherAssignment[]
+  day_closures        AttendanceDayClosure[]
+  diary_entries       DiaryEntry[]
+
+  @@unique([class_id, name])
+  @@map("sections")
+}
+
+model Subject {
+  id   String  @id @default(uuid()) @db.Uuid
+  name String
+  code String  @unique
+
+  class_subjects      ClassSubject[]
+  teacher_assignments TeacherAssignment[]
+  exam_configs        ExamSubjectConfig[]
+  diary_entries       DiaryEntry[]
+
+  @@map("subjects")
+}
+
+model ClassSubject {
+  session_id String @db.Uuid
+  class_id   String @db.Uuid
+  subject_id String @db.Uuid
+
+  session AcademicSession @relation(fields: [session_id], references: [id])
+  class   Class           @relation(fields: [class_id], references: [id])
+  subject Subject         @relation(fields: [subject_id], references: [id])
+
+  @@id([session_id, class_id, subject_id])
+  @@map("class_subjects")
+}
+
+// ---------- Students ----------
+model Student {
+  id           String   @id @default(uuid()) @db.Uuid
+  admission_no String   @unique
+  full_name    String
+  dob          DateTime? @db.Date
+  gender       Gender?
+  photo_url    String?
+  address      String?
+  is_active    Boolean  @default(true)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  guardians          Guardian[]
+  enrollments        Enrollment[]
+  qr_cards           QrCard[]
+  attendance_records AttendanceRecord[]
+  marks              Mark[]
+  result_snapshots   ResultSnapshot[]
+  outbox             MessageOutbox[]
+
+  @@index([full_name])
+  @@map("students")
+}
+
+model Guardian {
+  id            String  @id @default(uuid()) @db.Uuid
+  student_id    String  @db.Uuid
+  name          String
+  relation      String
+  whatsapp_e164 String  // validated E.164, e.g. +923001234567
+  is_primary    Boolean @default(false)
+
+  student Student         @relation(fields: [student_id], references: [id])
+  outbox  MessageOutbox[]
+
+  @@index([student_id])
+  @@map("guardians")
+}
+
+model Enrollment {
+  id         String  @id @default(uuid()) @db.Uuid
+  student_id String  @db.Uuid
+  session_id String  @db.Uuid
+  class_id   String  @db.Uuid
+  section_id String  @db.Uuid
+  roll_no    String?
+
+  student Student         @relation(fields: [student_id], references: [id])
+  session AcademicSession @relation(fields: [session_id], references: [id])
+  class   Class           @relation(fields: [class_id], references: [id])
+  section Section         @relation(fields: [section_id], references: [id])
+
+  @@unique([student_id, session_id])
+  @@index([session_id, class_id, section_id])
+  @@map("enrollments")
+}
+
+// ---------- QR cards ----------
+// Partial unique index (one active card per student) lives in migrations/0001_init_extras.
+model QrCard {
+  id            String       @id @default(uuid()) @db.Uuid
+  student_id    String       @db.Uuid
+  token_hash    String       @unique // SHA-256 of the 128-bit token; QR content is SMS1.<token>
+  status        QrCardStatus @default(active)
+  issued_at     DateTime     @default(now())
+  issued_by     String?      @db.Uuid
+  revoked_at    DateTime?
+  revoked_by    String?      @db.Uuid
+  revoke_reason String?
+
+  student       Student @relation(fields: [student_id], references: [id])
+  issued_by_user  User? @relation("QrIssuedBy", fields: [issued_by], references: [id])
+  revoked_by_user User? @relation("QrRevokedBy", fields: [revoked_by], references: [id])
+
+  @@index([student_id])
+  @@map("qr_cards")
+}
+
+// ---------- Attendance ----------
+model AttendanceSetting {
+  session_id         String @id @db.Uuid
+  school_start_time  String // "HH:mm" local time
+  late_after_time    String // "HH:mm" local time
+  timezone           String @default("UTC")
+
+  session AcademicSession @relation(fields: [session_id], references: [id])
+
+  @@map("attendance_settings")
+}
+
+model AttendanceRecord {
+  id              String           @id @default(uuid()) @db.Uuid
+  student_id      String           @db.Uuid
+  session_id      String           @db.Uuid
+  date            DateTime         @db.Date
+  status          AttendanceStatus
+  source          AttendanceSource
+  scanned_at      DateTime?
+  device_id       String?          @db.Uuid
+  marked_by       String?          @db.Uuid
+  note            String?
+  client_event_id String?          @unique
+  created_at      DateTime         @default(now())
+
+  student     Student                @relation(fields: [student_id], references: [id])
+  session     AcademicSession        @relation(fields: [session_id], references: [id])
+  device      Device?                @relation(fields: [device_id], references: [id])
+  marker      User?                  @relation(fields: [marked_by], references: [id])
+  corrections AttendanceCorrection[]
+
+  @@unique([student_id, date])
+  @@index([session_id, date])
+  @@map("attendance_records")
+}
+
+model AttendanceCorrection {
+  id         String           @id @default(uuid()) @db.Uuid
+  record_id  String           @db.Uuid
+  old_status AttendanceStatus
+  new_status AttendanceStatus
+  reason     String
+  changed_by String           @db.Uuid
+  changed_at DateTime         @default(now())
+
+  record AttendanceRecord @relation(fields: [record_id], references: [id])
+  user   User             @relation(fields: [changed_by], references: [id])
+
+  @@index([record_id])
+  @@map("attendance_corrections")
+}
+
+model AttendanceDayClosure {
+  session_id   String   @db.Uuid
+  class_id     String   @db.Uuid
+  section_id   String   @db.Uuid
+  date         DateTime @db.Date
+  confirmed_by String   @db.Uuid
+  confirmed_at DateTime @default(now())
+
+  session AcademicSession @relation(fields: [session_id], references: [id])
+  class   Class           @relation(fields: [class_id], references: [id])
+  section Section         @relation(fields: [section_id], references: [id])
+  user    User            @relation(fields: [confirmed_by], references: [id])
+
+  @@id([session_id, class_id, section_id, date])
+  @@map("attendance_day_closures")
+}
+
+// ---------- Exams and results ----------
+model Term {
+  id         String @id @default(uuid()) @db.Uuid
+  session_id String @db.Uuid
+  number     Int    // 1, 2 or 3 (CHECK added in extras migration)
+  name       String
+
+  session          AcademicSession     @relation(fields: [session_id], references: [id])
+  exam_configs     ExamSubjectConfig[]
+  term_weights     TermWeight[]
+  result_snapshots ResultSnapshot[]
+  message_batches  MessageBatch[]
+
+  @@unique([session_id, number])
+  @@map("terms")
+}
+
+model ExamSubjectConfig {
+  id         String  @id @default(uuid()) @db.Uuid
+  session_id String  @db.Uuid
+  class_id   String  @db.Uuid
+  subject_id String  @db.Uuid
+  term_id    String  @db.Uuid
+  max_marks  Decimal @db.Decimal(6, 2)
+  pass_marks Decimal @db.Decimal(6, 2)
+
+  session AcademicSession @relation(fields: [session_id], references: [id])
+  class   Class           @relation(fields: [class_id], references: [id])
+  subject Subject         @relation(fields: [subject_id], references: [id])
+  term    Term            @relation(fields: [term_id], references: [id])
+  marks   Mark[]
+
+  @@unique([session_id, class_id, subject_id, term_id])
+  @@map("exam_subject_config")
+}
+
+model Mark {
+  id                      String   @id @default(uuid()) @db.Uuid
+  student_id              String   @db.Uuid
+  exam_subject_config_id  String   @db.Uuid
+  obtained_marks          Decimal? @db.Decimal(6, 2)
+  is_absent               Boolean  @default(false)
+  entered_by              String?  @db.Uuid
+  updated_at              DateTime @updatedAt
+
+  student Student           @relation(fields: [student_id], references: [id])
+  config  ExamSubjectConfig @relation(fields: [exam_subject_config_id], references: [id])
+  entrant User?             @relation(fields: [entered_by], references: [id])
+
+  @@unique([student_id, exam_subject_config_id])
+  @@map("marks")
+}
+
+model GradingScale {
+  id         String  @id @default(uuid()) @db.Uuid
+  session_id String  @db.Uuid
+  name       String
+  is_active  Boolean @default(false)
+
+  session         AcademicSession  @relation(fields: [session_id], references: [id])
+  bands           GradeBand[]
+  result_snapshots ResultSnapshot[]
+
+  @@map("grading_scales")
+}
+
+model GradeBand {
+  id          String  @id @default(uuid()) @db.Uuid
+  scale_id    String  @db.Uuid
+  grade       String
+  min_percent Decimal @db.Decimal(5, 2)
+  max_percent Decimal @db.Decimal(5, 2)
+  remark      String?
+  is_fail     Boolean @default(false)
+
+  scale GradingScale @relation(fields: [scale_id], references: [id], onDelete: Cascade)
+
+  @@unique([scale_id, grade])
+  @@map("grade_bands")
+}
+
+model TermWeight {
+  session_id String  @db.Uuid
+  class_id   String  @db.Uuid
+  term_id    String  @db.Uuid
+  weight     Decimal @db.Decimal(5, 2)
+
+  session AcademicSession @relation(fields: [session_id], references: [id])
+  class   Class           @relation(fields: [class_id], references: [id])
+  term    Term            @relation(fields: [term_id], references: [id])
+
+  @@id([session_id, class_id, term_id])
+  @@map("term_weights")
+}
+
+model ResultSnapshot {
+  id                String   @id @default(uuid()) @db.Uuid
+  student_id        String   @db.Uuid
+  session_id        String   @db.Uuid
+  term_id           String   @db.Uuid
+  payload           Json
+  grading_scale_id  String   @db.Uuid
+  generated_at      DateTime @default(now())
+  version           Int      @default(1)
+
+  student       Student         @relation(fields: [student_id], references: [id])
+  session       AcademicSession @relation(fields: [session_id], references: [id])
+  term          Term            @relation(fields: [term_id], references: [id])
+  grading_scale GradingScale    @relation(fields: [grading_scale_id], references: [id])
+
+  @@unique([student_id, session_id, term_id, version])
+  @@map("result_snapshots")
+}
+
+// ---------- Diary ----------
+model DiaryEntry {
+  id         String      @id @default(uuid()) @db.Uuid
+  session_id String      @db.Uuid
+  class_id   String      @db.Uuid
+  section_id String      @db.Uuid
+  date       DateTime    @db.Date
+  subject_id String      @db.Uuid
+  title      String? // distinguishes several entries for the same subject on one day
+  homework   String
+  notes      String?
+  due_date   DateTime?   @db.Date
+  status     DiaryStatus @default(draft)
+  created_by String      @db.Uuid
+  updated_by String?     @db.Uuid
+  created_at DateTime    @default(now())
+  updated_at DateTime    @updatedAt
+
+  session AcademicSession @relation(fields: [session_id], references: [id])
+  class   Class           @relation(fields: [class_id], references: [id])
+  section Section         @relation(fields: [section_id], references: [id])
+  subject Subject         @relation(fields: [subject_id], references: [id])
+  creator User            @relation("DiaryCreatedBy", fields: [created_by], references: [id])
+  updater User?           @relation("DiaryUpdatedBy", fields: [updated_by], references: [id])
+
+  @@index([class_id, section_id, date])
+  @@map("diary_entries")
+}
+
+// ---------- Communication ----------
+model WhatsappConfig {
+  id                       String @id @default(uuid()) @db.Uuid
+  phone_number_id          String
+  waba_id                  String
+  access_token_encrypted   String // AES-256-GCM, key from env / secret manager
+  webhook_secret_encrypted String
+  verify_token             String
+  send_rate_per_sec        Int      @default(10)
+  updated_at               DateTime @updatedAt
+
+  @@map("whatsapp_config")
+}
+
+model WhatsappTemplate {
+  id               String          @id @default(uuid()) @db.Uuid
+  name             String
+  language         String
+  purpose          TemplatePurpose? // null until an admin assigns it after sync
+  status           TemplateStatus  @default(pending)
+  variables_schema Json
+
+  notices Notice[]
+  outbox  MessageOutbox[]
+
+  @@unique([name, language])
+  @@map("whatsapp_templates")
+}
+
+model Notice {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  body        String
+  created_by  String   @db.Uuid
+  created_at  DateTime @default(now())
+  template_id String?  @db.Uuid
+
+  creator  User              @relation(fields: [created_by], references: [id])
+  template WhatsappTemplate? @relation(fields: [template_id], references: [id])
+
+  @@map("notices")
+}
+
+model MessageBatch {
+  id         String    @id @default(uuid()) @db.Uuid
+  kind       BatchKind
+  created_by String    @db.Uuid
+  audience   Json
+  session_id String?   @db.Uuid
+  term_id    String?   @db.Uuid
+  created_at DateTime  @default(now())
+
+  creator User             @relation(fields: [created_by], references: [id])
+  session AcademicSession? @relation(fields: [session_id], references: [id])
+  term    Term?            @relation(fields: [term_id], references: [id])
+  outbox  MessageOutbox[]
+
+  @@map("message_batches")
+}
+
+model MessageOutbox {
+  id              String       @id @default(uuid()) @db.Uuid
+  batch_id        String       @db.Uuid
+  student_id      String       @db.Uuid
+  guardian_id     String       @db.Uuid
+  to_e164         String
+  template_id     String       @db.Uuid
+  payload         Json
+  idempotency_key String       @unique
+  status          OutboxStatus @default(pending)
+  attempts        Int          @default(0)
+  wa_message_id   String?
+  error_code      String?
+  error_message   String?
+  queued_at       DateTime?
+  sent_at         DateTime?
+  updated_at      DateTime     @updatedAt
+
+  batch    MessageBatch     @relation(fields: [batch_id], references: [id])
+  student  Student          @relation(fields: [student_id], references: [id])
+  guardian Guardian         @relation(fields: [guardian_id], references: [id])
+  template WhatsappTemplate @relation(fields: [template_id], references: [id])
+
+  @@index([wa_message_id])
+  @@index([batch_id, status])
+  @@map("message_outbox")
+}
+
+// ---------- Audit (append-only; UPDATE/DELETE revoked in extras migration) ----------
+model AuditLog {
+  id            String   @id @default(uuid()) @db.Uuid
+  actor_user_id String?  @db.Uuid
+  action        String
+  entity_type   String
+  entity_id     String?
+  before        Json?
+  after         Json?
+  ip            String?
+  device_id     String?
+  created_at    DateTime @default(now())
+
+  actor User? @relation(fields: [actor_user_id], references: [id])
+
+  @@index([entity_type, entity_id])
+  @@index([actor_user_id, created_at])
+  @@map("audit_logs")
+}

@@ -1,0 +1,138 @@
+import { Injectable } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service';
+import { ApiError } from '../common/errors/api-error';
+import { paginate, skipTake } from '../common/http/pagination';
+import type { Tx } from '../tenancy/prisma-client';
+import { RequestContext } from '../tenancy/request-context';
+import { TenantTx } from '../tenancy/tenant-tx';
+import { AssignmentListQuery, AssignmentPatchDto, AssignmentWriteDto, TeacherCreateDto, TeacherListQuery, TeacherUpdateDto } from './staff.dto';
+import { StaffAccountService, toStaffUser } from './staff-account.service';
+
+const assignmentDto = (a: any) => ({
+  id: a.id, user_id: a.staff.authUserId, teacher_name: a.staff.name, section_id: a.sectionId,
+  section_label: a.section ? `${a.section.class.name} ${a.section.name}` : null, subject_id: a.subjectId, subject_name: a.subject?.name ?? null,
+});
+const ASSIGN_INCLUDE = { staff: true, section: { include: { class: true } }, subject: true } as const;
+
+/** Teacher CRUD, account lifecycle and teacher_assignments. Admin only (routes enforce it). Every write is audited in the same transaction. */
+@Injectable()
+export class StaffService {
+  constructor(private readonly ctx: RequestContext, private readonly tx: TenantTx, private readonly accounts: StaffAccountService, private readonly audit: AuditService) {}
+
+  private async teacher(db: Tx, authUserId: string) {
+    const t = await db.staffProfile.findFirst({ where: { authUserId, role: 'teacher', deletedAt: null } });
+    if (!t) throw ApiError.notFound('Teacher not found');
+    return t;
+  }
+
+  listTeachers(q: TeacherListQuery) {
+    return this.tx.run(async (db) => {
+      const where = { role: 'teacher', deletedAt: null, ...(q.q ? { OR: [{ name: { contains: q.q, mode: 'insensitive' as const } }, { email: { contains: q.q, mode: 'insensitive' as const } }] } : {}) };
+      const [rows, total] = await Promise.all([db.staffProfile.findMany({ where, orderBy: [{ name: 'asc' }, { id: 'asc' }], ...skipTake(q) }), db.staffProfile.count({ where })]);
+      return paginate(rows.map(toStaffUser), total, q);
+    });
+  }
+
+  getTeacher(id: string) { return this.tx.run(async (db) => toStaffUser(await this.teacher(db, id))); }
+
+  createTeacher(dto: TeacherCreateDto) {
+    return this.tx.run(async (db) => {
+      const schoolId = this.ctx.auth!.schoolId!;
+      const t = await this.accounts.create(db, {
+        schoolId, role: 'teacher', name: dto.name, email: dto.email, phone: dto.phone, preferredLanguage: dto.preferred_language,
+        temporaryPassword: dto.temporary_password, canSend: dto.can_send,
+      });
+      await this.audit.log('staff.create', 'staff', t.authUserId, { after: { name: t.name, email: t.email, role: 'teacher', phone: t.phone, can_send: t.canSend, invite: !dto.temporary_password } });
+      return toStaffUser(t);
+    });
+  }
+
+  updateTeacher(id: string, dto: TeacherUpdateDto) {
+    return this.tx.run(async (db) => {
+      const cur = await this.teacher(db, id);
+      const data = {
+        ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
+        ...(dto.preferred_language !== undefined ? { preferredLanguage: dto.preferred_language } : {}),
+        ...(dto.is_active !== undefined ? { isActive: dto.is_active } : {}), ...(dto.can_send !== undefined ? { canSend: dto.can_send } : {}),
+      };
+      if (!Object.keys(data).length) return toStaffUser(cur);
+      const next = await db.staffProfile.update({ where: { id: cur.id }, data });
+      // Database first, then the identity provider: if the provider call fails the transaction rolls back and nothing changed.
+      if (dto.is_active !== undefined && dto.is_active !== cur.isActive) await this.accounts.setActive(cur.authUserId, dto.is_active);
+      const pick = (s: typeof cur) => ({ name: s.name, phone: s.phone, preferred_language: s.preferredLanguage, is_active: s.isActive, can_send: s.canSend });
+      await this.audit.log(dto.can_send !== undefined && dto.can_send !== cur.canSend ? 'staff.can_send_change' : 'staff.update', 'staff', cur.authUserId, { before: pick(cur), after: pick(next) });
+      return toStaffUser(next);
+    });
+  }
+
+  deleteTeacher(id: string) {
+    return this.tx.run(async (db) => {
+      const cur = await this.teacher(db, id);
+      const now = new Date();
+      await db.teacherAssignment.updateMany({ where: { staffId: cur.id, deletedAt: null }, data: { deletedAt: now } });
+      await db.staffProfile.update({ where: { id: cur.id }, data: { deletedAt: now, isActive: false, canSend: false } });
+      await this.accounts.setActive(cur.authUserId, false);
+      await this.audit.log('staff.delete', 'staff', cur.authUserId, { before: { name: cur.name, email: cur.email, role: cur.role } });
+    });
+  }
+
+  // ------------------------------------------------------------------ assignments
+  listAssignments(q: AssignmentListQuery) {
+    return this.tx.run(async (db) => {
+      const where = { deletedAt: null, section: { deletedAt: null }, staff: { deletedAt: null, ...(q.userId ? { authUserId: q.userId } : {}) }, ...(q.sectionId ? { sectionId: q.sectionId } : {}) };
+      const [rows, total] = await Promise.all([
+        db.teacherAssignment.findMany({ where, include: ASSIGN_INCLUDE, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...skipTake(q) }),
+        db.teacherAssignment.count({ where }),
+      ]);
+      return paginate(rows.map(assignmentDto), total, q);
+    });
+  }
+
+  private async checkTarget(db: Tx, sectionId: string, subjectId: string | null | undefined) {
+    const section = await db.section.findFirst({ where: { id: sectionId, deletedAt: null } });
+    if (!section) throw ApiError.validation([{ field: 'section_id', code: 'not_found', message: 'Section not found' }]);
+    if (subjectId) {
+      const cs = await db.classSubject.findFirst({ where: { classId: section.classId, subjectId, deletedAt: null, subject: { deletedAt: null } } });
+      if (!cs) throw ApiError.validation([{ field: 'subject_id', code: 'not_in_class', message: 'This subject is not taught in the section\'s class' }]);
+    }
+  }
+
+  private async withDuplicateCheck<T>(fn: () => Promise<T>): Promise<T> {
+    try { return await fn(); } catch (e: any) { if (e?.code === 'P2002') throw ApiError.conflict('This teacher already has this assignment'); throw e; }
+  }
+
+  createAssignment(dto: AssignmentWriteDto) {
+    return this.tx.run(async (db) => {
+      const t = await db.staffProfile.findFirst({ where: { authUserId: dto.user_id, role: 'teacher', deletedAt: null, isActive: true } });
+      if (!t) throw ApiError.validation([{ field: 'user_id', code: 'not_found', message: 'Active teacher not found' }]);
+      await this.checkTarget(db, dto.section_id, dto.subject_id);
+      const a = await db.teacherAssignment.findFirst({ where: { staffId: t.id, sectionId: dto.section_id, subjectId: dto.subject_id ?? null, deletedAt: null } });
+      if (a) throw ApiError.conflict('This teacher already has this assignment');
+      const row = await this.withDuplicateCheck(() => db.teacherAssignment.create({ data: { schoolId: t.schoolId, staffId: t.id, sectionId: dto.section_id, subjectId: dto.subject_id ?? null }, include: ASSIGN_INCLUDE }));
+      await this.audit.log('assignment.create', 'teacher_assignment', row.id, { after: { teacher: t.authUserId, section_id: row.sectionId, subject_id: row.subjectId } });
+      return assignmentDto(row);
+    });
+  }
+
+  updateAssignment(id: string, dto: AssignmentPatchDto) {
+    return this.tx.run(async (db) => {
+      const cur = await db.teacherAssignment.findFirst({ where: { id, deletedAt: null }, include: ASSIGN_INCLUDE });
+      if (!cur) throw ApiError.notFound('Assignment not found');
+      const sectionId = dto.section_id ?? cur.sectionId;
+      const subjectId = dto.subject_id === undefined ? cur.subjectId : dto.subject_id;
+      await this.checkTarget(db, sectionId, subjectId);
+      const row = await this.withDuplicateCheck(() => db.teacherAssignment.update({ where: { id }, data: { sectionId, subjectId }, include: ASSIGN_INCLUDE }));
+      await this.audit.log('assignment.update', 'teacher_assignment', id, { before: { section_id: cur.sectionId, subject_id: cur.subjectId }, after: { section_id: row.sectionId, subject_id: row.subjectId } });
+      return assignmentDto(row);
+    });
+  }
+
+  deleteAssignment(id: string) {
+    return this.tx.run(async (db) => {
+      const cur = await db.teacherAssignment.findFirst({ where: { id, deletedAt: null } });
+      if (!cur) throw ApiError.notFound('Assignment not found');
+      await db.teacherAssignment.update({ where: { id }, data: { deletedAt: new Date() } });
+      await this.audit.log('assignment.delete', 'teacher_assignment', id, { before: { section_id: cur.sectionId, subject_id: cur.subjectId } });
+    });
+  }
+}

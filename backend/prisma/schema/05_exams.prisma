@@ -1,0 +1,80 @@
+// Mirrors db/migrations/0005_exams.sql (task BD2). Relations to tables owned by other files are plain uuid columns; the database
+// enforces the composite (school_id, id) FKs. Raw-SQL-only: partial unique indexes, freeze triggers, RLS, grants.
+
+model GradingScheme {
+  id         String    @id @default(uuid()) @db.Uuid
+  schoolId   String    @map("school_id") @db.Uuid
+  name       String
+  passMark   Int       @map("pass_mark") @db.SmallInt
+  isActive   Boolean   @default(false) @map("is_active")
+  isSnapshot Boolean   @default(false) @map("is_snapshot")
+  sealed     Boolean   @default(false)
+  signature  String?
+  snapshotOf String?   @map("snapshot_of") @db.Uuid
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  bands GradeBand[]
+
+  @@unique([schoolId, id], map: "grading_schemes_school_id_id")
+  @@map("grading_schemes")
+}
+
+model GradeBand {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  schemeId  String   @map("scheme_id") @db.Uuid
+  grade     String
+  minPct    Decimal  @map("min_pct") @db.Decimal(5, 2)
+  maxPct    Decimal  @map("max_pct") @db.Decimal(5, 2)
+  isFail    Boolean  @default(false) @map("is_fail")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  scheme GradingScheme @relation(fields: [schoolId, schemeId], references: [schoolId, id])
+
+  @@unique([schoolId, id], map: "grade_bands_school_id_id")
+  @@unique([schoolId, schemeId, grade], map: "grade_bands_scheme_grade")
+  @@map("grade_bands")
+}
+
+model SubjectTermMax {
+  id             String    @id @default(uuid()) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  classSubjectId String    @map("class_subject_id") @db.Uuid
+  termNo         Int       @map("term_no") @db.SmallInt
+  maxMarks       Decimal   @map("max_marks") @db.Decimal(6, 2)
+  updatedBy      String?   @map("updated_by") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  @@unique([schoolId, id], map: "subject_term_max_school_id_id")
+  @@map("subject_term_max")
+}
+
+model ResultPublication {
+  id                String    @id @default(uuid()) @db.Uuid
+  schoolId          String    @map("school_id") @db.Uuid
+  sectionId         String    @map("section_id") @db.Uuid
+  termNo            Int       @map("term_no") @db.SmallInt
+  version           Int
+  status            String
+  schemeId          String?   @map("scheme_id") @db.Uuid
+  publishSource     String?   @map("publish_source")
+  publishedAt       DateTime? @map("published_at") @db.Timestamptz(6)
+  publishedBy       String?   @map("published_by") @db.Uuid
+  publishedByName   String?   @map("published_by_name")
+  unpublishedAt     DateTime? @map("unpublished_at") @db.Timestamptz(6)
+  unpublishedBy     String?   @map("unpublished_by") @db.Uuid
+  unpublishedByName String?   @map("unpublished_by_name")
+  unpublishReason   String?   @map("unpublish_reason")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([schoolId, id], map: "result_publications_school_id_id")
+  @@unique([schoolId, sectionId, termNo, version], map: "result_publications_version")
+  @@map("result_publications")
+}
