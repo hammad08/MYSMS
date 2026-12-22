@@ -42,6 +42,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 10. Migration number 0004 is reserved and missing for now; the test harness allows gaps.
 11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, any Android build, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
+13. A short storage outage fails a WhatsApp message for good: `ensureMedia` in `outbox.worker.ts` marks every loader error as not retryable. Only `PdfNotFoundError` should be permanent. Fix after PR 3 and PR 4 are merged, before real sends.
 
 ## Pilot scope
 Pilot needs: students, marks and results, attendance and QR, diary, notices, send results. Deferred: Excel import, notice approval and CNIC family dedupe, usage counters, Super Admin screens, year rollover.

@@ -1,5 +1,5 @@
 import { PDFDocument, PDFDict, PDFName } from 'pdf-lib';
-import { hasArabicScript, isolate, sanitiseForPdf } from './pdf-text.sanitise';
+import { hasArabicScript, isolate, keepNumberOrder, sanitiseForPdf } from './pdf-text.sanitise';
 import { toVisualString, visualRuns, isRtlText } from './pdf-text.bidi';
 import { PdfTextFonts } from './pdf-text.fonts';
 import { arabicFace, woffToSfnt } from './pdf-text.font-data';
@@ -90,6 +90,15 @@ describe('bidi and shaping', () => {
     expect(f.clean(isolate('5-A'))).toBe('5-A'); // no Arabic script, so no marks are left for Helvetica
     expect(sanitiseForPdf(isolate('5-A'))).toBe('5-A');
     expect(f.width(isolate('5-A'), 10)).toBe(f.width('5-A', 10)); // one word of a wrapped Urdu line
+  });
+  it('phone numbers and dates typed after Urdu words keep their order; a page range follows the Urdu reading', async () => {
+    const { f } = await fonts();
+    const shown = (t: string) => toVisualString(f.clean(keepNumberOrder(t)));
+    for (const n of ['0300-1234567', '0300 1234567', '0300 123 4567', '+92 300 1234567', '+92-300-1234567', '021-34567890', '22-12-2026', '35202-1234567-1', '۰۳۰۰-۱۲۳۴۵۶۷']) expect(shown(`فون ${n} پر`)).toContain(n);
+    expect(shown('فون 0300-1234567، 0321-7654321')).toMatch(/0321-7654321.*0300-1234567/);
+    expect(keepNumberOrder('صفحہ 24-25')).toBe('صفحہ 24-25');
+    expect(keepNumberOrder('سوال 11 12 13 14 15')).toBe('سوال 11 12 13 14 15');
+    expect(f.clean(keepNumberOrder('Call 0300-1234567'))).toBe('Call 0300-1234567');
   });
   it('Latin-only text is one Helvetica run with the unchanged width', async () => {
     const { doc, f } = await fonts();

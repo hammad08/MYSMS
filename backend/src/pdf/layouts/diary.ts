@@ -1,6 +1,6 @@
 import { BLUE, Canvas, PORTRAIT, RULE } from '../canvas';
 import { LABELS, PdfLang, longDate } from '../labels';
-import type { PdfTextFonts } from '../text';
+import { keepNumberOrder, PdfTextFonts } from '../text';
 import { header, pageNumbers } from './parts';
 
 export interface DiaryInput {
@@ -12,7 +12,7 @@ export interface DiaryInput {
 /** Typed text keeps its own line breaks; each line runs in the direction of its own language. */
 export function typed(c: Canvas, text: string, size: number, lineHeight: number): void {
   for (const ln of text.trim().split(/\r\n|\r|\n/)) {
-    if (ln.trim()) c.paragraph(ln, { size, lineHeight, align: 'auto' });
+    if (ln.trim()) c.paragraph(keepNumberOrder(ln), { size, lineHeight, align: 'auto' });
     else c.y += lineHeight / 2;
   }
 }
