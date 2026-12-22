@@ -17,10 +17,10 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## In review
 - PD1 printed pages (`backend/src/pdf/`): report card, class sheet, diary and notice PDFs in English and Urdu, private storage, clean-up after 7 days. Not run against a real Supabase bucket; the Urdu wording needs a reader's review.
+- BD4 attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
-- **BD4** attendance and QR bundle (migrations 0007, 0008)
 - **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
 - After the pilot: ST2 Excel import, UC1 usage counters and platform APIs, YR1 year rollover
 
@@ -34,12 +34,12 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 2. Urdu messages: the term and PASS/FAIL words are sent in Urdu by default (ٹرم 1, کامیاب, ناکام); owner has not confirmed.
 3. CNIC: admins see it masked only; no reveal-once endpoint. Teacher account creation allows temporary password or invite, but the invite email is not actually sent yet (needs a real call in `src/auth`).
 4. `openapi.yaml` is missing fields added by ST1 (restore, opted_in_at, deleted_at), BD2 (updated_by_name, complete, missing_subjects) and the batch-cancel route from BD3.
-5. Gate accounts are refused `/me`, `/auth/logout` and `/qr/public-key`; BD4 must add `gate` to scan and sync routes.
+5. Gate accounts are refused `/me`, `/auth/logout` and `/qr/public-key`, so a gate phone cannot check a signature while offline; the server checks every card when it syncs. Decide in the Android gate task whether to open `/qr/public-key` to it.
 6. A marks save racing a publish returns 500 instead of 409.
 7. A WhatsApp send whose answer is lost is no longer repeated (migration 0011). It shows as failed with `DELIVERY_UNKNOWN` until Meta's webhook corrects it or an admin retries that one message. The app screens must explain this code.
 8. Bad-signature webhook with invalid JSON returns 400 instead of 401 (body parser runs first).
 9. `create-school` does not seed the grading scheme; it is created on first use.
-10. Migration numbers 0004, 0007, 0008 are reserved and missing for now; the test harness allows gaps.
+10. Migration number 0004 is reserved and missing for now; the test harness allows gaps.
 11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, any Android build, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
 

@@ -88,13 +88,13 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | GET | `/results/section/{id}` | A, T | Class-wise results |
 | GET | `/results/student/{id}/pdf` | A | Student report card PDF |
 | GET | `/results/section/{id}/pdf` | A | Class sheet PDF |
-| POST | `/attendance/scan` | A, T | Mark one student from a QR token (entry scan) |
+| POST | `/attendance/scan` | A, T, gate | Mark one student from a QR token (entry scan) |
 | POST | `/attendance/manual` | A, T | Save attendance for a section and date |
-| POST | `/attendance/sync` | A, T | Upload offline entries |
+| POST | `/attendance/sync` | A, T, gate | Upload offline entries |
 | GET | `/attendance/review` | A, T | Unscanned students awaiting teacher review |
 | POST | `/attendance/review/confirm` | A, T | Confirm reviewed absent/late/leave for unscanned students |
 | GET | `/attendance/conflicts` | A, T | Conflicts from sync |
-| PATCH | `/attendance/{id}` | A | Correct an entry (reason required, audited) |
+| PATCH | `/attendance/{id}` | A, T | Correct an entry (reason required, audited; T: own sections, not after an admin's correction) |
 | GET | `/attendance/daily` | A, T | Daily report |
 | GET | `/attendance/monthly` | A, T | Monthly report |
 | GET | `/attendance/student/{id}` | A, T | Student-wise report |

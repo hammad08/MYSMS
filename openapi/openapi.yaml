@@ -4160,6 +4160,7 @@ paths:
       x-roles:
       - admin
       - teacher
+      - gate
       x-teacher-scope: 'Teachers: assigned sections only.'
       requestBody:
         required: true
@@ -4254,6 +4255,7 @@ paths:
       x-roles:
       - admin
       - teacher
+      - gate
       x-teacher-scope: 'Teachers: assigned sections only. Entries for other sections are rejected as conflict.'
       requestBody:
         required: true
@@ -4444,6 +4446,8 @@ paths:
       - Attendance
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: assigned sections only, and not after an admin has corrected the entry.'
       parameters:
       - name: id
         in: path
@@ -8863,11 +8867,11 @@ components:
       additionalProperties: false
       required:
       - token
-      - section_id
       - date
       - client_uuid
       - scanned_at
-      description: Entry scan only. Server re-verifies the signature.
+      description: Entry scan only. Server re-verifies the signature and works out present or late from scanned_at. The gate phone leaves
+        section_id out.
     ScanResult:
       type: object
       properties:
@@ -8894,6 +8898,8 @@ components:
           type:
           - string
           - 'null'
+          description: 'invalid: bad_signature, wrong_school, old_version, unknown_student, student_removed, not_enrolled, not_assigned,
+            other_section. already_marked: different_status when the kept entry has another status, otherwise null.'
       additionalProperties: false
       required:
       - result
@@ -8958,11 +8964,13 @@ components:
         recorded_at:
           type: string
           format: date-time
+        token:
+          type: string
+          description: Text of the scanned card. Required from the gate phone; send it for every qr entry so a replaced card is caught.
       additionalProperties: false
       required:
       - client_uuid
       - student_id
-      - section_id
       - date
       - status
       - source
@@ -8974,6 +8982,7 @@ components:
           type: string
         entries:
           type: array
+          maxItems: 500
           items:
             $ref: '#/components/schemas/SyncItem'
       additionalProperties: false
@@ -9028,11 +9037,16 @@ components:
                 type: string
                 format: uuid
               existing:
-                $ref: '#/components/schemas/AttendanceEntry'
+                oneOf:
+                - $ref: '#/components/schemas/AttendanceEntry'
+                - type: 'null'
               submitted_status:
                 $ref: '#/components/schemas/AttendanceStatus'
               reason:
                 type: string
+                description: 'different_status (existing is the entry that was kept). With existing null nothing was stored: bad_signature,
+                  wrong_school, old_version, unknown_student, student_removed, not_enrolled, not_assigned, other_section, future_date, date_mismatch,
+                  weekly_off, outside_session, gate_scans_only, client_uuid_reused.'
             additionalProperties: false
             required:
             - client_uuid
@@ -9044,7 +9058,8 @@ components:
       - accepted
       - duplicate
       - conflict
-      description: Client ids are accepted once; repeating a sync is harmless. First entry stays; admin edits win.
+      description: Client ids are accepted once; repeating a sync is harmless. First entry stays; admin edits win. A manual entry also saves
+        the day for its section; scans alone do not.
     ManualResult:
       type: object
       properties:
@@ -9197,6 +9212,7 @@ components:
           format: date
         taken:
           type: boolean
+          description: False until Save attendance. Until then counts are zero and entries is empty; see /attendance/review for scans.
         counts:
           type: object
           properties:
@@ -9262,7 +9278,9 @@ components:
               leave:
                 type: integer
               percentage:
-                $ref: '#/components/schemas/Decimal'
+                oneOf:
+                - $ref: '#/components/schemas/Decimal'
+                - type: 'null'
             additionalProperties: false
             required:
             - student_id
@@ -9279,7 +9297,8 @@ components:
       - month
       - days_taken
       - rows
-      description: percentage = (present+late)/days_taken; leave shown separately.
+      description: percentage = (present+late)/(present+late+absent) over saved days; leave days are left out. Null when there is nothing to
+        measure.
     StudentAttendanceReport:
       type: object
       properties:
@@ -9303,7 +9322,9 @@ components:
         leave:
           type: integer
         percentage:
-          $ref: '#/components/schemas/Decimal'
+          oneOf:
+          - $ref: '#/components/schemas/Decimal'
+          - type: 'null'
         entries:
           type: array
           items:

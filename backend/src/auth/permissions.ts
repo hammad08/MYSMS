@@ -8,5 +8,5 @@ export const PERMISSIONS: Record<Role, string[]> = {
     'marks.enter', 'attendance.manage', 'attendance.correct', 'diary.manage', 'diary.send', 'results.send', 'notices.send', 'notices.approve', 'audit.read', 'usage.read',
   ],
   gate: ['attendance.scan'],
-  teacher: ['students.read_scoped', 'marks.enter_scoped', 'attendance.manage_scoped', 'diary.manage_scoped', 'diary.send_scoped', 'notices.draft'],
+  teacher: ['students.read_scoped', 'marks.enter_scoped', 'attendance.manage_scoped', 'attendance.correct_scoped', 'diary.manage_scoped', 'diary.send_scoped', 'notices.draft'],
 };

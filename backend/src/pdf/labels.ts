@@ -17,6 +17,7 @@ export interface Labels {
   sheetLine(cls: string, term: string, session: string): string; everyOutOf(max: string): string;
   sheetFooter(passed: number, failed: number): string;
   diaryLine(section: string, date: string): string; handIn(date: string): string;
+  /** Student cards. */ cardClass(className: string, section: string): string; rollShort: string;
   page(n: number, of: number): string;
 }
 
@@ -37,6 +38,7 @@ export const LABELS: Record<PdfLang, Labels> = {
     sheetLine: (c, t, s) => `Class ${c}, ${t}, session ${s}.`, everyOutOf: (m) => `Every subject is out of ${m}.`,
     sheetFooter: (p, f) => `${p} passed, ${f} failed. Marks below the pass mark are in bold.`,
     diaryLine: (s, d) => `Class ${s}, ${d}`, handIn: (d) => `Hand in ${d}`,
+    cardClass: (c, s) => `Class ${c}-${s}`, rollShort: 'Roll',
     page: (n, of) => `Page ${n} of ${of}`,
   },
   ur: {
@@ -52,6 +54,7 @@ export const LABELS: Record<PdfLang, Labels> = {
     sheetLine: (c, t, s) => `جماعت ${i(c)}، ${t}، سیشن ${i(s)}۔`, everyOutOf: (m) => `ہر مضمون کے کل نمبر ${m} ہیں۔`,
     sheetFooter: (p, f) => `${p} پاس، ${f} فیل۔ پاس مارک سے کم نمبر موٹے لکھے گئے ہیں۔`,
     diaryLine: (s, d) => `جماعت ${i(s)}، ${d}`, handIn: (d) => `جمع کروانے کی تاریخ: ${d}`,
+    cardClass: (c, s) => `جماعت ${i(`${c}-${s}`)}`, rollShort: 'رول نمبر',
     page: (n, of) => `صفحہ ${n} از ${of}`,
   },
 };

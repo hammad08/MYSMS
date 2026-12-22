@@ -54,6 +54,8 @@ export class Canvas {
   rect(x: number, y: number, w: number, h: number, color: Rgb): void {
     this.ops.push({ k: 'rect', x: this.lang === 'ur' ? this.page.w - x - w : x, y, w, h, color });
   }
+  /** For drawings that must never be mirrored, such as a QR code: x counts from the left edge in both languages. */
+  rectAt(left: number, y: number, w: number, h: number, color: Rgb): void { this.ops.push({ k: 'rect', x: left, y, w, h, color }); }
   rule(y: number, h: number, color: Rgb, x = this.margin, w = this.width): void { this.rect(x, y, w, h, color); }
 
   /** Greedy word wrap; a word wider than the line is broken by characters. Nothing is ever cut off. */

@@ -165,7 +165,7 @@
    "est_hours": 24,
    "needs_emulator": false,
    "acceptance": "First entry kept and admin edit wins; forged or old QR rejected; leave excluded from percentage; Urdu cards joined and right to left",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {
