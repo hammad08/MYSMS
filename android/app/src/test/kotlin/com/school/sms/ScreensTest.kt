@@ -620,9 +620,9 @@ class ScreensTest {
         val log = tapped { log -> StudentFormScreen(editing(ayesha.copy(whatsappOptIn = false, optedOutByStop = true)), {}, { log += "removed" }, {}, {}) }
         compose.onNodeWithText("Parent agrees to get messages").performScrollTo().assertIsNotEnabled()
         picture("student-edit-stop-en")
-        tap("Remove this student")
+        compose.onNodeWithText("Remove this student").performScrollTo().performClick()
         screen("student-remove-en")
-        compose.onNodeWithText("Remove this student").performScrollTo()
+        assertEquals(0, log.size) // it asks first
         tap("Remove this student")
         assertEquals(listOf<Any?>("removed"), log)
     }
