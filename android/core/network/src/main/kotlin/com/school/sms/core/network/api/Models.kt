@@ -71,6 +71,14 @@ data class AttendanceConflictPage(
     val pagination: Pagination,
 )
 
+/** Sections of the session on that day that have children. day_off: a weekly holiday, so no attendance is taken. */
+@Serializable
+data class AttendanceDayStatus(
+    val date: String,
+    @SerialName("day_off") val dayOff: Boolean,
+    val sections: List<SectionDayStatus>,
+)
+
 @Serializable
 data class AttendanceEntry(
     val id: String,
@@ -1436,6 +1444,14 @@ data class Section(
     @SerialName("class_name") val className: String,
     val name: String,
     @SerialName("student_count") val studentCount: Int?,
+)
+
+@Serializable
+data class SectionDayStatus(
+    @SerialName("section_id") val sectionId: String,
+    @SerialName("class_name") val className: String,
+    @SerialName("section_name") val sectionName: String,
+    val saved: Boolean,
 )
 
 @Serializable

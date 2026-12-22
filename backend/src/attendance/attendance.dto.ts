@@ -65,6 +65,9 @@ export class SyncDto {
   @IsArray() @ArrayMaxSize(MAX_SYNC) @ValidateNested({ each: true }) @Type(() => SyncItemDto) entries!: SyncItemDto[];
 }
 
+export class StatusQuery {
+  @IsOptional() @IsDay() date?: string;
+}
 export class DayQuery {
   @IsUUID() sectionId!: string;
   @IsDay() date!: string;

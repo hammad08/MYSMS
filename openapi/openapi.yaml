@@ -4298,6 +4298,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /attendance/status:
+    get:
+      operationId: getAttendanceStatus
+      summary: Which sections have saved attendance on a day
+      tags:
+      - Attendance
+      x-roles:
+      - admin
+      - teacher
+      x-teacher-scope: 'Teachers: assigned sections only.'
+      parameters:
+      - name: date
+        in: query
+        required: false
+        description: Today at the school when left out.
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceDayStatus'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /attendance/review:
     get:
       operationId: getAttendanceReview
@@ -8969,6 +9012,23 @@ components:
       - publication
       - complete
       - students
+    AttendanceDayStatus:
+      type: object
+      required:
+      - date
+      - day_off
+      - sections
+      properties:
+        date:
+          type: string
+          format: date
+        day_off:
+          type: boolean
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/SectionDayStatus'
+      description: 'Sections of the session on that day that have children. day_off: a weekly holiday, so no attendance is taken.'
     AttendanceEntry:
       type: object
       properties:
@@ -11010,3 +11070,20 @@ components:
         display_order:
           type: integer
       additionalProperties: false
+    SectionDayStatus:
+      type: object
+      required:
+      - section_id
+      - class_name
+      - section_name
+      - saved
+      properties:
+        section_id:
+          type: string
+          format: uuid
+        class_name:
+          type: string
+        section_name:
+          type: string
+        saved:
+          type: boolean

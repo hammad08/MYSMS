@@ -21,6 +21,10 @@ interface AttendanceApi {
     @POST("attendance/sync")
     suspend fun syncAttendance(@Body body: SyncRequest): SyncResult
 
+    /** Which sections have saved attendance on a day. Roles: admin, teacher. */
+    @GET("attendance/status")
+    suspend fun getAttendanceStatus(@Query("date") date: String? = null): AttendanceDayStatus
+
     /** Unscanned students awaiting teacher review. Roles: admin, teacher. */
     @GET("attendance/review")
     suspend fun getAttendanceReview(
