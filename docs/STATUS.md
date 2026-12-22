@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 564 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 579 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -14,10 +14,10 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | BD2 | Grading, exams, marks, publish/unpublish locking, results engine (migrations 0005, 0006) |
 | BD3 | WhatsApp: platform config, templates, Postgres queue, worker, webhook with STOP (migrations 0009, 0011) |
 | PD1 | Printed pages (`backend/src/pdf/`): report card, class sheet, diary and notice PDFs in English and Urdu, private storage, clean-up after 7 days. Not run against a real Supabase bucket; the Urdu wording needs a reader's review |
+| BD4 | Attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections. |
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
 
 ## In review
-- BD4 attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections.
 - SN1 send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, corrected results as new messages. Tested with 30 children against a fake Meta server, not the real one.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
