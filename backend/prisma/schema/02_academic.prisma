@@ -1,0 +1,129 @@
+model AcademicYear {
+  id        String    @id @default(uuid()) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  name      String
+  startDate DateTime  @map("start_date") @db.Date
+  endDate   DateTime  @map("end_date") @db.Date
+  isCurrent Boolean   @default(false) @map("is_current")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  school  School  @relation(fields: [schoolId], references: [id])
+  classes Class[]
+
+  @@unique([schoolId, id], map: "academic_years_school_id_id")
+  @@map("academic_years")
+}
+
+model Class {
+  id             String    @id @default(uuid()) @db.Uuid
+  schoolId       String    @map("school_id") @db.Uuid
+  academicYearId String    @map("academic_year_id") @db.Uuid
+  name           String
+  displayOrder   Int       @default(0) @map("display_order")
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt      DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  school       School         @relation(fields: [schoolId], references: [id])
+  academicYear AcademicYear   @relation(fields: [schoolId, academicYearId], references: [schoolId, id])
+  sections     Section[]
+  subjects     ClassSubject[]
+
+  @@unique([schoolId, id], map: "classes_school_id_id")
+  @@map("classes")
+}
+
+model Section {
+  id        String    @id @default(uuid()) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  classId   String    @map("class_id") @db.Uuid
+  name      String
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  school      School              @relation(fields: [schoolId], references: [id])
+  class       Class               @relation(fields: [schoolId, classId], references: [schoolId, id])
+  assignments TeacherAssignment[]
+
+  @@unique([schoolId, id], map: "sections_school_id_id")
+  @@map("sections")
+}
+
+model Subject {
+  id           String    @id @default(uuid()) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  name         String
+  displayOrder Int       @default(0) @map("display_order")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  school      School              @relation(fields: [schoolId], references: [id])
+  classes     ClassSubject[]
+  assignments TeacherAssignment[]
+
+  @@unique([schoolId, id], map: "subjects_school_id_id")
+  @@map("subjects")
+}
+
+model ClassSubject {
+  id           String    @id @default(uuid()) @db.Uuid
+  schoolId     String    @map("school_id") @db.Uuid
+  classId      String    @map("class_id") @db.Uuid
+  subjectId    String    @map("subject_id") @db.Uuid
+  displayOrder Int       @default(0) @map("display_order")
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt    DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  school  School  @relation(fields: [schoolId], references: [id])
+  class   Class   @relation(fields: [schoolId, classId], references: [schoolId, id])
+  subject Subject @relation(fields: [schoolId, subjectId], references: [schoolId, id])
+
+  @@unique([schoolId, id], map: "class_subjects_school_id_id")
+  @@map("class_subjects")
+}
+
+model TeacherAssignment {
+  id        String    @id @default(uuid()) @db.Uuid
+  schoolId  String    @map("school_id") @db.Uuid
+  staffId   String    @map("staff_id") @db.Uuid
+  sectionId String    @map("section_id") @db.Uuid
+  subjectId String?   @map("subject_id") @db.Uuid
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  school  School       @relation(fields: [schoolId], references: [id])
+  staff   StaffProfile @relation(fields: [schoolId, staffId], references: [schoolId, id])
+  section Section      @relation(fields: [schoolId, sectionId], references: [schoolId, id])
+  subject Subject?     @relation(fields: [schoolId, subjectId], references: [schoolId, id])
+
+  @@map("teacher_assignments")
+}
+
+// Append-only (trigger). No updated_at or deleted_at.
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  schoolId  String   @map("school_id") @db.Uuid
+  actorId   String?  @map("actor_id") @db.Uuid
+  actorRole String?  @map("actor_role")
+  actorName String?  @map("actor_name")
+  reason    String?
+  requestId String?  @map("request_id")
+  action    String
+  entity    String
+  entityId  String?  @map("entity_id")
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  school School @relation(fields: [schoolId], references: [id])
+
+  @@index([schoolId, createdAt(sort: Desc)])
+  @@index([schoolId, entity, entityId])
+  @@map("audit_logs")
+}

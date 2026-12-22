@@ -1,0 +1,5 @@
+extends:
+  - recommended
+rules:
+  # /messages/batches/{id} (design path) vs /messages/{id}/retry (design path): ids are UUIDs, so no real clash.
+  no-ambiguous-paths: off

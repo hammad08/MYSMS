@@ -1,0 +1,47 @@
+# Project status (22 Dec 2026, 14:50 PKT)
+
+Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
+
+## Done and checked (backend: 485 tests pass, 37 database tests pass, typecheck clean)
+
+| Task | What |
+|---|---|
+| FD1 | OpenAPI v2 contract, 134 operations (`openapi/`) |
+| FD2 | Database foundation: migrations 0000-0002, row-level security per school, test harness on PGlite |
+| FD3 | API core: Supabase token check, per-request school isolation, errors, rate limits, health |
+| ST1 | Students, guardians, CNIC encryption, admission numbers (migration 0003) |
+| BD1 | Schools, academic structure, staff, `can_send` flag, gate role, settings, audit log, create-school script (migration 0010) |
+| BD2 | Grading, exams, marks, publish/unpublish locking, results engine (migrations 0005, 0006) |
+| BD3 | WhatsApp: platform config, templates, Postgres queue, worker, webhook with STOP (migration 0009) |
+| QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
+
+## In review
+- QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists) and a storage-bucket name once PDF storage exists.
+
+## Ready to start (all dependencies done)
+- **BD4** attendance and QR bundle (migrations 0007, 0008)
+- **PD1** PDF layouts and 7-day PDF purge
+- **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
+- After the pilot: ST2 Excel import, UC1 usage counters and platform APIs, YR1 year rollover
+
+## Waiting on something
+- SN1 send results (needs PD1), SN3 diary and notices (needs PD1), NA1 notice approval (needs SN3)
+- QA1 cross-tenant suite, QA2 security fixes, QA3 end-to-end: after the above
+- **Android, 10 tasks (AN1-AN10), about 100 estimated hours: blocked.** This workspace has no emulator or SDK access. Needs the owner to link a computer or allow the SDK hosts.
+
+## Known gaps and open decisions
+1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.
+2. Urdu messages: the term and PASS/FAIL words are sent in Urdu by default (ٹرم 1, کامیاب, ناکام); owner has not confirmed.
+3. CNIC: admins see it masked only; no reveal-once endpoint. Teacher account creation allows temporary password or invite, but the invite email is not actually sent yet (needs a real call in `src/auth`).
+4. `openapi.yaml` is missing fields added by ST1 (restore, opted_in_at, deleted_at), BD2 (updated_by_name, complete, missing_subjects) and the batch-cancel route from BD3.
+5. Gate accounts are refused `/me`, `/auth/logout` and `/qr/public-key`; BD4 must add `gate` to scan and sync routes.
+6. A marks save racing a publish returns 500 instead of 409.
+7. A WhatsApp message can be sent twice if the worker dies after Meta accepts it and before the row is updated.
+8. Bad-signature webhook with invalid JSON returns 400 instead of 401 (body parser runs first).
+9. `create-school` does not seed the grading scheme; it is created on first use.
+10. Migration numbers 0004, 0007, 0008 are reserved and missing for now; the test harness allows gaps.
+11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, any Android build, true multi-connection concurrency.
+12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
+
+## Pilot scope
+Pilot needs: students, marks and results, attendance and QR, diary, notices, send results. Deferred: Excel import, notice approval and CNIC family dedupe, usage counters, Super Admin screens, year rollover.

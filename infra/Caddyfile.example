@@ -1,0 +1,24 @@
+# Caddy terminates TLS (automatic Let's Encrypt certificates) and forwards to the API on loopback.
+# Install Caddy on the host (or run it as its own container on the same network), copy to /etc/caddy/Caddyfile,
+# replace the domain, and set TRUST_PROXY=1 in the API environment so rate limits see the real client address.
+api.example-school.org {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	# Meta posts the WhatsApp webhook here; it is a public path, protected by its signature.
+	request_body {
+		max_size 2MB
+	}
+
+	reverse_proxy 127.0.0.1:3000 {
+		# Caddy sets X-Forwarded-For to the client address (and overwrites any value the client sent).
+		header_up X-Forwarded-For {remote_host}
+		health_uri /health
+		health_interval 15s
+	}
+}

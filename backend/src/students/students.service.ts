@@ -1,0 +1,294 @@
+import { Injectable } from '@nestjs/common';
+import { AdmissionNumberService } from '../admissions/admission-number.service';
+import { FieldEncryptionService } from '../common/crypto/field-encryption.service';
+import { HashService } from '../common/crypto/hash.service';
+import { ApiError } from '../common/errors/api-error';
+import { paginate, skipTake } from '../common/http/pagination';
+import { maskPhone } from '../common/http/mask';
+import type { Tx } from '../tenancy/prisma-client';
+import { RequestContext } from '../tenancy/request-context';
+import { TeacherScopeService } from '../tenancy/teacher-scope.service';
+import { TenantTx } from '../tenancy/tenant-tx';
+import { nextConsent } from './consent';
+import { GuardiansService } from './guardians.service';
+import { StudentAccessService } from './student-access.service';
+import { writeAudit } from './student-audit';
+import { EnrollmentView, studentView, summaryView } from './student.view';
+import { StudentCreateDto, StudentListQuery, StudentPatchDto } from './students.dto';
+
+export const CNIC_AAD = 'students.father_cnic';
+
+const fieldErr = (field: string, code: string, message: string) => ApiError.validation([{ field, code, message }]);
+const dupAdmission = () => new ApiError(409, 'duplicate', 'This admission number is already in use (numbers of deleted students stay reserved)');
+
+@Injectable()
+export class StudentsService {
+  constructor(
+    private readonly tx: TenantTx,
+    private readonly access: StudentAccessService,
+    private readonly guardians: GuardiansService,
+    private readonly numbers: AdmissionNumberService,
+    private readonly enc: FieldEncryptionService,
+    private readonly hash: HashService,
+    private readonly scope: TeacherScopeService,
+    private readonly ctx: RequestContext,
+  ) {}
+
+  // ------------------------------------------------------------------ list
+
+  list(q: StudentListQuery) {
+    return this.tx.run(async (db) => {
+      const role = this.access.role();
+      const scopeIds = await this.scope.sectionIds(); // null for admin
+      if (role === 'teacher' && q.deleted) throw ApiError.forbidden();
+      if (scopeIds && scopeIds.length === 0) return paginate([], 0, q);
+
+      const yearId = q.sessionId ?? (await this.access.currentYearId(db));
+      const sectionIds = await this.sectionFilter(db, q, scopeIds);
+      if (sectionIds && sectionIds.length === 0) return paginate([], 0, q);
+
+      const text = q.q?.trim();
+      const where: any = {
+        deletedAt: q.deleted ? { not: null } : null,
+        enrollments: { some: { deletedAt: null, ...(yearId ? { academicYearId: yearId } : {}), ...(sectionIds ? { sectionId: { in: sectionIds } } : {}) } },
+        ...(q.admissionNo ? { admissionNo: { contains: q.admissionNo, mode: 'insensitive' } } : {}),
+        ...(text ? {
+          OR: [
+            { name: { contains: text, mode: 'insensitive' } },
+            { admissionNo: { contains: text, mode: 'insensitive' } },
+            ...(/^\d{1,9}$/.test(text) ? [{ enrollments: { some: { rollNo: Number(text), deletedAt: null, ...(yearId ? { academicYearId: yearId } : {}) } } }] : []),
+          ],
+        } : {}),
+      };
+      const [rows, total] = await Promise.all([
+        db.student.findMany({ where, orderBy: [{ name: 'asc' }, { id: 'asc' }], ...skipTake(q) }),
+        db.student.count({ where }),
+      ]);
+      const enr = await this.enrollmentsFor(db, rows.map((r) => r.id), yearId);
+      return paginate(rows.map((s) => summaryView(s, enr.get(s.id) ?? null)), total, q);
+    });
+  }
+
+  /** Sections the query may touch: the section filter, the class filter and (for teachers) their assignments, intersected. null = no restriction. */
+  private async sectionFilter(db: Tx, q: StudentListQuery, scopeIds: string[] | null): Promise<string[] | null> {
+    let ids: string[] | null = scopeIds;
+    const intersect = (a: string[]) => { ids = ids ? ids.filter((x) => a.includes(x)) : a; };
+    if (q.sectionId) intersect([q.sectionId]);
+    if (q.classId) intersect((await db.section.findMany({ where: { classId: q.classId, deletedAt: null }, select: { id: true } })).map((s) => s.id));
+    return ids;
+  }
+
+  // ------------------------------------------------------------------ read
+
+  get(id: string) {
+    return this.tx.run(async (db) => {
+      const role = this.access.role();
+      const s = await this.access.load(db, id);
+      return this.detail(db, s, role);
+    });
+  }
+
+  family(id: string) {
+    return this.tx.run(async (db) => {
+      const s = await this.access.load(db, id);
+      const yearId = await this.access.currentYearId(db);
+      const familyId = this.familyId(s);
+      let members: { id: string }[] = [s];
+      if (s.fatherCnicHash) members = await db.student.findMany({ where: { fatherCnicHash: s.fatherCnicHash, deletedAt: null }, orderBy: { name: 'asc' } });
+      else if (s.whatsappNumber) members = await db.student.findMany({ where: { whatsappNumber: s.whatsappNumber, fatherCnicHash: null, deletedAt: null }, orderBy: { name: 'asc' } });
+      const enr = await this.enrollmentsFor(db, members.map((m) => m.id), yearId);
+      return { family_id: familyId, members: (members as any[]).map((m) => summaryView(m, enr.get(m.id) ?? null)) };
+    });
+  }
+
+  // ------------------------------------------------------------------ create
+
+  create(dto: StudentCreateDto) {
+    return this.tx.run(async (db) => {
+      const schoolId = this.ctx.auth!.schoolId!;
+      const dob = this.parseDob(dto.date_of_birth);
+      const { section, year } = await this.resolveSection(db, dto.section_id, dto.session_id);
+      const hash = this.hash.cnicHash(dto.father_cnic);
+      if (!hash) throw fieldErr('father_cnic', 'invalid_cnic', 'father_cnic must be 13 digits');
+      await this.assertRollFree(db, section.id, dto.roll_no, null);
+
+      let admissionNo = dto.admission_no?.trim() || '';
+      if (admissionNo) {
+        if (await db.student.findFirst({ where: { admissionNo }, select: { id: true } })) throw dupAdmission();
+        await this.numbers.noteManual(db, schoolId, admissionNo);
+      } else {
+        admissionNo = await this.numbers.generate(db, schoolId, year.startDate.getUTCFullYear());
+      }
+
+      const consent = nextConsent(await this.guardians.consentForNumber(db, null, dto.whatsapp_number), dto.whatsapp_opt_in ?? false, 'admin');
+      const student = await db.student.create({
+        data: {
+          schoolId, admissionNo, name: dto.name, gender: dto.gender, dateOfBirth: dob, address: dto.address ?? '', fatherName: dto.father_name,
+          guardianName: dto.guardian_name || null,
+          fatherCnicEnc: this.enc.encrypt(this.hash.normalizeCnic(dto.father_cnic)!, CNIC_AAD), fatherCnicHash: hash,
+          whatsappNumber: dto.whatsapp_number, preferredLanguage: dto.preferred_language ?? null, ...consent,
+        },
+      });
+      await db.enrollment.create({ data: { schoolId, studentId: student.id, academicYearId: year.id, sectionId: section.id, rollNo: dto.roll_no ?? null } });
+      await this.guardians.createPrimary(db, schoolId, student.id, {
+        relation: student.guardianName ? 'guardian' : 'father', name: student.guardianName ?? student.fatherName, number: dto.whatsapp_number, consent,
+      });
+      await writeAudit(db, this.ctx, 'student.created', student.id, null, this.auditShape(student, section.id));
+      return this.detail(db, student, 'admin');
+    });
+  }
+
+  // ------------------------------------------------------------------ update
+
+  update(id: string, dto: StudentPatchDto) {
+    return this.tx.run(async (db) => {
+      const schoolId = this.ctx.auth!.schoolId!;
+      const before = await this.access.load(db, id);
+      await db.$queryRaw`SELECT id FROM students WHERE id = ${id}::uuid FOR UPDATE`;
+      const beforeEnr = (await this.enrollmentsFor(db, [id], await this.access.currentYearId(db))).get(id) ?? null;
+      const data: Record<string, unknown> = {};
+
+      if (dto.admission_no !== undefined && dto.admission_no !== before.admissionNo) {
+        if (await db.student.findFirst({ where: { admissionNo: dto.admission_no, id: { not: id } }, select: { id: true } })) throw dupAdmission();
+        await this.numbers.noteManual(db, schoolId, dto.admission_no);
+        data.admissionNo = dto.admission_no;
+      }
+      if (dto.name !== undefined) data.name = dto.name;
+      if (dto.gender !== undefined) data.gender = dto.gender;
+      if (dto.date_of_birth !== undefined) data.dateOfBirth = this.parseDob(dto.date_of_birth);
+      if (dto.father_name !== undefined) data.fatherName = dto.father_name;
+      if (dto.guardian_name !== undefined) data.guardianName = dto.guardian_name || null;
+      if (dto.address !== undefined) data.address = dto.address;
+      if (dto.preferred_language !== undefined) data.preferredLanguage = dto.preferred_language;
+      if (dto.father_cnic !== undefined) {
+        const hash = this.hash.cnicHash(dto.father_cnic);
+        if (!hash) throw fieldErr('father_cnic', 'invalid_cnic', 'father_cnic must be 13 digits');
+        data.fatherCnicEnc = this.enc.encrypt(this.hash.normalizeCnic(dto.father_cnic)!, CNIC_AAD);
+        data.fatherCnicHash = hash; // siblings are linked by this value, so changing it re-links them
+      }
+
+      // enrollment: section move and roll number
+      if (dto.section_id !== undefined || dto.roll_no !== undefined) {
+        const targetSectionId = dto.section_id ?? beforeEnr?.section_id;
+        if (!targetSectionId) throw fieldErr('section_id', 'required', 'The student has no section; send section_id');
+        const { section, year } = await this.resolveSection(db, targetSectionId, undefined);
+        const enr = await db.enrollment.findFirst({ where: { studentId: id, academicYearId: year.id, deletedAt: null } });
+        const rollNo = dto.roll_no !== undefined ? dto.roll_no : (enr && enr.sectionId === section.id ? enr.rollNo : null);
+        await this.assertRollFree(db, section.id, rollNo ?? undefined, enr?.id ?? null);
+        if (enr) await db.enrollment.update({ where: { id: enr.id }, data: { sectionId: section.id, rollNo } });
+        else await db.enrollment.create({ data: { schoolId, studentId: id, academicYearId: year.id, sectionId: section.id, rollNo } });
+      }
+
+      if (Object.keys(data).length) await db.student.update({ where: { id }, data });
+      if (dto.whatsapp_number !== undefined || dto.whatsapp_opt_in !== undefined) {
+        const cur = await db.student.findFirstOrThrow({ where: { id } });
+        await this.guardians.updatePrimaryContact(db, schoolId, cur, {
+          number: dto.whatsapp_number !== undefined && dto.whatsapp_number !== before.whatsappNumber ? dto.whatsapp_number : undefined,
+          optIn: dto.whatsapp_opt_in,
+        });
+      }
+
+      const after = await db.student.findFirstOrThrow({ where: { id } });
+      const afterEnr = (await this.enrollmentsFor(db, [id], await this.access.currentYearId(db))).get(id) ?? null;
+      await writeAudit(db, this.ctx, 'student.updated', id, this.auditShape(before, beforeEnr?.section_id), this.auditShape(after, afterEnr?.section_id));
+      if (before.whatsappOptIn !== after.whatsappOptIn) {
+        await writeAudit(db, this.ctx, 'student.whatsapp_opt_in_changed', id,
+          { whatsapp_opt_in: before.whatsappOptIn }, { whatsapp_opt_in: after.whatsappOptIn, opt_in_source: after.optInSource, opt_out_source: after.optOutSource });
+      }
+      return this.detail(db, after, 'admin');
+    });
+  }
+
+  // ------------------------------------------------------------------ delete / restore
+
+  async remove(id: string): Promise<void> {
+    await this.tx.run(async (db) => {
+      const s = await this.access.load(db, id); // admin only route; also 404 for unknown or already deleted
+      await db.student.update({ where: { id }, data: { deletedAt: new Date() } });
+      await writeAudit(db, this.ctx, 'student.deleted', id, this.auditShape(s, undefined), null); // counter and number stay reserved
+    });
+  }
+
+  restore(id: string) {
+    return this.tx.run(async (db) => {
+      const s = await this.access.load(db, id, { deleted: true });
+      const restored = await db.student.update({ where: { id }, data: { deletedAt: null } });
+      await writeAudit(db, this.ctx, 'student.restored', id, null, this.auditShape(s, undefined));
+      return this.detail(db, restored, 'admin');
+    });
+  }
+
+  // ------------------------------------------------------------------ helpers
+
+  /** Opaque family key: from the CNIC hash, else from the number. HMAC of an HMAC, so it cannot be reversed or matched to the stored hash. */
+  familyId(s: { fatherCnicHash: string | null; whatsappNumber: string | null }): string | null {
+    if (s.fatherCnicHash) return this.hash.hmac('family', s.fatherCnicHash).slice(0, 32);
+    if (s.whatsappNumber) return this.hash.hmac('family-number', s.whatsappNumber).slice(0, 32);
+    return null;
+  }
+
+  private async detail(db: Tx, s: any, role: 'admin' | 'teacher') {
+    const yearId = await this.access.currentYearId(db);
+    const enr = (await this.enrollmentsFor(db, [s.id], yearId)).get(s.id) ?? null;
+    let cnicPlain: string | null = null;
+    if (role === 'admin' && s.fatherCnicEnc) {
+      try { cnicPlain = this.enc.decrypt(s.fatherCnicEnc, CNIC_AAD); } catch { cnicPlain = null; } // an unreadable value shows as no CNIC, never as an error with details
+    }
+    return studentView(s, enr, role, { cnicPlain, familyId: role === 'admin' ? this.familyId(s) : null });
+  }
+
+  /** The enrollment to show per student: the one in `yearId` when given and present, else the most recent. */
+  private async enrollmentsFor(db: Tx, studentIds: string[], yearId: string | null): Promise<Map<string, EnrollmentView>> {
+    const out = new Map<string, EnrollmentView>();
+    if (!studentIds.length) return out;
+    const rows = await db.enrollment.findMany({ where: { studentId: { in: studentIds }, deletedAt: null } });
+    const sections = await db.section.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.sectionId))] } }, include: { class: true } });
+    const years = await db.academicYear.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.academicYearId))] } }, select: { id: true, startDate: true } });
+    const secById = new Map(sections.map((s) => [s.id, s]));
+    const start = new Map(years.map((y) => [y.id, y.startDate.getTime()]));
+    const best = new Map<string, (typeof rows)[number]>();
+    for (const r of rows) {
+      const cur = best.get(r.studentId);
+      const rank = (e: typeof r) => (e.academicYearId === yearId ? Number.MAX_SAFE_INTEGER : start.get(e.academicYearId) ?? 0);
+      if (!cur || rank(r) > rank(cur)) best.set(r.studentId, r);
+    }
+    for (const [sid, r] of best) {
+      const sec = secById.get(r.sectionId);
+      out.set(sid, {
+        id: r.id, session_id: r.academicYearId, class_id: sec?.classId ?? '', class_name: sec?.class.name ?? '',
+        section_id: r.sectionId, section_name: sec?.name ?? '', roll_no: r.rollNo,
+      });
+    }
+    return out;
+  }
+
+  private async resolveSection(db: Tx, sectionId: string, sessionId: string | undefined) {
+    const section = await db.section.findFirst({ where: { id: sectionId, deletedAt: null, class: { deletedAt: null } }, include: { class: { include: { academicYear: true } } } });
+    if (!section) throw fieldErr('section_id', 'not_found', 'Section not found');
+    const year = section.class.academicYear;
+    if (sessionId && sessionId !== year.id) throw fieldErr('session_id', 'mismatch', 'The section belongs to a different academic session');
+    return { section, year };
+  }
+
+  private async assertRollFree(db: Tx, sectionId: string, rollNo: number | undefined | null, ownEnrollmentId: string | null) {
+    if (rollNo == null) return;
+    const clash = await db.enrollment.findFirst({ where: { sectionId, rollNo, deletedAt: null, ...(ownEnrollmentId ? { id: { not: ownEnrollmentId } } : {}) }, select: { id: true } });
+    if (clash) throw new ApiError(409, 'duplicate', `Roll number ${rollNo} is already used in this section`);
+  }
+
+  private parseDob(v: string): Date {
+    const d = new Date(`${v}T00:00:00.000Z`);
+    if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) throw fieldErr('date_of_birth', 'invalid_date', 'date_of_birth is not a real date');
+    if (d.getTime() > Date.now()) throw fieldErr('date_of_birth', 'in_future', 'date_of_birth cannot be in the future');
+    return d;
+  }
+
+  /** What goes to the audit log: no CNIC in any form, number masked. */
+  private auditShape(s: any, sectionId: string | undefined | null) {
+    return {
+      admission_no: s.admissionNo, name: s.name, gender: s.gender, section_id: sectionId ?? undefined,
+      whatsapp_number_masked: maskPhone(s.whatsappNumber), whatsapp_opt_in: s.whatsappOptIn, preferred_language: s.preferredLanguage ?? null,
+      has_father_cnic: !!s.fatherCnicHash,
+    };
+  }
+}

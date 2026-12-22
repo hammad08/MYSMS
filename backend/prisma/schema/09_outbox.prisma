@@ -1,0 +1,90 @@
+// Mirrors db/migrations/0009_outbox.sql. Relations are plain uuid columns (the database enforces the composite FKs).
+// Raw-SQL-only: RLS, triggers (version bump), partial indexes. The worker claims rows with raw SQL (FOR UPDATE SKIP LOCKED).
+
+model WhatsappPlatformConfig {
+  id              Boolean  @id @default(true)
+  phoneNumberId   String?  @map("phone_number_id")
+  wabaId          String?  @map("waba_id")
+  accessTokenEnc  String?  @map("access_token_enc")
+  appSecretEnc    String?  @map("app_secret_enc")
+  verifyTokenEnc  String?  @map("verify_token_enc")
+  apiVersion      String   @default("v21.0") @map("api_version")
+  sendRatePerSec  Int      @default(10) @map("send_rate_per_sec")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("whatsapp_platform_config")
+}
+
+model WhatsappTemplate {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  language        String
+  category        String   @default("UTILITY")
+  status          String   @default("draft")
+  variableCount   Int      @map("variable_count")
+  headerType      String   @default("none") @map("header_type")
+  body            String?
+  footer          String?
+  sampleValues    Json     @default("[]") @map("sample_values")
+  metaTemplateId  String?  @map("meta_template_id")
+  rejectionReason String?  @map("rejection_reason")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([name, language], map: "whatsapp_templates_name_language")
+  @@map("whatsapp_templates")
+}
+
+model MessageBatch {
+  id            String    @id @default(uuid()) @db.Uuid
+  schoolId      String    @map("school_id") @db.Uuid
+  kind          String
+  label         String?
+  ref           Json      @default("{}")
+  createdBy     String?   @map("created_by") @db.Uuid
+  createdByName String?   @map("created_by_name")
+  total         Int       @default(0)
+  skipped       Int       @default(0)
+  duplicates    Int       @default(0)
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([schoolId, id], map: "message_batches_school_id_id")
+  @@map("message_batches")
+}
+
+model Message {
+  id               String    @id @default(uuid()) @db.Uuid
+  schoolId         String    @map("school_id") @db.Uuid
+  batchId          String    @map("batch_id") @db.Uuid
+  studentId        String    @map("student_id") @db.Uuid
+  guardianId       String?   @map("guardian_id") @db.Uuid
+  kind             String
+  idempotencyKey   String    @map("idempotency_key")
+  recipientE164    String?   @map("recipient_e164")
+  templateName     String    @map("template_name")
+  language         String
+  variables        Json      @default("[]")
+  mediaRef         String?   @map("media_ref")
+  mediaFilename    String?   @map("media_filename")
+  mediaId          String?   @map("media_id")
+  mediaUploadedAt  DateTime? @map("media_uploaded_at") @db.Timestamptz(6)
+  status           String    @default("pending")
+  attempts         Int       @default(0)
+  nextAttemptAt    DateTime  @default(now()) @map("next_attempt_at") @db.Timestamptz(6)
+  metaMessageId    String?   @map("meta_message_id")
+  errorCode        String?   @map("error_code")
+  errorMessage     String?   @map("error_message")
+  sentAt           DateTime? @map("sent_at") @db.Timestamptz(6)
+  deliveredAt      DateTime? @map("delivered_at") @db.Timestamptz(6)
+  readAt           DateTime? @map("read_at") @db.Timestamptz(6)
+  version          Int       @default(1)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([schoolId, id], map: "messages_school_id_id")
+  @@unique([schoolId, idempotencyKey], map: "messages_idempotency")
+  @@map("messages")
+}
