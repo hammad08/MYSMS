@@ -28,9 +28,14 @@ describe('HttpMetaClient against the fake', () => {
     expect(fake.requests.at(-1)!.body).toMatchObject({ multipart: true, filename: 'a.pdf' });
   });
 
+  it('a vague server error on an upload is still retryable: repeating an upload reaches no parent', async () => {
+    fake.failNext('vague_error');
+    expect(await client.uploadMedia(creds, { data: Buffer.from('x'), filename: 'a.pdf', mimeType: 'application/pdf' }).catch((x) => x)).toMatchObject({ code: 'SERVER_ERROR', retryable: true });
+  });
+
   it.each([
     ['rate_limit', 'RATE_LIMITED', true], ['server_error', 'SERVER_ERROR', true], ['invalid_number', 'INVALID_NUMBER', false],
-    ['auth', 'AUTH_ERROR', false], ['template_not_approved', 'TEMPLATE_NOT_APPROVED', false],
+    ['vague_error', 'DELIVERY_UNKNOWN', false], ['auth', 'AUTH_ERROR', false], ['template_not_approved', 'TEMPLATE_NOT_APPROVED', false],
   ] as const)('classifies %s as %s (retryable=%s)', async (kind, code, retryable) => {
     fake.failNext(kind);
     const e = await send().catch((x) => x);

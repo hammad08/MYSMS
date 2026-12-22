@@ -98,11 +98,14 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
     return res;
   }
 
-  /** Rows whose send started but whose outcome was never written (crash, database error) once the lease has run out. */
+  /**
+   * Rows whose send started but whose outcome was never written (crash, database error) once the lease has run out. Includes rows
+   * cancelled during the send: the cancel came too late to be sure, so they are shown as unknown too.
+   */
   private settleUnanswered(db: Tx): Promise<number> {
     return db.$executeRawUnsafe(
       `UPDATE messages SET status = 'failed', error_code = 'DELIVERY_UNKNOWN', error_message = $1
-       WHERE status = 'pending' AND send_started_at IS NOT NULL AND next_attempt_at <= now()`, UNKNOWN_TEXT);
+       WHERE status IN ('pending', 'cancelled') AND send_started_at IS NOT NULL AND next_attempt_at <= now()`, UNKNOWN_TEXT);
   }
 
   /**
@@ -219,7 +222,7 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
       return { kind: 'retried' as const, stopTick: code === 'RATE_LIMITED', delayMs: delay };
     }
     await this.system.run((db) => db.$executeRawUnsafe(
-      `UPDATE messages SET status = 'failed', error_code = $2, error_message = $3 WHERE id = $1::uuid AND status = 'pending' AND attempts = $4`, row.id, code, scrub(message), row.attempts));
+      `UPDATE messages SET status = 'failed', error_code = $2, error_message = $3 WHERE id = $1::uuid AND (status = 'pending' OR (status = 'cancelled' AND $2 = 'DELIVERY_UNKNOWN')) AND attempts = $4`, row.id, code, scrub(message), row.attempts));
     this.log.warn(`message ${row.id} to ${maskPhone(row.recipient_e164)} failed: ${code}${retryable ? ' (retries used up)' : ''}`);
     return { kind: 'failed' as const, delayMs: 0 };
   }

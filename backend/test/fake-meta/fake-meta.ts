@@ -11,7 +11,7 @@ import { AddressInfo } from 'net';
  *   fake.failFor('+923001234567', 'invalid_number');  // every send to that number fails permanently
  *   const { body, signature } = fake.statusWebhook(secret, id, 'delivered');
  */
-export type FailureKind = 'rate_limit' | 'invalid_number' | 'server_error' | 'auth' | 'template_not_approved' | 'media_error';
+export type FailureKind = 'rate_limit' | 'invalid_number' | 'server_error' | 'vague_error' | 'auth' | 'template_not_approved' | 'media_error';
 /** Meta accepts the message but the caller never gets a usable answer. */
 export type LostAnswer = 'dropped' | 'hang' | 'bad_gateway' | 'no_id';
 
@@ -27,7 +27,8 @@ export interface RecordedRequest {
 const FAILURES: Record<FailureKind, { status: number; error: Record<string, unknown>; headers?: Record<string, string> }> = {
   rate_limit: { status: 429, error: { message: '(#130429) Rate limit hit', type: 'OAuthException', code: 130429, fbtrace_id: 'FAKE' }, headers: { 'retry-after': '1' } },
   invalid_number: { status: 400, error: { message: 'Message undeliverable', type: 'OAuthException', code: 131026, error_data: { details: 'Message undeliverable' }, fbtrace_id: 'FAKE' } },
-  server_error: { status: 500, error: { message: 'Internal server error', type: 'OAuthException', code: 131000, fbtrace_id: 'FAKE' } },
+  server_error: { status: 503, error: { message: 'Service unavailable', type: 'OAuthException', code: 131016, fbtrace_id: 'FAKE' } },
+  vague_error: { status: 500, error: { message: 'Something went wrong', type: 'OAuthException', code: 131000, fbtrace_id: 'FAKE' } },
   auth: { status: 401, error: { message: 'Error validating access token', type: 'OAuthException', code: 190, fbtrace_id: 'FAKE' } },
   template_not_approved: { status: 400, error: { message: 'Template is not approved', type: 'OAuthException', code: 132001, fbtrace_id: 'FAKE' } },
   media_error: { status: 400, error: { message: 'Media upload failed', type: 'OAuthException', code: 131053, fbtrace_id: 'FAKE' } },

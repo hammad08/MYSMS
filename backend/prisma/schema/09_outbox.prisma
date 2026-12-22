@@ -1,4 +1,4 @@
-// Mirrors db/migrations/0009_outbox.sql and 0011_outbox_send_marker.sql. Relations are plain uuid columns (the database enforces the composite FKs).
+// Mirrors db/migrations/0009_outbox.sql, 0011_outbox_send_marker.sql and 0012_outbox_unanswered_index.sql. Relations are plain uuid columns (the database enforces the composite FKs).
 // Raw-SQL-only: RLS, triggers (version bump), partial indexes. The worker claims rows with raw SQL (FOR UPDATE SKIP LOCKED).
 
 model WhatsappPlatformConfig {
