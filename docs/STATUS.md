@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 604 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 624 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -20,6 +20,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## In review
 - SN3 diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server.
+- QA1 access tests (`backend/test/security/`) and QA3 end-to-end test (`backend/test/e2e/`): every route called by the wrong school, teacher, gate phone and platform owner; one school from setup to 30 results, STOP reply and retry.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
@@ -35,7 +36,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.
 2. Urdu messages: the term and PASS/FAIL words are sent in Urdu by default (ٹرم 1, کامیاب, ناکام); owner has not confirmed.
 3. CNIC: admins see it masked only; no reveal-once endpoint. Teacher account creation allows temporary password or invite, but the invite email is not actually sent yet (needs a real call in `src/auth`).
-4. `openapi.yaml` is missing fields added by ST1 (restore, opted_in_at, deleted_at), BD2 (updated_by_name, complete, missing_subjects) and the batch-cancel route from BD3.
+4. Settled: every answer of the server is compared with `openapi.yaml` in `npm test` (`backend/test/security/`), and the differences found were fixed in the contract.
 5. Gate accounts are refused `/me`, `/auth/logout` and `/qr/public-key`, so a gate phone cannot check a signature while offline; the server checks every card when it syncs. Decide in the Android gate task whether to open `/qr/public-key` to it.
 6. Publishing or sending Term 3 also locks Terms 1 and 2, and Term 3 must be unpublished before them.
 7. A WhatsApp send whose answer is lost is no longer repeated (migration 0011). It shows as failed with `DELIVERY_UNKNOWN` until Meta's webhook corrects it or an admin retries that one message. The app screens must explain this code.
@@ -45,7 +46,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, the Android app on a device, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
 13. `GET /messages/...` is admin only, so a teacher who sends a diary or notice sees the counts of the send but not the progress of each message.
-14. The answers of `/messages/batches` and `/messages` differ from the contract's `MessageBatch` and `Message`; settle this before AN1 generates the client.
+14. Settled with 4: `/messages` and `/messages/batches` are described as the server answers them (`Message`, `MessageBatchSummary`).
 
 ## Pilot scope
 Pilot needs: students, marks and results, attendance and QR, diary, notices, send results. Deferred: Excel import, notice approval and CNIC family dedupe, usage counters, Super Admin screens, year rollover.

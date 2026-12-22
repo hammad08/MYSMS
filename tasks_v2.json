@@ -295,7 +295,7 @@
    "est_hours": 8,
    "needs_emulator": false,
    "acceptance": "Zero cross-school reads or writes across all routes",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {
@@ -326,7 +326,7 @@
    "est_hours": 8,
    "needs_emulator": false,
    "acceptance": "Message counts exactly match expected; no duplicate sends",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {
