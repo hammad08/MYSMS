@@ -34,6 +34,8 @@ const schema = z.object({
   SUPABASE_URL: z.string().url(),
   SUPABASE_ANON_KEY: z.string().min(20),
   SUPABASE_SERVICE_KEY: z.string().min(20),
+  /** Private Storage bucket for generated PDFs. */
+  SUPABASE_PDF_BUCKET: z.string().regex(/^[a-z0-9][a-z0-9._-]{1,62}$/).default('school-pdfs'),
   SUPABASE_JWT_SECRET: z.string().min(32).optional(),
   SUPABASE_JWKS_URL: z.string().url().optional(),
   SUPABASE_JWT_AUD: z.string().default('authenticated'),
@@ -67,7 +69,7 @@ export interface AppConfig {
   version: string;
   logLevel: 'error' | 'warn' | 'log' | 'debug' | 'verbose';
   db: { url: string; poolMax: number; txTimeoutMs: number; setRole?: string };
-  supabase: { url: string; anonKey: string; serviceKey: string };
+  supabase: { url: string; anonKey: string; serviceKey: string; pdfBucket: string };
   jwt: { secret?: string; jwksUrl?: string; audience: string; issuer: string; clockToleranceS: number };
   fieldEnc: { active: KeySpec; previous: KeySpec[] };
   hashKey: Buffer;
@@ -123,7 +125,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
   return {
     nodeEnv: e.NODE_ENV, isProduction: prod, port: e.PORT, version: e.APP_VERSION, logLevel: e.LOG_LEVEL,
     db: { url: e.DATABASE_URL, poolMax: e.DATABASE_POOL_MAX, txTimeoutMs: e.DB_TX_TIMEOUT_MS, setRole: e.DB_SET_ROLE },
-    supabase: { url: e.SUPABASE_URL.replace(/\/+$/, ''), anonKey: e.SUPABASE_ANON_KEY, serviceKey: e.SUPABASE_SERVICE_KEY },
+    supabase: { url: e.SUPABASE_URL.replace(/\/+$/, ''), anonKey: e.SUPABASE_ANON_KEY, serviceKey: e.SUPABASE_SERVICE_KEY, pdfBucket: e.SUPABASE_PDF_BUCKET },
     jwt: {
       secret: e.SUPABASE_JWT_SECRET, jwksUrl: e.SUPABASE_JWKS_URL, audience: e.SUPABASE_JWT_AUD,
       issuer: e.SUPABASE_JWT_ISSUER ?? `${e.SUPABASE_URL.replace(/\/+$/, '')}/auth/v1`, clockToleranceS: e.JWT_CLOCK_TOLERANCE_S,

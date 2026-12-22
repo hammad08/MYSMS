@@ -16,11 +16,11 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
 
 ## In review
-- QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists) and a storage-bucket name once PDF storage exists.
+- PD1 printed pages (`backend/src/pdf/`): report card, class sheet, diary and notice PDFs in English and Urdu, private storage, clean-up after 7 days. Not run against a real Supabase bucket; the Urdu wording needs a reader's review.
+- QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
 - **BD4** attendance and QR bundle (migrations 0007, 0008)
-- **PD1** PDF layouts and 7-day PDF purge
 - **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
 - After the pilot: ST2 Excel import, UC1 usage counters and platform APIs, YR1 year rollover
 

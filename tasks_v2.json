@@ -180,7 +180,7 @@
    "est_hours": 12,
    "needs_emulator": false,
    "acceptance": "Samples checked by eye; incomplete result refuses to render; purge test",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {

@@ -23,6 +23,7 @@ import { GradingModule } from './grading/grading.module';
 import { ExamsModule } from './exams/exams.module';
 import { MarksModule } from './marks/marks.module';
 import { ResultsModule } from './results/results.module';
+import { PdfModule } from './pdf/pdf.module';
 
 /**
  * Feature modules from later tasks are added to `imports` (the spec in app.module.spec.ts fails if a *.module.ts under src is
@@ -47,6 +48,7 @@ import { ResultsModule } from './results/results.module';
     ExamsModule,
     MarksModule,
     ResultsModule,
+    PdfModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

@@ -8,7 +8,7 @@ You will need a computer with a terminal, `psql` and `pg_dump` (PostgreSQL clien
 
 1. Sign up at supabase.com and create a new project. Choose the region nearest the school. Write the **database password** down in a password manager. You cannot read it again later.
 2. The project gives you three things you use: a **Postgres database**, **Auth** (staff logins) and **Storage** (files).
-3. Storage: create a **private** bucket for generated PDFs (result cards, diary pages). Never make it public. **UNVERIFIED:** the current backend code has no storage upload code and no bucket-name variable in `backend/.env.example` yet, so the bucket name is not configured anywhere. Ask the developer which name the PDF task expects before go-live. The design says stored PDFs are deleted after 7 days (ARCHITECTURE-v2.md).
+3. Storage: create a **private** bucket for generated PDFs (result cards, diary pages). Never make it public. Name it `school-pdfs`, or set `SUPABASE_PDF_BUCKET` to the name you chose. The API deletes files after 7 days by itself. **UNVERIFIED:** the storage code has only been tested against a stand-in, not a real Supabase project.
 4. Find the keys in the dashboard (look under the project's API / Settings area; **check the current Supabase dashboard**). Copy these:
 
 | Value | Goes into | Secret? |
@@ -179,7 +179,7 @@ Confirm the counts look right, then delete the test database. A backup you have 
 - [ ] Domain, HTTPS via Caddy, `TRUST_PROXY=1`; port 3000 closed to the internet
 - [ ] `curl https://YOUR-DOMAIN/health` answers
 - [ ] First school and admin created (needs BD1 script); admin can log in from the app
-- [ ] PDF storage bucket private and confirmed with the developer
+- [ ] PDF storage bucket private and named as in `SUPABASE_PDF_BUCKET`
 - [ ] WhatsApp: Meta business verified, templates approved, webhook verified, a test message received (`docs/meta/pilot-checklist.md`)
 - [ ] Test with a second dummy school: its admin sees none of the first school's students
 - [ ] Daily `pg_dump` scheduled and copied off the server
