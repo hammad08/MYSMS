@@ -115,8 +115,18 @@ export class ResultsService {
       throw incompleteResults(`${r.result.student.name} has no result for term ${termNo} yet: ${r.result.missing_subjects.join(', ') || 'marks are missing'}`,
         r.result.missing_subjects.map((s) => ({ enrollment_id: r.enrollmentId, student_id: studentId, student_name: r.result.student.name, class_subject_id: '', subject_name: s })));
     }
-    const scheme = { id: r.scheme.id, pass_mark: r.scheme.passMark, bands: r.scheme.bands.map((b) => ({ grade: b.grade, min_pct: b.min.toFixed(2), max_pct: b.max.toFixed(2), is_fail: b.is_fail })) };
-    return { ...r.result, complete: true, percentage: r.result.percentage, outcome: r.result.outcome, scheme, class_id: r.classId, enrollment_id: r.enrollmentId };
+    return this.final(r.result, r.result.percentage, r.result.outcome, r.scheme, r.classId, r.enrollmentId);
+  }
+
+  private final(r: StudentResultView, percentage: string, outcome: 'PASS' | 'FAIL', s: LoadedScheme, classId: string, enrollmentId: string): FinalResult {
+    const scheme = { id: s.id, pass_mark: s.passMark, bands: s.bands.map((b) => ({ grade: b.grade, min_pct: b.min.toFixed(2), max_pct: b.max.toFixed(2), is_fail: b.is_fail })) };
+    return { ...r, complete: true, percentage, outcome, scheme, class_id: classId, enrollment_id: enrollmentId };
+  }
+
+  /** The complete results of a computed section, for sending a whole section without computing it once per child. Incomplete ones are left out. */
+  finalsOf(c: SectionComputation): FinalResult[] {
+    const enrollments = new Map(c.sec.students.map((s) => [s.studentId, s.enrollmentId]));
+    return c.students.flatMap((r) => (r.complete && r.percentage !== null && r.outcome !== null ? [this.final(r, r.percentage, r.outcome, c.scheme, c.sec.classId, enrollments.get(r.student.id)!)] : []));
   }
 
   /** Same without the guard: `result.complete` says whether it is final. Do not send or print a result whose `complete` is false. */

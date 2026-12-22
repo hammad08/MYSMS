@@ -18,10 +18,11 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## In review
 - BD4 attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections.
+- SN1 send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, corrected results as new messages. Tested with 30 children against a fake Meta server, not the real one.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
-- SN1 send results, SN3 diary and notices
+- SN3 diary and notices
 - **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
 - After the pilot: ST2 Excel import, UC1 usage counters and platform APIs, YR1 year rollover
 

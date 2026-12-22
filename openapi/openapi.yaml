@@ -9573,6 +9573,7 @@ components:
             type: string
             enum:
             - incomplete_marks
+            - section_incomplete
             - no_consent
             - invalid_number
             - opted_out_stop

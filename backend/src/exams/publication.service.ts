@@ -78,7 +78,11 @@ export class PublicationService {
       const now = new Date();
       await db.resultPublication.update({ where: { id: cur.id }, data: { status: 'superseded', unpublishedAt: now, unpublishedBy: actor.id, unpublishedByName: actor.name, unpublishReason: reason.trim() } });
       const next = await db.resultPublication.create({ data: { schoolId, sectionId, termNo, version: cur.version + 1, status: 'draft' } });
-      await this.audit.log('results.unpublish', 'result_publication', cur.id, { before: { status: 'published', version: cur.version }, after: { status: 'draft', version: next.version, section_id: sectionId, term_no: termNo }, reason: reason.trim() });
+      // Reports still waiting to go out carry the old marks. The worker re-checks the status before each send, so these never leave.
+      const withdrawn = await db.$executeRaw`UPDATE messages m SET status = 'cancelled', error_code = 'RESULT_WITHDRAWN' FROM message_batches b
+        WHERE b.school_id = m.school_id AND b.id = m.batch_id AND m.kind = 'result' AND m.status = 'pending' AND m.send_started_at IS NULL
+          AND b.ref->>'section_id' = ${sectionId} AND b.ref->>'term_no' = ${String(termNo)}`;
+      await this.audit.log('results.unpublish', 'result_publication', cur.id, { before: { status: 'published', version: cur.version }, after: { status: 'draft', version: next.version, section_id: sectionId, term_no: termNo, messages_cancelled: withdrawn }, reason: reason.trim() });
       return this.view(next, (await this.completeness(db, sectionId, termNo)).missing.length === 0);
     });
   }

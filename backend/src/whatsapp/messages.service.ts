@@ -84,9 +84,13 @@ export class MessagesService {
 
   /** Puts a failed message back in the queue with the guardian's CURRENT number (the usual fix is a corrected number). */
   private async retryOne(db: Tx, id: string): Promise<{ ok: true } | { ok: false; reason: string }> {
-    const cur = (await db.$queryRawUnsafe<{ status: string; guardian_id: string | null }[]>(`SELECT status, guardian_id FROM messages WHERE id = $1::uuid FOR UPDATE`, id))[0];
+    const cur = (await db.$queryRawUnsafe<{ status: string; guardian_id: string | null; withdrawn: boolean }[]>(
+      `SELECT m.status, m.guardian_id, (m.kind = 'result' AND b.ref ? 'version' AND NOT EXISTS (
+          SELECT 1 FROM result_publications p WHERE p.section_id::text = b.ref->>'section_id' AND p.term_no::text = b.ref->>'term_no' AND p.version::text = b.ref->>'version' AND p.status = 'published')) AS withdrawn
+       FROM messages m JOIN message_batches b ON b.school_id = m.school_id AND b.id = m.batch_id WHERE m.id = $1::uuid FOR UPDATE OF m`, id))[0];
     if (!cur) throw ApiError.notFound('Message not found');
     if (cur.status !== 'failed') return { ok: false, reason: `Only a failed message can be retried (this one is ${cur.status})` };
+    if (cur.withdrawn) return { ok: false, reason: 'These results were unpublished after this message was made. Send the results again instead' };
     const g = cur.guardian_id
       ? (await db.$queryRawUnsafe<{ number: string; opted: boolean }[]>(`SELECT whatsapp_number AS number, whatsapp_opt_in AS opted FROM guardians WHERE id = $1::uuid AND deleted_at IS NULL`, cur.guardian_id))[0]
       : undefined;

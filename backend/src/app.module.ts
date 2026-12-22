@@ -27,6 +27,7 @@ import { PdfModule } from './pdf/pdf.module';
 import { QrModule } from './qr/qr.module';
 import { CardsModule } from './cards/cards.module';
 import { AttendanceModule } from './attendance/attendance.module';
+import { ResultSendingModule } from './messages/results/result-sending.module';
 import { AttendanceReportsModule } from './attendance-reports/reports.module';
 
 /**
@@ -57,6 +58,7 @@ import { AttendanceReportsModule } from './attendance-reports/reports.module';
     CardsModule,
     AttendanceModule,
     AttendanceReportsModule,
+    ResultSendingModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
