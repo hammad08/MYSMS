@@ -34,10 +34,12 @@ export function layoutCards(fonts: PdfTextFonts, d: CardSheetInput): Canvas {
       col += run;
     }
 
-    const tx = qx + QR + 6, tw = x + w - 12 - tx, line = d.lang === 'ur' ? 29 : 24;
+    const tx = qx + QR + 6, tw = x + w - 12 - tx;
     let names = c.wrap(card.name, 19, true, tw), size = 19;
     while (names.length > 3 && size > 12) { size -= 1; names = c.wrap(card.name, size, true, tw); }
     const facts = [L.cardClass(d.className, d.sectionName), ...(card.rollNo === null ? [] : [`${L.rollShort} ${card.rollNo}`]), card.admissionNo];
+    const lines = names.length + facts.length, room = h - HEAD - 14; // a long name closes the lines up instead of running over the edge
+    const line = Math.min(d.lang === 'ur' ? 29 : 24, room / lines);
     let ty = y + HEAD + (h - HEAD - (names.length + facts.length) * line) / 2;
     names.forEach((n) => { c.text(n, tx, ty + baseline(line, size), tw, { size, bold: true }); ty += line; });
     facts.forEach((f) => { fitted(c, f, tx, ty + baseline(line, 16), tw, 16, false, INK); ty += line; });

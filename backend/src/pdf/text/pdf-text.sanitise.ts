@@ -63,5 +63,7 @@ export function sanitiseForPdf(input: unknown, canEncode: CanEncode = latinOrAra
  * A plain range such as 24-25 is left alone, because an Urdu reader reads it from the right.
  */
 const D = '[0-9\\u0660-\\u0669\\u06F0-\\u06F9]';
-const TYPED_NUMBER = new RegExp(`(?<!${D}|[-+])(?:(?:\\+|[0\\u0660\\u06F0])${D}(?:[ -]?${D}){7,13}|${D}+(?:-${D}+){2,})(?!${D}|-)`, 'g');
+/** A Pakistani mobile number in its usual groupings. Tried first, so two numbers with only a space between them stay two. */
+const MOBILE = `(?:\\+92|0092|[0\\u0660\\u06F0])[ -]?[3\\u0663\\u06F3]${D}{2}[ -]?${D}{3}[ -]?${D}{4}`;
+const TYPED_NUMBER = new RegExp(`(?<!${D}|[-+])(?:${MOBILE}|(?:\\+|[0\\u0660\\u06F0])${D}(?:[ -]?${D}){7,13}|${D}+(?:-${D}+){2,})(?!${D}|-)`, 'g');
 export const keepNumberOrder = (text: string): string => text.replace(TYPED_NUMBER, (n) => isolate(n));

@@ -23,6 +23,14 @@ describe('student cards', () => {
     expect(texts(sheet(1))).toEqual(expect.arrayContaining(['Al-Noor Public School', 'Ayesha Khan', 'Class 5-A', 'Roll 1', '2026-1']));
   });
   it('mirrors the card for Urdu but never the QR code', () => { expect(dark(sheet(1, 'ur'))).toEqual(dark(sheet(1, 'en'))); });
+  it('keeps a three-line name, class, roll and admission number inside the card', () => {
+    for (const c of [sheet(1, 'ur', 'محمد عبدالرحمن صدیقی القریشی خان بہادر شاہ'), sheet(1, 'en', 'Muhammad Abdur Rahman Siddiqui Al-Qureshi Khan')]) {
+      const border = c.pages[0].find((o) => o.k === 'rect')!;
+      const text = c.pages[0].flatMap((o) => (o.k === 'text' ? [o.y] : []));
+      expect(text.length).toBeGreaterThanOrEqual(7); // school, three name lines, class, roll, admission number
+      expect(Math.max(...text)).toBeLessThan(border.y + (border.k === 'rect' ? border.h : 0) - 8);
+    }
+  });
   it('keeps everything on the page, with long names too', () => {
     for (const c of [sheet(8), sheet(8, 'ur', 'محمد عبدالرحمن صدیقی'), sheet(8, 'en', 'Muhammad Abdur Rahman Siddiqui Al-Qureshi Khan')]) for (const o of c.pages.flat()) {
       const w = o.k === 'text' ? fonts.width(o.text, o.size, o.bold) : o.w;

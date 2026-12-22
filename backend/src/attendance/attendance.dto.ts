@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, registerDecorator, ValidateNested,
+  ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, registerDecorator, ValidateNested,
 } from 'class-validator';
 import { PaginationQuery } from '../common/http/pagination';
 import { trimmed } from '../staff/dto.helpers';
@@ -45,7 +45,8 @@ const sameStudent = (e: { student_id?: string }) => e?.student_id;
 export class ManualDto {
   @IsUUID() section_id!: string;
   @IsDay() date!: string;
-  @IsArray() @ArrayMaxSize(MAX_SECTION) @ArrayUnique(sameStudent, { message: 'a student may appear only once' }) @ValidateNested({ each: true }) @Type(() => ManualItemDto) entries!: ManualItemDto[];
+  /** Never empty: saving marks the day as taken. When every child was scanned, use review/confirm. */
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(MAX_SECTION) @ArrayUnique(sameStudent, { message: 'a student may appear only once' }) @ValidateNested({ each: true }) @Type(() => ManualItemDto) entries!: ManualItemDto[];
 }
 
 export class SyncItemDto {

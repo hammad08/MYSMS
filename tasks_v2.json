@@ -165,7 +165,7 @@
    "est_hours": 24,
    "needs_emulator": false,
    "acceptance": "First entry kept and admin edit wins; forged or old QR rejected; leave excluded from percentage; Urdu cards joined and right to left",
-   "status": "review",
+   "status": "done",
    "assignee": null
   },
   {
@@ -197,7 +197,7 @@
    "est_hours": 10,
    "needs_emulator": false,
    "acceptance": "30-student class test: each message holds only its own child; siblings get separate messages; skipped and failed listed with reasons",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {

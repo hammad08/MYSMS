@@ -3874,7 +3874,7 @@ paths:
       summary: Unlock a published term (audited, reason required)
       tags:
       - Exams
-      description: A later publish creates a new version; it is not treated as a duplicate send.
+      description: Messages that have not reached a parent are cancelled. After publishing again only children whose result changed are sent a new message. 409 for Term 1 or 2 while Term 3 is published, because Term 3 adds them up.
       x-roles:
       - admin
       requestBody:
@@ -3898,6 +3898,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '403':
           description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (duplicate, locked or state)
           content:
             application/json:
               schema:
@@ -8933,6 +8939,7 @@ components:
           format: date
         entries:
           type: array
+          minItems: 1
           items:
             $ref: '#/components/schemas/ManualItem'
       additionalProperties: false
@@ -9069,10 +9076,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AttendanceEntry'
+        unmarked:
+          type: integer
+          description: Children of the section still without an entry for the day.
       additionalProperties: false
       required:
       - saved
       - duplicates
+      - unmarked
     CorrectionRequest:
       type: object
       properties:
@@ -9106,9 +9117,13 @@ components:
               student:
                 $ref: '#/components/schemas/StudentSummary'
               proposed_status:
-                type: string
+                description: What confirm saves when no decision is sent. Null for a child who joined after a saved day; staff must choose.
+                type:
+                - string
+                - 'null'
                 enum:
                 - absent
+                - null
             additionalProperties: false
             required:
             - student
@@ -9151,7 +9166,7 @@ components:
       - section_id
       - date
       - decisions
-      description: Teacher confirms unscanned students (default absent, or late/leave).
+      description: Teacher confirms unscanned students. Children without a decision get their proposed_status.
     AttendanceConflict:
       type: object
       properties:
@@ -9277,6 +9292,9 @@ components:
                 type: integer
               leave:
                 type: integer
+              unmarked:
+                type: integer
+                description: Saved days since the child joined without an entry. Not in the percentage.
               percentage:
                 oneOf:
                 - $ref: '#/components/schemas/Decimal'
@@ -9290,6 +9308,7 @@ components:
             - absent
             - late
             - leave
+            - unmarked
             - percentage
       additionalProperties: false
       required:
@@ -9573,13 +9592,22 @@ components:
             type: string
             enum:
             - incomplete_marks
+            - section_incomplete
             - no_consent
             - invalid_number
             - opted_out_stop
+            - already_sent
         last_status:
           oneOf:
           - $ref: '#/components/schemas/MessageStatus'
           - type: 'null'
+        previous_send:
+          type: string
+          enum:
+          - none
+          - same
+          - different
+          description: What the parent was last told about this term, compared with the result now. last_status and last_message_id are that message, whatever version it came from.
         last_message_id:
           type:
           - string
@@ -9599,6 +9627,7 @@ components:
       - blockers
       - last_status
       - last_message_id
+      - previous_send
     ResultSendPreview:
       type: object
       properties:
@@ -9624,6 +9653,9 @@ components:
               type: integer
             blocked:
               type: integer
+            already_sent:
+              type: integer
+              description: Parents who already have exactly this result; part of blocked.
             en:
               type: integer
             ur:
@@ -9633,6 +9665,7 @@ components:
           - total
           - selectable
           - blocked
+          - already_sent
           - en
           - ur
       additionalProperties: false

@@ -32,6 +32,11 @@ export type SkipReason = 'NO_NUMBER' | 'INVALID_NUMBER' | 'OPTED_OUT' | 'NO_CONS
 export interface EnqueueItemResult { student_id: string; status: EnqueueStatus; message_id: string | null; reason?: SkipReason }
 export interface EnqueueResult { batch_id: string; queued: number; skipped: number; duplicates: number; items: EnqueueItemResult[] }
 
+export interface ExistingMessage { status: string; errorCode: string | null; sendStartedAt: Date | null }
+/** True when sending with a key that already has this message puts it on the queue again; otherwise the send counts as a duplicate. */
+export const isRevivable = (m: ExistingMessage): boolean =>
+  !m.sendStartedAt && (m.status === 'skipped' || m.status === 'cancelled' || (m.status === 'failed' && m.errorCode === 'MEDIA_ERROR'));
+
 const E164 = /^\+[1-9][0-9]{7,14}$/;
 
 /**
@@ -43,7 +48,8 @@ const E164 = /^\+[1-9][0-9]{7,14}$/;
  * the reason, never a send), and the idempotency key (an existing message is never created twice and is reported as
  * `duplicate`). A previously `skipped` or `cancelled` message with the same key is revived once the parent can be messaged.
  * A cancelled message whose send had already started is not revived: the parent may have it.
- * A `failed` message is not revived here; it waits for a manual retry.
+ * A `failed` message is not revived here; it waits for a manual retry. The one exception is MEDIA_ERROR: its PDF could not be
+ * read, so nothing reached Meta, and only a new send brings a new PDF.
  */
 @Injectable()
 export class EnqueueService {
@@ -110,8 +116,8 @@ export class EnqueueService {
     if (ins.length) return skip ? { student_id: it.studentId, status: 'skipped', message_id: ins[0].id, reason: skip } : { student_id: it.studentId, status: 'queued', message_id: ins[0].id };
 
     // Key already used: look at what is there.
-    const ex = (await db.$queryRawUnsafe<{ id: string; status: string; started: boolean }[]>(`SELECT id, status, send_started_at IS NOT NULL AS started FROM messages WHERE school_id = $1::uuid AND idempotency_key = $2 FOR UPDATE`, schoolId, it.idempotencyKey))[0];
-    if (ex && !ex.started && (ex.status === 'skipped' || ex.status === 'cancelled')) {
+    const ex = (await db.$queryRawUnsafe<({ id: string } & ExistingMessage)[]>(`SELECT id, status, error_code AS "errorCode", send_started_at AS "sendStartedAt" FROM messages WHERE school_id = $1::uuid AND idempotency_key = $2 FOR UPDATE`, schoolId, it.idempotencyKey))[0];
+    if (ex && isRevivable(ex)) {
       if (skip) return { student_id: it.studentId, status: 'skipped', message_id: ex.id, reason: skip };
       await db.$executeRawUnsafe(
         `UPDATE messages SET status = 'pending', batch_id = $2::uuid, guardian_id = $3::uuid, recipient_e164 = $4, language = $5, template_name = $6, variables = $7::jsonb,

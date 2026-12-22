@@ -3,7 +3,7 @@ import type { Tx } from '../tenancy/prisma-client';
 import { D, Dec } from './decimal';
 import type { MissingCell } from './errors';
 
-export interface StudentRow { enrollmentId: string; studentId: string; admissionNo: string; name: string; rollNo: number | null; whatsappNumber: string | null; whatsappOptIn: boolean }
+export interface StudentRow { enrollmentId: string; enrolledAt: Date; studentId: string; admissionNo: string; name: string; rollNo: number | null; whatsappNumber: string | null; whatsappOptIn: boolean }
 export interface SubjectRow { classSubjectId: string; subjectId: string; name: string }
 export interface SectionData {
   sectionId: string; sectionName: string; classId: string; className: string; academicYearId: string; yearName: string;
@@ -24,7 +24,7 @@ export async function loadSection(db: Tx, sectionId: string): Promise<SectionDat
   enrollments.sort((a, b) => (a.rollNo ?? Infinity) - (b.rollNo ?? Infinity) || a.student.name.localeCompare(b.student.name) || a.id.localeCompare(b.id));
   return {
     sectionId, sectionName: sec.name, classId: sec.classId, className: sec.class.name, academicYearId: sec.class.academicYearId, yearName: sec.class.academicYear.name,
-    students: enrollments.map((e) => ({ enrollmentId: e.id, studentId: e.studentId, admissionNo: e.student.admissionNo, name: e.student.name, rollNo: e.rollNo, whatsappNumber: e.student.whatsappNumber, whatsappOptIn: e.student.whatsappOptIn })),
+    students: enrollments.map((e) => ({ enrollmentId: e.id, enrolledAt: e.createdAt, studentId: e.studentId, admissionNo: e.student.admissionNo, name: e.student.name, rollNo: e.rollNo, whatsappNumber: e.student.whatsappNumber, whatsappOptIn: e.student.whatsappOptIn })),
     subjects: subjects.map((c) => ({ classSubjectId: c.id, subjectId: c.subjectId, name: c.subject.name })),
   };
 }
