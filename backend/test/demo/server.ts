@@ -1,7 +1,7 @@
 /**
  * The real API on http://localhost:3000 with a made-up school, for working on the Android app without Supabase or WhatsApp:
  * an in-memory database, stand-ins for sign-in and for Meta. Everything is gone when it stops. Never deploy this.
- *   npm run demo            (PORT=... to change the port)
+ *   npm run demo            (PORT=... to change the port, HOST=127.0.0.1 to answer this computer only)
  */
 import { writeFileSync } from 'fs';
 import { randomUUID } from 'crypto';
@@ -18,7 +18,7 @@ async function main() {
   const meta = await FakeMeta.start();
   process.env.WHATSAPP_GRAPH_BASE_URL = meta.url;
   const t = await createApiTestApp(Number(process.env.DEMO_DB_PORT ?? 54790), { env: { THROTTLE_DEFAULT_LIMIT: '100000' } });
-  await t.app.listen(PORT, '0.0.0.0');
+  await t.app.listen(PORT, process.env.HOST ?? '0.0.0.0');
   const call = async (token: string | null, method: string, path: string, body?: object) => {
     const r = await fetch(`http://127.0.0.1:${PORT}/api/v1${path}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
     const json: any = r.status === 204 ? null : await r.json();
