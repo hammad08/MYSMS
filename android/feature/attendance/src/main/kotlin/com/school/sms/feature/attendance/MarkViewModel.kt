@@ -7,9 +7,11 @@ import androidx.lifecycle.viewModelScope
 import com.school.sms.core.database.AttendanceStore
 import com.school.sms.core.database.Child
 import com.school.sms.core.database.ClassDay
+import com.school.sms.core.database.ScanAnswer
 import com.school.sms.core.database.SectionRow
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
+import com.school.sms.core.network.api.AttendanceSource
 import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.ui.SchoolTime
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,12 +21,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.Instant
 import java.time.LocalDate
 import javax.inject.Inject
 import com.school.sms.core.ui.R as UiR
 
-data class MarkRow(val child: Child, val choice: AttendanceStatus)
+/** [open]: no entry and no mark yet, so a card is still expected while scanning. */
+data class MarkRow(val child: Child, val choice: AttendanceStatus, val open: Boolean = false)
 
 sealed interface SaveState {
     data object NotSaved : SaveState
@@ -45,16 +50,19 @@ data class MarkUiState(
     val touched: Boolean = false,
     val dayOff: Boolean = false,
     val busy: Boolean = false,
+    val scanning: Boolean = false,
+    val canScan: Boolean = false,
+    val lastScan: ScanAnswer? = null,
     /** Number of entries that the school already has and that would change; the reason is asked while this is above zero. */
     val askReasonFor: Int = 0,
     @StringRes val message: Int? = null,
     @StringRes val empty: Int? = null,
 )
 
-/** What a child is shown as before staff touch anything. */
-internal fun proposed(child: Child, day: ClassDay): AttendanceStatus = child.waiting?.status ?: child.known?.status
+/** What a child is shown as before staff touch anything. [scanned]: staff scanned cards for this class just now. */
+internal fun proposed(child: Child, day: ClassDay, scanned: Boolean = false): AttendanceStatus = child.waiting?.status ?: child.known?.status
     // Cards were scanned but the day is not saved: who was not scanned did not come.
-    ?: if (!day.saved && day.children.any { it.known != null }) AttendanceStatus.ABSENT else AttendanceStatus.PRESENT
+    ?: if (!day.saved && (scanned || day.children.any { it.known != null || it.waiting?.source == AttendanceSource.QR })) AttendanceStatus.ABSENT else AttendanceStatus.PRESENT
 
 internal fun isKept(row: MarkRow): Boolean = with(row.child) {
     if (waiting != null) waiting!!.problem == null && waiting!!.status == row.choice else known?.status == row.choice
@@ -62,9 +70,11 @@ internal fun isKept(row: MarkRow): Boolean = with(row.child) {
 
 internal fun saveState(rows: List<MarkRow>, day: ClassDay): SaveState {
     val waiting = rows.mapNotNull { it.child.waiting }.filter { it.problem == null }
+    // Scanned cards are kept at once, but the day is taken only when staff save it.
+    val byHand = waiting.filter { it.source == AttendanceSource.MANUAL }
     return when {
-        rows.isEmpty() || (!day.saved && waiting.isEmpty()) || !rows.all(::isKept) -> SaveState.NotSaved
-        waiting.isNotEmpty() -> SaveState.OnPhone(waiting.maxOf { Instant.parse(it.recordedAt) }.toString())
+        rows.isEmpty() || (!day.saved && day.saving == null && byHand.isEmpty()) || !rows.all(::isKept) -> SaveState.NotSaved
+        day.saving != null || waiting.isNotEmpty() -> SaveState.OnPhone(day.saving ?: byHand.ifEmpty { waiting }.maxOf { Instant.parse(it.recordedAt) }.toString())
         else -> SaveState.OnServer(rows.mapNotNull { it.child.known }.maxOf { Instant.parse(it.markedAt) }.toString())
     }
 }
@@ -80,6 +90,14 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
     private var marks: Map<String, AttendanceStatus>
         get() = saved.get<HashMap<String, String>>(MARKS).orEmpty().mapValues { (_, v) -> AttendanceStatus.valueOf(v) }
         set(value) { saved[MARKS] = HashMap(value.mapValues { it.value.name }) }
+
+    private val cards = Mutex()
+    private var scanning: Boolean
+        get() = saved[SCANNING] ?: false
+        set(value) { saved[SCANNING] = value }
+    private var scanned: Boolean
+        get() = saved[SCANNED] ?: false
+        set(value) { saved[SCANNED] = value }
 
     init {
         viewModelScope.launch {
@@ -105,11 +123,16 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
     fun open(section: SectionRow, date: LocalDate) = open(section, date, keepMarks = false)
 
     private fun open(section: SectionRow, date: LocalDate, keepMarks: Boolean) {
-        if (!keepMarks) marks = emptyMap()
+        val today = date == SchoolTime.today()
+        if (!today) scanning = false
+        if (!keepMarks) {
+            marks = emptyMap()
+            scanned = scanning
+        }
         saved[SECTION] = section.sectionId
         saved[DATE] = date.toString()
         day = null
-        _state.update { MarkUiState(sections = it.sections, section = section, date = date) }
+        _state.update { MarkUiState(sections = it.sections, section = section, date = date, scanning = scanning, canScan = today) }
         loading?.cancel()
         loading = viewModelScope.launch {
             show(section, date) // what the phone knows comes at once
@@ -142,8 +165,40 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
     private fun render() {
         val d = day ?: return
         val m = marks
-        val rows = d.children.map { MarkRow(it, m[it.studentId] ?: proposed(it, d)) }
-        _state.update { it.copy(rows = rows, touched = m.isNotEmpty(), save = saveState(rows, d)) }
+        val rows = d.children.map { MarkRow(it, m[it.studentId] ?: proposed(it, d, scanned), open = it.known == null && (it.waiting == null || it.waiting!!.problem != null) && it.studentId !in m) }
+        val save = saveState(rows, d)
+        _state.update { it.copy(rows = rows, touched = m.isNotEmpty() || (scanned && save == SaveState.NotSaved), save = save) }
+    }
+
+    /** For the screen that opens with the camera. Only the first time: after going back to the list the camera stays off. */
+    fun startScanning() {
+        if (saved.get<Boolean>(SCANNING) == null) scan(true)
+    }
+
+    fun scan(on: Boolean) {
+        scanning = on
+        if (on) scanned = true
+        _state.update { it.copy(scanning = on, lastScan = null) }
+        render()
+    }
+
+    /** Cards are handled one after the other, in the order in which the camera saw them. */
+    fun card(text: String) {
+        val section = _state.value.section ?: return
+        if (_state.value.dayOff || !_state.value.canScan) return
+        viewModelScope.launch {
+            cards.withLock {
+                val answer = store.scan(text, section.sectionId, _state.value.date.toString(), Instant.now())
+                show(section, _state.value.date)
+                if (_state.value.section == section) _state.update { it.copy(lastScan = answer) }
+            }
+        }
+    }
+
+    /** The child is here but forgot the card. Saved with the rest of the class. */
+    fun present(studentId: String) {
+        marks = marks + (studentId to AttendanceStatus.PRESENT)
+        render()
     }
 
     /** Tapping the status that is on takes it off: present again. */
@@ -173,10 +228,8 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
             val date = s.date.toString()
             // Back to what the school already has: the other entry on this phone is no longer wanted.
             s.rows.filter { !isKept(it) && it.child.known?.status == it.choice }.forEach { r -> r.child.waiting?.let { store.dismiss(it) } }
-            var fresh = s.rows.filter { it.child.known == null && !isKept(it) }
-            // Everyone was scanned: one entry that repeats what is known tells the server that the day is saved.
-            if (fresh.isEmpty() && day?.saved == false && s.rows.none { it.child.waiting?.problem == null && it.child.waiting != null }) fresh = (s.rows - changes.toSet()).take(1)
-            if (fresh.isNotEmpty()) store.save(section.sectionId, date, fresh.associate { it.child to it.choice }, Instant.now())
+            val fresh = s.rows.filter { it.child.known == null && !isKept(it) }
+            store.save(section.sectionId, date, fresh.associate { it.child to it.choice }, Instant.now())
             marks = marks.filterKeys { id -> changes.any { it.child.studentId == id } }
 
             var failure: ApiFailure? = null
@@ -201,5 +254,7 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
         const val MARKS = "marks"
         const val SECTION = "section"
         const val DATE = "date"
+        const val SCANNING = "scanning"
+        const val SCANNED = "scanned"
     }
 }

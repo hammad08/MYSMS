@@ -15,6 +15,10 @@ import com.school.sms.core.network.api.AttendanceStatus.PRESENT
 import com.school.sms.core.network.api.Language
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.Role
+import com.school.sms.core.network.api.ReviewList
+import com.school.sms.core.network.api.ScanRequest
+import com.school.sms.core.network.api.ScanResult
+import com.school.sms.core.network.api.ScanResultResult
 import com.school.sms.core.network.api.SyncItem
 import com.school.sms.core.network.api.SyncRequest
 import com.school.sms.core.network.api.SyncResult
@@ -40,8 +44,16 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import retrofit2.HttpException
 import retrofit2.Response
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import java.io.File
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.time.Instant
+import java.util.Base64
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class)
@@ -73,7 +85,7 @@ class AttendanceStoreTest {
                 val have = stored[i.studentId]
                 when {
                     i.studentId in refuse -> conflict += SyncResultConflict(i.clientUuid, null, i.status, refuse.getValue(i.studentId))
-                    have == null -> { stored[i.studentId] = i; accepted += SyncResultAccepted(i.clientUuid, "entry-${i.studentId}") }
+                    have == null -> { stored[i.studentId] = if (i.source == AttendanceSource.QR) i.copy(status = LATE) else i; accepted += SyncResultAccepted(i.clientUuid, "entry-${i.studentId}") }
                     have.clientUuid == i.clientUuid -> duplicate += SyncResultDuplicate(i.clientUuid, "entry-${i.studentId}", SyncResultDuplicateReason.SAME_CLIENT_UUID)
                     have.status == i.status -> duplicate += SyncResultDuplicate(i.clientUuid, "entry-${i.studentId}", SyncResultDuplicateReason.ALREADY_MARKED)
                     else -> conflict += SyncResultConflict(i.clientUuid, entry(i.studentId, have.status), i.status, "different_status")
@@ -82,12 +94,26 @@ class AttendanceStoreTest {
             after()
             SyncResult(accepted, duplicate, conflict)
         }
+        coEvery { scanAttendance(any()) } coAnswers {
+            val r = firstArg<ScanRequest>()
+            before()
+            val child = Card.read(r.token)!!.studentId
+            val have = stored[child]
+            if (have == null) stored[child] = SyncItem(r.clientUuid, child, r.sectionId, r.date, LATE, AttendanceSource.QR, r.scannedAt)
+            after()
+            ScanResult(if (have == null) ScanResultResult.MARKED else ScanResultResult.ALREADY_MARKED, null, entry(child, stored[child]!!.status), null, null)
+        }
+        // The server works out from the time of a scan that the child was late.
+        coEvery { getAttendanceReview(SECTION, DAY) } coAnswers {
+            before()
+            ReviewList(SECTION, DAY, stored.values.map { entry(it.studentId, it.status) }, emptyList(), requests.flatten().any { it.source == AttendanceSource.MANUAL })
+        }
     }
     private var store = newStore()
 
     private fun newStore() = AttendanceStore(db.attendance(), api, session, { scheduled++ }, DeviceId("phone"))
     private fun signIn(to: SessionStore, user: String) =
-        to.signIn(TokenPair("a", "r", TokenPairTokenType.BEARER, 1, Me(user, user, null, Role.TEACHER, "s", "S", Language.EN, emptyList(), emptyList())))
+        to.signIn(TokenPair("a", "r", TokenPairTokenType.BEARER, 1, Me(user, user, null, if (user == "gate") Role.GATE else Role.TEACHER, SCHOOL, "S", Language.EN, emptyList(), emptyList())))
     private fun entry(student: String, status: AttendanceStatus) =
         AttendanceEntry("entry-$student", "e", student, student, 1, DAY, status, AttendanceSource.QR, "2026-12-22T03:00:00Z", "x", "Omar", null, false, null)
     private suspend fun roster(vararg names: String) = db.attendance().replaceDay("nadia", SECTION, DAY, names.mapIndexed { i, n -> RosterRow("nadia", SECTION, n, i, i + 1, n) }, emptyList(), false)
@@ -199,7 +225,113 @@ class AttendanceStoreTest {
         assertEquals(ABSENT, stored["ali"]!!.status)
     }
 
+    private fun card(student: String, school: String = SCHOOL): String {
+        val b = ByteBuffer.allocate(37).put(2)
+        for (id in listOf(school, student)) UUID.fromString(id).let { b.putLong(it.mostSignificantBits).putLong(it.leastSignificantBits) }
+        return "SMS2." + Base64.getUrlEncoder().withoutPadding().encodeToString(b.putInt(1).array()) + ".c2ln"
+    }
+    private suspend fun scan(text: String, section: String? = SECTION) = store.scan(text, section, DAY, Instant.parse("2026-12-22T03:05:00Z"))
+
+    @Test fun `a card is read, anything else is not`() {
+        assertEquals(Card(SCHOOL, ALI), Card.read(card(ALI)))
+        for (text in listOf("", "https://example.com", "SMS1.AAAA.BBBB", "SMS2.AAAA.BBBB", "SMS2.?.x", card(ALI).substringBeforeLast("."))) assertNull(text, Card.read(text))
+    }
+
+    @Test fun `a scan with internet shows what the server decided and is not sent again`() = runBlocking {
+        roster(ALI)
+        assertEquals(LATE, (scan(card(ALI)) as ScanAnswer.Marked).status)
+        assertTrue(waiting().isEmpty())
+        assertTrue(scan(card(ALI)) is ScanAnswer.Already)
+        val day = store.day(SECTION, DAY)!!
+        assertEquals(LATE, day.children.single().known!!.status)
+        assertEquals("scans alone do not save the day", false, day.saved)
+    }
+
+    @Test fun `all children scanned without internet, saved, and uploaded later`() = runBlocking {
+        roster(ALI, SANA)
+        before = { throw IOException() }
+        assertTrue((scan(card(ALI)) as ScanAnswer.Marked).onPhone)
+        scan(card(SANA))
+        assertTrue(scan(card(ALI)) is ScanAnswer.Already)
+        store.save(SECTION, DAY, emptyMap(), Instant.parse("2026-12-22T03:12:00Z"))
+        assertEquals("2026-12-22T03:12:00Z", store.day(SECTION, DAY)!!.saving)
+        assertEquals(UploadOutcome.OFFLINE, store.upload())
+        before = {}
+        assertEquals(UploadOutcome.DONE, store.upload())
+        assertEquals(listOf(card(ALI), card(SANA)), requests[0].map { it.token })
+        assertEquals(listOf(AttendanceSource.MANUAL to LATE), requests[1].map { it.source to it.status }) // as the server has it, so no "marked twice"
+        val day = store.day(SECTION, DAY)!!
+        assertTrue(day.saved)
+        assertNull(day.saving)
+        assertEquals(listOf(LATE, LATE), day.children.map { it.known!!.status })
+        store.upload()
+        assertEquals(2, requests.size)
+    }
+
+    @Test fun `a scan whose answer is lost is sent again under the same id`() = runBlocking {
+        roster(ALI)
+        after = { throw IOException() }
+        assertTrue((scan(card(ALI)) as ScanAnswer.Marked).onPhone)
+        after = {}
+        store.upload()
+        assertEquals(stored[ALI]!!.clientUuid, requests.single().single().clientUuid)
+        assertTrue(waiting().isEmpty())
+    }
+
+    @Test fun `marked absent by hand, then shows the card - here after all, and the day still counts as saved`() = runBlocking {
+        roster(ALI)
+        before = { throw IOException() }
+        save(ALI to ABSENT)
+        scan(card(ALI))
+        assertEquals(PRESENT, waiting().single().status)
+        assertEquals("2026-12-22T03:12:00Z", store.day(SECTION, DAY)!!.saving)
+    }
+
+    @Test fun `cards that are not for this class or school are refused on the spot`() = runBlocking {
+        roster(ALI)
+        assertEquals(ScanAnswer.Refused("wrong_school"), scan(card(ALI, school = SANA)))
+        assertEquals(ScanAnswer.Refused("not_a_card"), scan("hello"))
+        before = { throw IOException() }
+        assertEquals(ScanAnswer.Refused("not_in_list"), scan(card(SANA)))
+        db.attendance().putRoster(listOf(RosterRow("nadia", "4a", SANA, 0, 1, "Sana")))
+        db.attendance().putSections(listOf(SectionRow("nadia", "4a", 0, "Class 4", "A")))
+        assertEquals(ScanAnswer.Refused("other_section", "Sana", "Class 4", "A"), scan(card(SANA)))
+        assertTrue(waiting().isEmpty())
+    }
+
+    @Test fun `the gate phone keeps scans without a name or a class`() = runBlocking {
+        signIn(session, "gate")
+        before = { throw IOException() }
+        assertNull((scan(card(ALI), null) as ScanAnswer.Marked).name)
+        before = {}
+        assertEquals(UploadOutcome.DONE, store.upload())
+        assertNull(requests.single().single().sectionId)
+        assertEquals(card(ALI), requests.single().single().token)
+    }
+
+    @Test fun `entries saved by the first version of the app survive the update`() = runBlocking {
+        db.close()
+        context.deleteDatabase("test.db")
+        val schema = Json.parseToJsonElement(File("schemas/com.school.sms.core.database.SchoolDatabase/1.json").readText()).jsonObject["database"]!!.jsonObject
+        context.openOrCreateDatabase("test.db", 0, null).use { old ->
+            for (e in schema["entities"]!!.jsonArray.map { it.jsonObject }) {
+                val name = e["tableName"]!!.jsonPrimitive.content
+                old.execSQL(e["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", name))
+                e["indices"]?.jsonArray?.forEach { old.execSQL(it.jsonObject["createSql"]!!.jsonPrimitive.content.replace("\${TABLE_NAME}", name)) }
+            }
+            schema["setupQueries"]!!.jsonArray.forEach { old.execSQL(it.jsonPrimitive.content) }
+            old.execSQL("INSERT INTO waiting (clientUuid, userId, studentId, date, sectionId, status, recordedAt, studentName) VALUES ('w', 'nadia', '$ALI', '$DAY', '$SECTION', 'absent', '2026-12-22T03:12:00Z', 'Ali')")
+            old.version = 1
+        }
+        db = openDb()
+        store = newStore()
+        assertEquals(AttendanceSource.MANUAL to ABSENT, waiting().single().let { it.source to it.status })
+    }
+
     private companion object {
+        const val SCHOOL = "11111111-2222-4333-8444-555555555555"
+        const val ALI = "aaaaaaaa-0000-4000-8000-000000000001"
+        const val SANA = "aaaaaaaa-0000-4000-8000-000000000002"
         const val SECTION = "5a"
         const val DAY = "2026-12-22"
     }

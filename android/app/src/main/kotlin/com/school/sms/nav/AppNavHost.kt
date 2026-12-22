@@ -1,5 +1,6 @@
 package com.school.sms.nav
 
+import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,6 +22,9 @@ import com.school.sms.core.ui.nav.Role
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.nav.RouteCatalog
 import com.school.sms.core.ui.nav.RouteGuard
+import com.school.sms.feature.attendance.CardCamera
+import com.school.sms.feature.attendance.GateScreen
+import com.school.sms.feature.attendance.GateViewModel
 import com.school.sms.feature.attendance.MarkScreen
 import com.school.sms.feature.attendance.MarkViewModel
 import com.school.sms.feature.attendance.WaitingScreen
@@ -29,6 +33,7 @@ import com.school.sms.feature.auth.LoginScreen
 import com.school.sms.feature.auth.LoginViewModel
 import com.school.sms.feature.home.HomeScreen
 import com.school.sms.feature.home.HomeViewModel
+import com.school.sms.feature.scanner.CameraScanner
 import com.school.sms.core.network.api.Role as ApiRole
 
 /** The role the screens are guarded for. The platform owner has no screens here and never gets past sign-in. */
@@ -100,11 +105,8 @@ fun AppNavHost(
                             val phone by model.phone.collectAsStateWithLifecycle()
                             HomeScreen(it, today, phone, { to -> navController.navigate(to.pattern) }, model::refresh, onSignOut, onLanguage)
                         }
-                        Route.AttendanceTake -> {
-                            val model = hiltViewModel<MarkViewModel>()
-                            val state by model.state.collectAsStateWithLifecycle()
-                            MarkScreen(state, model::mark, model::save, model::cancelReason, model::choose, model::open) { navController.popBackStack(route.pattern, inclusive = true) }
-                        }
+                        Route.AttendanceTake -> TakeAttendance(scanFirst = false) { navController.popBackStack(route.pattern, inclusive = true) }
+                        Route.Scanner -> if (role == Role.GATE) Gate(onSignOut, onLanguage) else TakeAttendance(scanFirst = true) { navController.popBackStack(route.pattern, inclusive = true) }
                         Route.AttendanceWaiting -> {
                             val model = hiltViewModel<WaitingViewModel>()
                             val state by model.state.collectAsStateWithLifecycle()
@@ -117,11 +119,31 @@ fun AppNavHost(
                         else -> PlaceholderScreen(
                             route = route,
                             onBack = onBack,
-                            onSignOut = if (route == Route.SettingsHome || (route == Route.Scanner && role == Role.GATE)) onSignOut else null,
+                            onSignOut = if (route == Route.SettingsHome) onSignOut else null,
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** A test puts its own cards here, because there is no camera where it runs. */
+@VisibleForTesting
+internal var camera: CardCamera = { onCard, modifier -> CameraScanner(onCard, modifier) }
+
+@Composable
+private fun TakeAttendance(scanFirst: Boolean, onBack: () -> Unit) {
+    val model = hiltViewModel<MarkViewModel>()
+    val state by model.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { if (scanFirst) model.startScanning() }
+    MarkScreen(state, model::mark, model::save, model::cancelReason, model::choose, model::open, onBack, camera, model::scan, model::card, model::present)
+}
+
+@Composable
+private fun Gate(onSignOut: () -> Unit, onLanguage: (String) -> Unit) {
+    val model = hiltViewModel<GateViewModel>()
+    val last by model.last.collectAsStateWithLifecycle()
+    val waiting by model.waiting.collectAsStateWithLifecycle()
+    GateScreen(last, waiting, camera, model::card, model::clearProblems, onSignOut, onLanguage)
 }

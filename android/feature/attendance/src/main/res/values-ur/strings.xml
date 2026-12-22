@@ -64,4 +64,47 @@
     <string name="why_not_assigned">یہ کلاس اب آپ کی نہیں۔</string>
     <string name="why_moved">طالب علم اب اس کلاس میں نہیں۔</string>
     <string name="why_other">اسکول کا سرور یہ اندراج استعمال نہیں کر سکا۔ دوبارہ نشان لگائیں۔</string>
+    <string name="att_hint_scanned">جس کا کارڈ سکین نہیں ہوا وہ غیر حاضر ہے۔ دیکھ کر محفوظ کریں۔</string>
+    <string name="att_scan">کارڈ سکین کریں</string>
+    <string name="scan_title">کارڈ سکین کریں</string>
+    <string name="scan_count">%2$d میں سے %1$d</string>
+    <plurals name="scan_left">
+        <item quantity="one">%1$d ابھی سکین نہیں ہوا</item>
+        <item quantity="other">%1$d ابھی سکین نہیں ہوئے</item>
+    </plurals>
+    <string name="scan_forgot">کارڈ بھول گئے؟ طالب علم کو یہاں حاضر کریں۔</string>
+    <plurals name="scan_next">
+        <item quantity="one">آگے: %1$d غیر حاضر دیکھیں</item>
+        <item quantity="other">آگے: %1$d غیر حاضر دیکھیں</item>
+    </plurals>
+    <string name="scan_next_save">آگے: دیکھیں اور محفوظ کریں</string>
+    <string name="scan_roll_present">رول نمبر %1$d، %2$s پر حاضر</string>
+    <string name="scan_roll_late">رول نمبر %1$d، %2$s پر دیر سے</string>
+    <string name="scan_present">%1$s پر حاضر</string>
+    <string name="scan_late">%1$s پر دیر سے</string>
+    <string name="scan_kept">کارڈ سکین ہو گیا</string>
+    <string name="scan_on_phone">%1$s پر اس فون میں محفوظ</string>
+    <string name="scan_again">پہلے سکین ہو چکا ہے</string>
+    <string name="scan_already">%2$s پر %1$s لگ چکا ہے</string>
+    <string name="scan_refused">کارڈ قبول نہیں ہوا</string>
+    <string name="scan_other_class">یہ طالب علم %1$s میں ہے</string>
+    <string name="gate_sign_out">سائن آؤٹ</string>
+    <string name="gate_all_sent">تمام سکین اپ لوڈ ہو چکے ہیں۔</string>
+    <plurals name="gate_waiting">
+        <item quantity="one">%1$d سکین اس فون میں محفوظ ہے۔ انٹرنیٹ آنے پر اپ لوڈ ہو گا۔</item>
+        <item quantity="other">%1$d سکین اس فون میں محفوظ ہیں۔ انٹرنیٹ آنے پر اپ لوڈ ہوں گے۔</item>
+    </plurals>
+    <plurals name="gate_problems">
+        <item quantity="one">%1$d سکین اسکول نے قبول نہیں کیا۔ استاد کو یہ طالب علم بغیر سکین نظر آئے گا۔</item>
+        <item quantity="other">%1$d سکین اسکول نے قبول نہیں کیے۔ استاد کو یہ طلبہ بغیر سکین نظر آئیں گے۔</item>
+    </plurals>
+    <string name="gate_ok">ٹھیک ہے</string>
+    <string name="why_not_enrolled">یہ طالب علم اس سال اسکول میں نہیں۔</string>
+    <string name="why_not_a_card">یہ اسکول کا طالب علم کارڈ نہیں۔</string>
+    <string name="why_wrong_school">یہ کسی اور اسکول کا کارڈ ہے۔</string>
+    <string name="why_old_card">یہ کارڈ بدل دیا گیا ہے۔ نیا کارڈ استعمال کریں۔</string>
+    <string name="why_false_card">یہ کارڈ اصلی نہیں۔ ایڈمن کو بتائیں۔</string>
+    <string name="why_not_in_list">یہ طالب علم اس فون کی کلاس فہرست میں نہیں۔</string>
+    <string name="why_signed_out">سکین کرنے کے لیے دوبارہ سائن ان کریں۔</string>
+    <string name="scan_hint">کارڈ کو فریم کے اندر رکھیں۔</string>
 </resources>

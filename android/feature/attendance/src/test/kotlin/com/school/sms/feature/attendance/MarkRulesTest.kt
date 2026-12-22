@@ -4,6 +4,7 @@ import com.school.sms.core.database.Child
 import com.school.sms.core.database.ClassDay
 import com.school.sms.core.database.KnownEntry
 import com.school.sms.core.database.WaitingEntry
+import com.school.sms.core.network.api.AttendanceSource
 import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.network.api.AttendanceStatus.ABSENT
 import com.school.sms.core.network.api.AttendanceStatus.LATE
@@ -39,5 +40,15 @@ class MarkRulesTest {
         assertEquals(SaveState.NotSaved, saveState(rows(day).map { it.copy(choice = LATE) }, day))
         val refused = ClassDay(listOf(child("a", waiting = ABSENT, problem = "weekly_off")), saved = true)
         assertEquals(SaveState.NotSaved, saveState(rows(refused), refused))
+    }
+
+    @Test fun `cards scanned without internet - the others are absent, and nothing is saved until staff save`() {
+        val card = child("a", waiting = PRESENT).let { it.copy(waiting = it.waiting!!.copy(source = AttendanceSource.QR, token = "t")) }
+        val day = ClassDay(listOf(card, child("b")), saved = false)
+        assertEquals(listOf(PRESENT, ABSENT), rows(day).map { it.choice })
+        assertEquals(ABSENT, proposed(child("a"), ClassDay(listOf(child("a")), saved = false), scanned = true)) // nobody came
+        val all = ClassDay(listOf(card), saved = false)
+        assertEquals(SaveState.NotSaved, saveState(rows(all), all))
+        assertEquals(SaveState.OnPhone("2026-12-22T03:20:00Z"), saveState(rows(all), all.copy(saving = "2026-12-22T03:20:00Z")))
     }
 }

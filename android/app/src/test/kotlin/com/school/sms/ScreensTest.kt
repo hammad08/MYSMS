@@ -4,6 +4,9 @@ package com.school.sms
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
@@ -22,6 +25,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.school.sms.core.database.Child
+import com.school.sms.core.database.ScanAnswer
 import com.school.sms.core.database.SectionRow
 import com.school.sms.core.database.WaitingEntry
 import com.school.sms.core.network.api.AttendanceConflict
@@ -42,6 +46,8 @@ import com.school.sms.core.ui.AppLanguage
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.theme.SchoolTheme
+import com.school.sms.feature.attendance.CardCamera
+import com.school.sms.feature.attendance.GateScreen
 import com.school.sms.feature.attendance.MarkRow
 import com.school.sms.feature.attendance.MarkScreen
 import com.school.sms.feature.attendance.MarkUiState
@@ -49,6 +55,7 @@ import com.school.sms.feature.attendance.SaveState
 import com.school.sms.feature.attendance.WaitingScreen
 import com.school.sms.feature.attendance.WaitingUiState
 import com.school.sms.feature.auth.LoginScreen
+import com.school.sms.feature.scanner.Frame
 import com.school.sms.feature.auth.LoginUiState
 import com.school.sms.feature.home.HomeScreen
 import com.school.sms.feature.home.PhoneState
@@ -145,12 +152,44 @@ class ScreensTest {
     private val children = listOf("Ayesha Khan", "Bilal Raza", "Fatima Noor", "Hamza Ali", "Zainab Ali", "Usman Tariq", "Sana Malik", "Ali Hassan", "Muhammad Abdullah Siddiqui")
     private fun marking() = MarkUiState(
         sections = (1..8).flatMap { c -> listOf("A", "B").map { SectionRow("u", "$c$it", 0, "Class $c", it) } },
-        section = SectionRow("u", "5A", 0, "Class 5", "A"), date = LocalDate.of(2026, 12, 21), today = LocalDate.of(2026, 12, 21), loading = false, touched = true,
+        section = SectionRow("u", "5A", 0, "Class 5", "A"), date = LocalDate.of(2026, 12, 21), today = LocalDate.of(2026, 12, 21), loading = false, touched = true, canScan = true,
         rows = children.mapIndexed { i, n -> MarkRow(Child("$i", i + 1, n, null, null), listOf(PRESENT, PRESENT, ABSENT, LATE, PRESENT, LEAVE)[i % 6]) },
     )
 
+    private val camera: CardCamera = { _, modifier -> Box(modifier, contentAlignment = Alignment.Center) { Frame() } }
+    private fun scanning(last: ScanAnswer) = marking().let { m ->
+        m.copy(scanning = true, canScan = true, lastScan = last, rows = m.rows.mapIndexed { i, r -> r.copy(open = i % 3 == 2 || i > 5) })
+    }
+    private val at = "2026-12-21T03:05:00Z"
+
+    @Test fun scanInClass() {
+        val present = mutableListOf<String>()
+        show("en") { Mark(scanning(ScanAnswer.Marked("Ayesha Khan", 1, PRESENT, at, onPhone = false)), onPresent = { present += it }) }
+        compose.onNodeWithText("5 not scanned yet").assertIsDisplayed()
+        compose.onAllNodesWithText("Present")[0].performClick()
+        assertEquals(listOf("2"), present)
+        picture("scan-en")
+    }
+
+    @Test fun scanUrdu() {
+        show("ur") { Mark(scanning(ScanAnswer.Already("Hamza Ali", LATE, at))) }
+        picture("scan-ur")
+    }
+
+    @Test fun gate() {
+        show("en") { GateScreen(ScanAnswer.Refused("old_version", "Bilal Raza"), listOf(), camera, {}, {}, {}, {}) }
+        compose.onNodeWithText("This card was replaced. Use the new card.").assertIsDisplayed()
+        picture("gate-en")
+    }
+
+    @Test fun gateUrduWithoutInternet() {
+        fun row(n: Int, problem: String? = null) = WaitingEntry("$n", "u", "$n", "2026-12-21", "", PRESENT, at, null, "", problem)
+        show("ur") { GateScreen(ScanAnswer.Marked(null, null, PRESENT, at, onPhone = true), listOf(row(1), row(2), row(3, "old_version")), camera, {}, {}, {}, {}) }
+        picture("gate-ur")
+    }
+
     @Composable
-    private fun Mark(state: MarkUiState, onSave: (String?, () -> Unit) -> Unit = { _, _ -> }, onBack: () -> Unit = {}) = MarkScreen(state, { _, _ -> }, onSave, {}, {}, { _, _ -> }, onBack)
+    private fun Mark(state: MarkUiState, onSave: (String?, () -> Unit) -> Unit = { _, _ -> }, onBack: () -> Unit = {}, onPresent: (String) -> Unit = {}) = MarkScreen(state, { _, _ -> }, onSave, {}, {}, { _, _ -> }, onBack, camera, {}, {}, onPresent)
 
     @Test fun markByHand() {
         show("en") { Mark(marking()) }

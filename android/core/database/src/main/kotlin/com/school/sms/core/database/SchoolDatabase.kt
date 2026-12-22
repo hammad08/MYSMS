@@ -1,5 +1,7 @@
 package com.school.sms.core.database
 
+import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -12,6 +14,7 @@ import androidx.room.RoomDatabase
 import androidx.room.Transaction
 import androidx.room.TypeConverter
 import androidx.room.TypeConverters
+import com.school.sms.core.network.api.AttendanceSource
 import com.school.sms.core.network.api.AttendanceStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -30,9 +33,14 @@ data class KnownEntry(val userId: String, val studentId: String, val date: Strin
 @Entity(tableName = "saved_days", primaryKeys = ["userId", "sectionId", "date"])
 data class SavedDay(val userId: String, val sectionId: String, val date: String)
 
+/** Staff tapped "Save attendance" at [at], and no entry that waits will tell the server so: all children were scanned. */
+@Entity(tableName = "days_to_save", primaryKeys = ["userId", "sectionId", "date"])
+data class DayToSave(val userId: String, val sectionId: String, val date: String, val at: String)
+
 /**
  * Saved on this phone, not on the server yet. [problem] is the reason why the server refused it; it is then not sent again.
- * One row per child and day: saving again replaces it.
+ * One row per child and day: saving again replaces it. A scanned card has its text in [token]; the server checks it and works
+ * out present or late from the time. On a gate phone the class and the name are not known and stay empty.
  */
 @Entity(tableName = "waiting", indices = [Index("userId", "studentId", "date", unique = true)])
 data class WaitingEntry(
@@ -46,11 +54,15 @@ data class WaitingEntry(
     val rollNo: Int?,
     val studentName: String,
     val problem: String? = null,
+    @ColumnInfo(defaultValue = "manual") val source: AttendanceSource = AttendanceSource.MANUAL,
+    val token: String? = null,
 )
 
 internal class Converters {
     @TypeConverter fun status(value: String) = AttendanceStatus.entries.first { it.value == value }
     @TypeConverter fun text(status: AttendanceStatus) = status.value
+    @TypeConverter fun source(value: String) = AttendanceSource.entries.first { it.value == value }
+    @TypeConverter fun text(source: AttendanceSource) = source.value
 }
 
 @Dao
@@ -60,6 +72,11 @@ abstract class AttendanceDao {
     @Query("SELECT * FROM known_entries WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun known(user: String, section: String, date: String): List<KnownEntry>
     @Query("SELECT EXISTS(SELECT 1 FROM saved_days WHERE userId = :user AND sectionId = :section AND date = :date)") abstract suspend fun isSaved(user: String, section: String, date: String): Boolean
     @Query("SELECT * FROM waiting WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun waiting(user: String, section: String, date: String): List<WaitingEntry>
+    @Query("SELECT * FROM waiting WHERE userId = :user AND studentId = :student AND date = :date") abstract suspend fun waitingFor(user: String, student: String, date: String): WaitingEntry?
+    @Query("SELECT * FROM known_entries WHERE userId = :user AND studentId = :student AND date = :date") abstract suspend fun knownFor(user: String, student: String, date: String): KnownEntry?
+    @Query("SELECT * FROM roster WHERE userId = :user AND studentId = :student LIMIT 1") abstract suspend fun child(user: String, student: String): RosterRow?
+    @Query("SELECT * FROM days_to_save WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun dayToSave(user: String, section: String, date: String): DayToSave?
+    @Query("SELECT * FROM days_to_save WHERE userId = :user") abstract suspend fun daysToSave(user: String): List<DayToSave>
 
     @Query("SELECT * FROM waiting WHERE userId = :user ORDER BY date, sectionId, rollNo, studentName") abstract fun watchAll(user: String): Flow<List<WaitingEntry>>
     @Query("SELECT * FROM waiting WHERE userId = :user AND problem IS NULL ORDER BY recordedAt LIMIT :limit") abstract suspend fun toSend(user: String, limit: Int): List<WaitingEntry>
@@ -71,6 +88,9 @@ abstract class AttendanceDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putSavedDay(row: SavedDay)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putWaiting(rows: List<WaitingEntry>)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putDayToSave(row: DayToSave)
+
+    @Query("DELETE FROM days_to_save WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun clearDayToSave(user: String, section: String, date: String)
     @Query("DELETE FROM sections WHERE userId = :user") abstract suspend fun clearSections(user: String)
     @Query("DELETE FROM roster WHERE userId = :user AND sectionId = :section") abstract suspend fun clearRoster(user: String, section: String)
     @Query("DELETE FROM known_entries WHERE userId = :user AND sectionId = :section AND date = :date") abstract suspend fun clearKnown(user: String, section: String, date: String)
@@ -98,7 +118,17 @@ abstract class AttendanceDao {
         clearKnown(user, section, date)
         putKnown(known)
         clearSavedDay(user, section, date)
-        if (saved) putSavedDay(SavedDay(user, section, date))
+        if (saved) {
+            putSavedDay(SavedDay(user, section, date))
+            clearDayToSave(user, section, date)
+        }
+    }
+
+    /** Both or neither: a save that is only half written would look finished. */
+    @Transaction
+    open suspend fun save(rows: List<WaitingEntry>, day: DayToSave?) {
+        putWaiting(rows)
+        if (day != null) putDayToSave(day)
     }
 
     /** The answer to one upload, all or nothing. A row that was saved again during the upload has a new id and stays. */
@@ -120,7 +150,7 @@ abstract class AttendanceDao {
     }
 }
 
-@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class], version = 1)
+@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
 @TypeConverters(Converters::class)
 abstract class SchoolDatabase : RoomDatabase() {
     abstract fun attendance(): AttendanceDao

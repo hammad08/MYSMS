@@ -83,7 +83,16 @@ fun MarkScreen(
     onChoose: (Boolean) -> Unit,
     onOpen: (SectionRow, LocalDate) -> Unit,
     onBack: () -> Unit,
+    camera: CardCamera,
+    onScan: (Boolean) -> Unit,
+    onCard: (String) -> Unit,
+    onPresent: (String) -> Unit,
 ) {
+    if (state.scanning && state.section != null) {
+        BackHandler { onScan(false) }
+        ScanScreen(state, camera, onCard, onPresent) { onScan(false) }
+        return
+    }
     val locale = LocalConfiguration.current.locales[0]
     /** What the person wanted to do when asked to save first. */
     var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -103,11 +112,17 @@ fun MarkScreen(
         )
         when {
             state.rows.isNotEmpty() -> {
-                Text(
-                    stringResource(if (state.dayOff) R.string.att_day_off else R.string.att_hint),
-                    Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Row(
+                    Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val scanned = state.rows.any { it.child.known?.status == AttendanceStatus.PRESENT || it.child.waiting?.token != null } && state.rows.any { it.open }
+                    Text(
+                        stringResource(if (state.dayOff) R.string.att_day_off else if (scanned) R.string.att_hint_scanned else R.string.att_hint),
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (state.canScan && !state.dayOff) SecondaryButton(stringResource(R.string.att_scan), { onScan(true) }, enabled = !state.busy)
+                }
                 HorizontalDivider(color = RegisterColors.Rule)
                 LazyColumn(Modifier.weight(1f).marginLine(47.dp)) {
                     items(state.rows, key = { it.child.studentId }) { ChildRow(it, !state.dayOff, onMark) }
