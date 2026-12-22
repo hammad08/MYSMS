@@ -18,7 +18,7 @@ class DemoServerTest {
         val store = MemoryTokens()
         val retrofit = createRetrofit(url.toHttpUrl(), store)
         val auth = retrofit.create<AuthApi>()
-        suspend fun signIn(who: String): Me = auth.login(LoginRequest("$who@demo.test", "demo-password")).also { store.tokens = Tokens(it.accessToken, it.refreshToken) }.user
+        suspend fun signIn(who: String): Me = auth.login(LoginRequest("$who@demo.test", "demo-password")).also { store.tokens = it.tokens() }.user
 
         assertEquals(Role.GATE, signIn("gate").role)
         assertEquals(1, signIn("teacher").assignments.size)

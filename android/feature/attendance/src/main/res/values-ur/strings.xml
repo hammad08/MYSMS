@@ -1,0 +1,67 @@
+<resources>
+    <string name="att_title">حاضری</string>
+    <string name="att_change">تبدیل کریں</string>
+    <string name="att_hint">جب تک آپ نشان نہ لگائیں، سب حاضر ہیں۔</string>
+    <string name="att_present">حاضر</string>
+    <string name="att_absent">غیر حاضر</string>
+    <string name="att_late">دیر</string>
+    <string name="att_leave">چھٹی</string>
+    <string name="att_not_saved">ابھی محفوظ نہیں ہوئی</string>
+    <string name="att_saved_at">%1$s پر محفوظ ہوئی۔ دوبارہ محفوظ کرنے کے لیے کوئی نام بدلیں۔</string>
+    <string name="att_saved_on_phone">%1$s پر اس فون میں محفوظ ہوئی۔ انٹرنیٹ آنے پر خود اپ لوڈ ہو گی۔</string>
+    <string name="att_save">حاضری محفوظ کریں</string>
+    <string name="att_saved">محفوظ</string>
+    <string name="att_choose">کلاس چنیں</string>
+    <string name="att_close">بند کریں</string>
+    <string name="att_date">تاریخ</string>
+    <string name="att_pick_date">تاریخ چنیں</string>
+    <string name="att_open">%1$s کھولیں</string>
+    <string name="att_ok">ٹھیک ہے</string>
+    <string name="att_ask_title">جانے سے پہلے محفوظ کریں؟</string>
+    <string name="att_ask_text">%1$s کی حاضری ابھی محفوظ نہیں ہوئی۔</string>
+    <string name="att_save_and_leave">محفوظ کر کے جائیں</string>
+    <string name="att_leave_without">محفوظ کیے بغیر جائیں</string>
+    <string name="att_keep">نشان لگاتے رہیں</string>
+    <plurals name="att_reason_title">
+        <item quantity="one">%1$d محفوظ اندراج بدلیں؟</item>
+        <item quantity="other">%1$d محفوظ اندراج بدلیں؟</item>
+    </plurals>
+    <string name="att_reason_text">یہ اسکول کے پاس پہنچ چکے ہیں۔ بدلنے کی وجہ لکھیں، یہ اندراج کے ساتھ رہے گی۔</string>
+    <string name="att_reason">وجہ</string>
+    <string name="att_reason_short">چند الفاظ لکھیں</string>
+    <string name="att_reason_save">تبدیلی محفوظ کریں</string>
+    <string name="att_change_offline">جو اندراج اسکول کے پاس پہنچ چکا ہو اسے بدلنے کے لیے انٹرنیٹ چاہیے۔ یہ ابھی محفوظ نہیں ہوا۔</string>
+    <string name="att_change_refused">یہ اندراج بدلا نہیں جا سکا۔ شاید ایڈمن نے اسے درست کیا ہے، یا کسی نے ابھی بدلا ہے۔</string>
+    <string name="att_day_off">یہ ہفتہ وار چھٹی ہے، اس لیے حاضری نہیں لگتی۔</string>
+    <string name="att_no_list">یہ کلاس اس فون پر کبھی نہیں کھلی۔ ایک بار انٹرنیٹ کے ساتھ کھولیں، پھر یہ انٹرنیٹ کے بغیر بھی چلے گی۔</string>
+    <string name="att_no_classes">آپ کے پاس کوئی کلاس نہیں۔ ایڈمن سے پوچھیں کہ آپ کی کلاسیں کون سی ہیں۔</string>
+    <string name="att_empty">اس کلاس میں ابھی کوئی طالب علم نہیں۔</string>
+    <string name="wait_title">اس فون میں محفوظ</string>
+    <string name="wait_subtitle">انٹرنیٹ آنے پر خود اپ لوڈ ہوتا ہے</string>
+    <plurals name="wait_count">
+        <item quantity="one">%1$d اپ لوڈ ہونا باقی</item>
+        <item quantity="other">%1$d اپ لوڈ ہونا باقی</item>
+    </plurals>
+    <plurals name="wait_problems">
+        <item quantity="one">%1$d اسکول نے قبول نہیں کیا</item>
+        <item quantity="other">%1$d اسکول نے قبول نہیں کیے</item>
+    </plurals>
+    <plurals name="wait_twice">
+        <item quantity="one">%1$d پر دو بار نشان لگا</item>
+        <item quantity="other">%1$d پر دو بار نشان لگا</item>
+    </plurals>
+    <string name="wait_nothing">سب کچھ اپ لوڈ ہو چکا ہے۔</string>
+    <string name="wait_twice_offline">جن پر دو بار نشان لگا وہ انٹرنیٹ آنے پر نظر آئیں گے۔</string>
+    <string name="wait_twice_failed">انتخاب محفوظ نہیں ہوا۔ انٹرنیٹ آنے پر دوبارہ کوشش کریں۔</string>
+    <string name="wait_twice_text">%1$s نے %3$s پر %2$s لگایا۔ پھر %5$s پر %4$s لگا۔ پہلا اندراج رکھا گیا۔</string>
+    <string name="wait_twice_text_nobody">%2$s پر %1$s لگا۔ پھر %4$s پر %3$s لگا۔ پہلا اندراج رکھا گیا۔</string>
+    <string name="wait_keep">%1$s رہنے دیں</string>
+    <string name="wait_change_to">%1$s کر دیں</string>
+    <string name="wait_remove">ہٹائیں</string>
+    <string name="why_future">تاریخ آگے کی ہے۔ اس فون کی تاریخ اور وقت دیکھیں۔</string>
+    <string name="why_day_off">اس دن ہفتہ وار چھٹی ہے۔</string>
+    <string name="why_session">یہ دن تعلیمی سال سے باہر ہے۔</string>
+    <string name="why_not_assigned">یہ کلاس اب آپ کی نہیں۔</string>
+    <string name="why_moved">طالب علم اب اس کلاس میں نہیں۔</string>
+    <string name="why_other">اسکول کا سرور یہ اندراج استعمال نہیں کر سکا۔ دوبارہ نشان لگائیں۔</string>
+</resources>

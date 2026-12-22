@@ -2,4 +2,10 @@
     <string name="app_name">اسکول مینجمنٹ</string>
     <string name="not_built">یہ اسکرین ابھی تیار نہیں ہے۔</string>
     <string name="sign_out">سائن آؤٹ</string>
+    <string name="sign_out_title">ابھی سائن آؤٹ کریں؟</string>
+    <string name="stay">سائن ان رہیں</string>
+    <plurals name="sign_out_waiting">
+        <item quantity="one">حاضری کا %1$d اندراج ابھی اپ لوڈ نہیں ہوا۔ یہ اس فون میں رہے گا اور یہاں دوبارہ سائن ان کرنے پر اپ لوڈ ہو گا۔</item>
+        <item quantity="other">حاضری کے %1$d اندراج ابھی اپ لوڈ نہیں ہوئے۔ یہ اس فون میں رہیں گے اور یہاں دوبارہ سائن ان کرنے پر اپ لوڈ ہوں گے۔</item>
+    </plurals>
 </resources>

@@ -2,25 +2,45 @@ package com.school.sms
 
 import android.app.Application
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
+import androidx.work.testing.WorkManagerTestInitHelper
+import com.school.sms.core.ui.SchoolTime
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.junit.After
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeNotNull
+import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.ServerSocket
+import java.net.Socket
 import java.security.Key
 import java.security.KeyStoreSpi
 import java.security.Provider
@@ -28,22 +48,31 @@ import java.security.SecureRandom
 import java.security.Security
 import java.security.cert.Certificate
 import java.security.spec.AlgorithmParameterSpec
+import java.time.DayOfWeek
 import java.util.Collections
 import java.util.Date
 import java.util.Enumeration
+import java.util.concurrent.CopyOnWriteArrayList
 import javax.crypto.KeyGenerator
 import javax.crypto.KeyGeneratorSpi
 import javax.crypto.SecretKey
+import kotlin.concurrent.thread
 
 /**
- * The whole app, from MainActivity down. The second test signs in to the demo server (`npm run demo` in backend/):
- * DEMO_API_URL=http://localhost:3000/api/v1/ gradle :app:testDebugUnitTest -PschoolApiUrl=http://localhost:3000/api/v1/
+ * The whole app, from MainActivity down. All but the first test need a fresh demo server (`npm run demo` in backend/). The
+ * app reaches it through a cable on port 3001 that a test can pull out:
+ * DEMO_API_URL=http://localhost:3000/api/v1/ gradle :app:testDebugUnitTest -PschoolApiUrl=http://localhost:3001/api/v1/
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE) // real text sizes, so that taps land where they would on a phone
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class DemoAppTest {
-    @get:Rule val compose = createAndroidComposeRule<MainActivity>()
+    /** Robolectric does not run the start-up provider that sets WorkManager up on a phone. Jobs are kept here and never run by themselves. */
+    @get:Rule(order = 0) val jobs = object : ExternalResource() {
+        override fun before() = WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+    }
+    @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
     private val saved get() = ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("session", 0).getString("value", null)
 
     @Test fun `opens at sign-in, also after changing the language`() {
@@ -55,13 +84,10 @@ class DemoAppTest {
 
     @Test fun `each person signs in to their own screen and out again`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
         for ((who, landing) in listOf("teacher" to "Enter marks", "admin" to "Send reports", "gate" to "Scanner Mode")) {
-            compose.waitUntilAtLeastOneExists(hasText("Email") and hasSetTextAction(), WAIT)
-            compose.onNode(hasText("Email") and hasSetTextAction()).performTextInput("$who@demo.test")
-            compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("demo-password")
-            compose.onNodeWithText("Sign in").performClick()
-            compose.waitUntilAtLeastOneExists(hasText(landing), WAIT)
-            assertFalse("the token is stored as text", saved!!.contains("eyJ"))
+            signIn(who, landing)
+            assertFalse("the token is stored as text", saved!!.contains("eyJhbGci")) // how every token begins; three letters alone turn up in ciphertext by chance
             when (who) {
                 "teacher" -> {
                     compose.waitUntilAtLeastOneExists(hasText("not marked yet", substring = true) or hasText("is marked", substring = true) or hasText("weekly holiday", substring = true), WAIT)
@@ -79,6 +105,75 @@ class DemoAppTest {
         }
     }
 
+    @Test fun `attendance marked without internet arrives later, and a later change needs a reason`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        assumeTrue("no attendance on the weekly holiday", SchoolTime.today().dayOfWeek != DayOfWeek.SUNDAY)
+        cable = Cable(3001, 3000)
+        signIn("teacher", "Enter marks")
+        see(hasText("is not marked yet", substring = true))
+        // The class list is fetched ahead; opening the class once shows that it is there.
+        compose.onNodeWithText("Mark by hand").performClick()
+        see(hasText("Ali Raza"))
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        cable!!.cut()
+        see(hasText("Mark by hand"))
+        compose.onNodeWithText("Mark by hand").performClick()
+        see(hasText("Ali Raza"))
+        compose.onAllNodesWithText("Absent")[0].performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+        see(hasText("Save before you leave?"))
+        compose.onNodeWithText("Save and leave").performClick()
+        see(hasText("7 entries are saved on this phone. They upload when you are online."))
+        assertFalse(""""saved":true""" in status())
+
+        cable = Cable(3001, 3000)
+        compose.onNodeWithText("Mark by hand").performClick()
+        see(hasText("Saved on this phone at", substring = true))
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED) // as when coming back to the app
+        see(hasText("is marked", substring = true))
+        compose.onNodeWithText("7 entries are saved on this phone. They upload when you are online.").assertDoesNotExist()
+        assertTrue(""""saved":true""" in status())
+
+        compose.onNodeWithText("Mark by hand").performClick()
+        see(hasText("Saved at", substring = true))
+        compose.onAllNodesWithText("Late")[0].performClick()
+        compose.onNodeWithText("Save attendance").performClick()
+        see(hasText("Change 1 saved entry?"))
+        compose.onNode(hasText("Reason") and hasSetTextAction()).performTextInput("Came at nine")
+        compose.onNodeWithText("Save the change").performClick()
+        see(hasText("Saved at", substring = true))
+        assertTrue(""""late":1""" in call("/attendance/daily?sectionId=$section&date=${SchoolTime.today()}"))
+    }
+
+    private var cable: Cable? = null
+    @After fun unplug() { cable?.cut() }
+
+    private fun see(what: SemanticsMatcher) = try {
+        compose.waitUntilAtLeastOneExists(what, WAIT)
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("Not on the screen: ${what.description}\n" + compose.onAllNodes(isRoot()).printToString(Int.MAX_VALUE), e)
+    }
+
+    private fun signIn(who: String, landing: String) {
+        see(hasText("Email") and hasSetTextAction())
+        compose.onNode(hasText("Email") and hasSetTextAction()).performTextInput("$who@demo.test")
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("demo-password")
+        compose.onNodeWithText("Sign in").performClick()
+        see(hasText(landing))
+    }
+
+    /** What the server itself says, asked directly as the teacher. */
+    private val http = OkHttpClient()
+    private val token by lazy {
+        val body = """{"email":"teacher@demo.test","password":"demo-password"}""".toRequestBody("application/json".toMediaType())
+        http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!! + "auth/login").post(body).build()).execute().use { Regex("\"access_token\":\"([^\"]+)").find(it.body!!.string())!!.groupValues[1] }
+    }
+    private fun call(path: String) = http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!!.trimEnd('/') + path).header("Authorization", "Bearer $token").build()).execute().use { it.body!!.string() }
+    private fun status() = call("/attendance/status")
+    private val section by lazy { Regex("\"section_id\":\"([^\"]+)").find(status())!!.groupValues[1] }
+
     companion object {
         private const val WAIT = 15_000L
 
@@ -93,6 +188,33 @@ class DemoAppTest {
             })
         }
         internal val keys = mutableMapOf<String, SecretKey>()
+    }
+}
+
+/** Passes a port on to the server until it is cut. */
+class Cable(from: Int, private val to: Int) {
+    private val server = ServerSocket(from)
+    private val open = CopyOnWriteArrayList<Socket>()
+
+    init {
+        thread(isDaemon = true) {
+            while (!server.isClosed) {
+                val a = try { server.accept() } catch (_: IOException) { break }
+                val b = Socket("localhost", to)
+                open += listOf(a, b)
+                pass(a, b)
+                pass(b, a)
+            }
+        }
+    }
+
+    private fun pass(a: Socket, b: Socket) = thread(isDaemon = true) {
+        try { a.getInputStream().copyTo(b.getOutputStream()) } catch (_: IOException) { } finally { a.close(); b.close() }
+    }
+
+    fun cut() {
+        server.close()
+        open.forEach { it.close() }
     }
 }
 

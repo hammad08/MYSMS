@@ -29,7 +29,7 @@ internal class MemoryTokens(@Volatile var tokens: Tokens? = null) : TokenStore {
     override fun read() = tokens
     override fun replace(old: Tokens, new: TokenPair): Boolean {
         if (tokens != old) return false
-        tokens = Tokens(new.accessToken, new.refreshToken)
+        tokens = new.tokens()
         return true
     }
     override fun expire(old: Tokens) { if (tokens == old) tokens = null }
@@ -37,7 +37,7 @@ internal class MemoryTokens(@Volatile var tokens: Tokens? = null) : TokenStore {
 
 class ApiClientTest {
     private val server = MockWebServer()
-    private val store = MemoryTokens(Tokens("old", "refresh-1"))
+    private val store = MemoryTokens(Tokens("old", "refresh-1", "u"))
     private val seen = CopyOnWriteArrayList<RecordedRequest>()
     private var refreshAnswer = MockResponse().setBody(
         """{"access_token":"new","refresh_token":"refresh-2","token_type":"Bearer","expires_in":3600,"user":{"id":"u","name":"A","email":null,"role":"gate","school_id":"s","school_name":"S","preferred_language":"en","permissions":[],"assignments":[]}}""",
@@ -70,13 +70,13 @@ class ApiClientTest {
         val results = (1..8).map { async(kotlinx.coroutines.Dispatchers.IO) { apiCall { subjects.listSubjects() } } }.awaitAll()
         assertTrue(results.toString(), results.all { it is ApiResult.Success })
         assertEquals(1, refreshes())
-        assertEquals(Tokens("new", "refresh-2"), store.tokens)
+        assertEquals(Tokens("new", "refresh-2", "u"), store.tokens)
     }
 
     @Test fun `a refused refresh ends the session, an unavailable one does not`() = runBlocking {
         refreshAnswer = MockResponse().setResponseCode(502)
         assertEquals(ApiResult.Failure(ApiFailure.Offline), apiCall { subjects.listSubjects() })
-        assertEquals(Tokens("old", "refresh-1"), store.tokens)
+        assertEquals(Tokens("old", "refresh-1", "u"), store.tokens)
         refreshAnswer = error(401, "unauthenticated", "No")
         val r = apiCall { subjects.listSubjects() } as ApiResult.Failure
         assertEquals(401, (r.error as ApiFailure.Refused).status)
@@ -98,7 +98,7 @@ class ApiClientTest {
     }
 
     @Test fun `failures become something a screen can show`() = runBlocking {
-        store.tokens = Tokens("new", "x")
+        store.tokens = Tokens("new", "x", "u")
         answer = { error(422, "validation_failed", "Check the form") }
         val refused = (apiCall { subjects.listSubjects() } as ApiResult.Failure).error as ApiFailure.Refused
         assertEquals("Check the form", refused.message)

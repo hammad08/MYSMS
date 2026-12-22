@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -40,6 +41,7 @@ import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SectionDayStatus
+import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.HeaderButton
 import com.school.sms.core.ui.components.LanguageSwitch
 import com.school.sms.core.ui.components.RegisterMenuRow
@@ -48,23 +50,21 @@ import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.theme.RegisterColors
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import com.school.sms.core.ui.R as UiR
 
-/** Every school is in Pakistan. The phone's own time zone may be set wrong. */
-private val SchoolZone: ZoneId = ZoneId.of("Asia/Karachi")
 private const val NAMES_SHOWN = 3
 
 @Composable
 fun HomeScreen(
     me: Me,
     today: TodayState,
+    phone: PhoneState,
     onOpen: (Route) -> Unit,
     onRetry: () -> Unit,
     onSignOut: () -> Unit,
     onLanguage: (String) -> Unit,
-    date: LocalDate = LocalDate.now(SchoolZone),
+    date: LocalDate = SchoolTime.today(),
 ) {
     val admin = me.role == Role.ADMIN
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -84,9 +84,20 @@ fun HomeScreen(
                     }
                 }
             }
+            if (phone.waiting > 0) PhoneStrip(pluralStringResource(R.plurals.home_waiting, phone.waiting, phone.waiting), RegisterColors.LightBlue, RegisterColors.Ink) { onOpen(Route.AttendanceWaiting) }
+            if (phone.toCheck > 0) PhoneStrip(pluralStringResource(R.plurals.home_to_check, phone.toCheck, phone.toCheck), RegisterColors.LightAmber, RegisterColors.Amber) { onOpen(Route.AttendanceWaiting) }
             Column(Modifier.marginLine(64.dp)) { if (admin) AdminRows(onOpen) else TeacherRows(me, onOpen) }
         }
         if (admin) SendPanel { AdminSending(onOpen) } else if ("diary.send_scoped" in me.permissions) SendPanel { TeacherSending(onOpen) }
+    }
+}
+
+@Composable
+private fun PhoneStrip(text: String, ground: Color, color: Color, onClick: () -> Unit) = Surface(onClick, Modifier.fillMaxWidth(), color = ground, contentColor = color) {
+    Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Icon(painterResource(UiR.drawable.ic_upload), contentDescription = null, Modifier.size(20.dp))
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+        Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, Modifier.size(18.dp))
     }
 }
 

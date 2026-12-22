@@ -32,4 +32,12 @@
     <string name="home_send_notice_detail">To the school, a class or one parent</string>
     <string name="home_send_diary">Send today’s diary</string>
     <string name="home_list_separator">", "</string>
+    <plurals name="home_waiting">
+        <item quantity="one">%1$d entry is saved on this phone. It uploads when you are online.</item>
+        <item quantity="other">%1$d entries are saved on this phone. They upload when you are online.</item>
+    </plurals>
+    <plurals name="home_to_check">
+        <item quantity="one">%1$d attendance entry needs a look</item>
+        <item quantity="other">%1$d attendance entries need a look</item>
+    </plurals>
 </resources>

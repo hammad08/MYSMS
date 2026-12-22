@@ -24,7 +24,7 @@ class SessionStoreTest {
         SessionStore(secrets).signIn(pair(1))
         val again = SessionStore(secrets)
         assertEquals("Nadia", (again.state.value as SessionState.SignedIn).me.name)
-        assertEquals(Tokens("access-1", "refresh-1"), again.signOut())
+        assertEquals(Tokens("access-1", "refresh-1", "u"), again.signOut())
         assertEquals(SessionState.SignedOut(expired = false), again.state.value)
         assertNull(secrets.value)
     }

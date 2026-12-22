@@ -8,12 +8,12 @@ import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.SessionState
 import com.school.sms.core.network.SessionStore
 import com.school.sms.core.network.SignOutCall
-import com.school.sms.core.network.Tokens
 import com.school.sms.core.network.api.AuthApi
 import com.school.sms.core.network.api.ErrorCode
 import com.school.sms.core.network.api.LoginRequest
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.tokens
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -59,7 +59,7 @@ class LoginViewModel @Inject constructor(private val auth: AuthApi, private val 
                 is ApiResult.Failure -> messageFor(r.error)
                 is ApiResult.Success ->
                     if (r.value.user.role == Role.SUPER_ADMIN) {
-                        signOutCall.send(Tokens(r.value.accessToken, r.value.refreshToken))
+                        signOutCall.send(r.value.tokens())
                         R.string.auth_not_for_app
                     } else {
                         session.signIn(r.value)

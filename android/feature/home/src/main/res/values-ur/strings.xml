@@ -32,4 +32,12 @@
     <string name="home_send_notice_detail">پورے اسکول، کلاس یا ایک والد کو</string>
     <string name="home_send_diary">آج کی ڈائری بھیجیں</string>
     <string name="home_list_separator">"، "</string>
+    <plurals name="home_waiting">
+        <item quantity="one">%1$d اندراج اس فون میں محفوظ ہے۔ انٹرنیٹ آنے پر اپ لوڈ ہو گا۔</item>
+        <item quantity="other">%1$d اندراج اس فون میں محفوظ ہیں۔ انٹرنیٹ آنے پر اپ لوڈ ہوں گے۔</item>
+    </plurals>
+    <plurals name="home_to_check">
+        <item quantity="one">حاضری کا %1$d اندراج دیکھنا ہے</item>
+        <item quantity="other">حاضری کے %1$d اندراج دیکھنے ہیں</item>
+    </plurals>
 </resources>

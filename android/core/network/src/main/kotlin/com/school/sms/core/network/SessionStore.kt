@@ -17,7 +17,7 @@ sealed interface SessionState {
 
 @Serializable
 private data class SavedSession(val access: String, val refresh: String, val me: Me) {
-    val tokens get() = Tokens(access, refresh)
+    val tokens get() = Tokens(access, refresh, me.id)
 }
 
 /** Who is signed in on this phone. Survives a restart, so the app also opens without internet. */
@@ -32,6 +32,8 @@ class SessionStore @Inject constructor(private val secrets: SecretStore) : Token
     }
     private val _state = MutableStateFlow(saved?.let { SessionState.SignedIn(it.me) } ?: SessionState.SignedOut())
     val state: StateFlow<SessionState> = _state.asStateFlow()
+
+    val userId: String? get() = (state.value as? SessionState.SignedIn)?.me?.id
 
     fun signIn(pair: TokenPair) = set(SavedSession(pair.accessToken, pair.refreshToken, pair.user))
 

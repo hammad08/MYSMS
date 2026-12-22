@@ -1,6 +1,36 @@
 package com.school.sms.core.database
 
-/** Placeholder so the module compiles. Real code is owned by later tasks. */
-object DatabaseModule {
-    const val NAME = "core:database"
+import android.content.Context
+import androidx.room.Room
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.util.UUID
+import javax.inject.Singleton
+
+/** Names this installation in the audit log of the server. It says nothing about the phone or the person. */
+data class DeviceId(val value: String)
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object DatabaseModule {
+    @Provides
+    @Singleton
+    fun database(@ApplicationContext context: Context): SchoolDatabase = Room.databaseBuilder(context, SchoolDatabase::class.java, "school.db").build()
+
+    @Provides
+    fun attendanceDao(db: SchoolDatabase): AttendanceDao = db.attendance()
+
+    @Provides
+    @Singleton
+    fun uploads(@ApplicationContext context: Context): UploadScheduler = WorkManagerUploads(context)
+
+    @Provides
+    @Singleton
+    fun deviceId(@ApplicationContext context: Context): DeviceId {
+        val prefs = context.getSharedPreferences("app", Context.MODE_PRIVATE)
+        return DeviceId(prefs.getString("device", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("device", it).apply() })
+    }
 }

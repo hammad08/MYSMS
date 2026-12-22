@@ -1,0 +1,43 @@
+package com.school.sms.feature.attendance
+
+import com.school.sms.core.database.Child
+import com.school.sms.core.database.ClassDay
+import com.school.sms.core.database.KnownEntry
+import com.school.sms.core.database.WaitingEntry
+import com.school.sms.core.network.api.AttendanceStatus
+import com.school.sms.core.network.api.AttendanceStatus.ABSENT
+import com.school.sms.core.network.api.AttendanceStatus.LATE
+import com.school.sms.core.network.api.AttendanceStatus.PRESENT
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class MarkRulesTest {
+    private fun child(id: String, known: AttendanceStatus? = null, waiting: AttendanceStatus? = null, problem: String? = null) = Child(
+        id, 1, id,
+        known?.let { KnownEntry("u", id, "d", "s", "e", it, "2026-12-22T03:01:00Z") },
+        waiting?.let { WaitingEntry("w$id", "u", id, "d", "s", it, "2026-12-22T03:12:00Z", 1, id, problem) },
+    )
+    private fun rows(day: ClassDay) = day.children.map { MarkRow(it, proposed(it, day)) }
+
+    @Test fun `everyone is present until marked, but after scanning the ones without a scan are absent`() {
+        assertEquals(listOf(PRESENT, PRESENT), rows(ClassDay(listOf(child("a"), child("b")), saved = false)).map { it.choice })
+        assertEquals(listOf(LATE, ABSENT), rows(ClassDay(listOf(child("a", known = LATE), child("b")), saved = false)).map { it.choice })
+        // Joined after the day was saved: not absent.
+        assertEquals(listOf(LATE, PRESENT), rows(ClassDay(listOf(child("a", known = LATE), child("b")), saved = true)).map { it.choice })
+    }
+
+    @Test fun `scans alone are not saved attendance`() {
+        val day = ClassDay(listOf(child("a", known = PRESENT)), saved = false)
+        assertEquals(SaveState.NotSaved, saveState(rows(day), day))
+        val saved = day.copy(saved = true)
+        assertEquals(SaveState.OnServer("2026-12-22T03:01:00Z"), saveState(rows(saved), saved))
+    }
+
+    @Test fun `saved on the phone until all is uploaded, and not saved after a change or a refusal`() {
+        val day = ClassDay(listOf(child("a", waiting = ABSENT), child("b", known = PRESENT)), saved = false)
+        assertEquals(SaveState.OnPhone("2026-12-22T03:12:00Z"), saveState(rows(day), day))
+        assertEquals(SaveState.NotSaved, saveState(rows(day).map { it.copy(choice = LATE) }, day))
+        val refused = ClassDay(listOf(child("a", waiting = ABSENT, problem = "weekly_off")), saved = true)
+        assertEquals(SaveState.NotSaved, saveState(rows(refused), refused))
+    }
+}

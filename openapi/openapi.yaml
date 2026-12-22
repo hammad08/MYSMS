@@ -9043,6 +9043,10 @@ components:
           format: uuid
         student_name:
           type: string
+        roll_no:
+          type:
+          - integer
+          - 'null'
         date:
           type: string
           format: date
@@ -9056,6 +9060,10 @@ components:
         marked_by:
           type: string
           format: uuid
+        marked_by_name:
+          type:
+          - string
+          - 'null'
         client_uuid:
           type:
           - string
@@ -9073,11 +9081,13 @@ components:
       - enrollment_id
       - student_id
       - student_name
+      - roll_no
       - date
       - status
       - source
       - marked_at
       - marked_by
+      - marked_by_name
       - client_uuid
       - corrected
       - correction_reason

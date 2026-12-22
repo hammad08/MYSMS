@@ -74,6 +74,7 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     // Attendance
     data object AttendanceHome : Route("attendance", "Attendance", Access.STAFF)
     data object AttendanceTake : Route("attendance/take", "Take attendance", Access.STAFF)
+    data object AttendanceWaiting : Route("attendance/waiting", "Saved on this phone", Access.STAFF)
     data object AttendanceReviewUnscanned : Route("attendance/review", "Review unscanned", Access.STAFF)
     data object AttendanceToday : Route("attendance/today", "Today", Access.STAFF)
     data object AttendanceReports : Route("attendance/reports", "Attendance reports", Access.STAFF)
@@ -118,7 +119,7 @@ object RouteCatalog {
         Route.StudentProfile, Route.StudentEdit, Route.StudentGuardians, Route.StudentQrCard,
         Route.ExamsTermPicker, Route.ExamsClassSection, Route.ExamsMarksEntry, Route.ExamsResults,
         Route.ExamsStudentReport, Route.ExamsConfig, Route.ExamsGrading,
-        Route.AttendanceHome, Route.AttendanceTake, Route.AttendanceReviewUnscanned,
+        Route.AttendanceHome, Route.AttendanceTake, Route.AttendanceWaiting, Route.AttendanceReviewUnscanned,
         Route.AttendanceToday, Route.AttendanceReports,
         Route.DiaryPicker, Route.DiaryEntries, Route.DiaryEntryForm, Route.DiaryPublish,
         Route.SendReportsWizard, Route.SendReportsPreview, Route.SendReportsStatus,

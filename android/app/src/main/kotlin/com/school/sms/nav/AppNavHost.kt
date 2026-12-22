@@ -21,6 +21,10 @@ import com.school.sms.core.ui.nav.Role
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.nav.RouteCatalog
 import com.school.sms.core.ui.nav.RouteGuard
+import com.school.sms.feature.attendance.MarkScreen
+import com.school.sms.feature.attendance.MarkViewModel
+import com.school.sms.feature.attendance.WaitingScreen
+import com.school.sms.feature.attendance.WaitingViewModel
 import com.school.sms.feature.auth.LoginScreen
 import com.school.sms.feature.auth.LoginViewModel
 import com.school.sms.feature.home.HomeScreen
@@ -93,7 +97,22 @@ fun AppNavHost(
                                 model.refresh()
                                 onPauseOrDispose { }
                             }
-                            HomeScreen(it, today, { to -> navController.navigate(to.pattern) }, model::refresh, onSignOut, onLanguage)
+                            val phone by model.phone.collectAsStateWithLifecycle()
+                            HomeScreen(it, today, phone, { to -> navController.navigate(to.pattern) }, model::refresh, onSignOut, onLanguage)
+                        }
+                        Route.AttendanceTake -> {
+                            val model = hiltViewModel<MarkViewModel>()
+                            val state by model.state.collectAsStateWithLifecycle()
+                            MarkScreen(state, model::mark, model::save, model::cancelReason, model::choose, model::open) { navController.popBackStack(route.pattern, inclusive = true) }
+                        }
+                        Route.AttendanceWaiting -> {
+                            val model = hiltViewModel<WaitingViewModel>()
+                            val state by model.state.collectAsStateWithLifecycle()
+                            LifecycleResumeEffect(Unit) {
+                                model.refresh()
+                                onPauseOrDispose { }
+                            }
+                            WaitingScreen(state, model::settle, model::remove) { navController.popBackStack(route.pattern, inclusive = true) }
                         }
                         else -> PlaceholderScreen(
                             route = route,

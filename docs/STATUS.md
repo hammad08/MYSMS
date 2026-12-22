@@ -1,8 +1,8 @@
-# Project status (22 Dec 2026, 14:50 PKT)
+# Project status (22 Dec 2026, 19:25 PKT)
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 624 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 626 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -17,11 +17,12 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | BD4 | Attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections. |
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
 | SN1 | Send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one. |
+| SN3 | Diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server. |
 
 ## In review
-- SN3 diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server.
 - QA1 access tests (`backend/test/security/`) and QA3 end-to-end test (`backend/test/e2e/`): every route called by the wrong school, teacher, gate phone and platform owner; one school from setup to 30 results, STOP reply and retry.
 - AN1 Android API client (`android/core/network/`), generated from the contract, and `npm run demo`: the real API with a made-up school, used in place of a mock server. The client was run against it from sign-in to sent results.
+- AN2 sign-in, encrypted storage, roles, Urdu, theme and the offline attendance queue; from AN3 the home screen; from AN5 marking by hand, waiting entries and children marked twice. Attendance is kept on the phone and uploaded when the internet returns; changing an entry the school already has needs internet and a reason. Tests draw the screens and run the app against the demo server, also with the connection cut. Not run on a phone or an emulator yet, so the camera, the Android Keystore and the background upload are unproven. The Urdu wording needs a reader.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
@@ -29,9 +30,9 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 - After the pilot: ST2 Excel import, UC1 usage counters and platform APIs, YR1 year rollover
 
 ## Waiting on something
-- NA1 notice approval (after the pilot, needs SN3 merged)
+- NA1 notice approval (after the pilot)
 - QA2 security fixes: the old findings are about the first build; review the current server again
-- **Android, AN2-AN10.** Of AN2 the sign-in, encrypted storage, roles, Urdu and theme are built, and the home screen of AN3. Next in AN2: the offline attendance queue. Tests draw the screens and run the app against the demo server; a phone or emulator check is still needed.
+- **Android, the rest of AN3-AN10.** Next: scanning cards, also offline. A check on an emulator or a phone comes first.
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.

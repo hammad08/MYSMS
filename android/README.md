@@ -25,6 +25,7 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
 ## Tests that draw or run the app without a phone
 
 - `SCREENS=1 gradle :app:testDebugUnitTest` writes a picture of each screen, in English and Urdu, to `app/build/screens/`.
-- With the demo server running, `DEMO_API_URL=http://localhost:3000/api/v1/ gradle :app:testDebugUnitTest -PschoolApiUrl=http://localhost:3000/api/v1/`
-  signs in to the real app as a teacher, an admin and the gate phone.
+- With a freshly started demo server, `DEMO_API_URL=http://localhost:3000/api/v1/ gradle :app:testDebugUnitTest -PschoolApiUrl=http://localhost:3001/api/v1/`
+  signs in to the real app as a teacher, an admin and the gate phone, and marks attendance while the connection is cut (port 3001 is
+  a cable in the test).
 - The camera, the Android Keystore and real network changes still need an emulator or a phone.

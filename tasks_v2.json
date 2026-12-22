@@ -214,7 +214,7 @@
    "est_hours": 16,
    "needs_emulator": false,
    "acceptance": "Teacher sends only for own sections and only with can_send; edited diary resend is a new version; notices to siblings sharing a number go once",
-   "status": "review",
+   "status": "done",
    "assignee": null
   },
   {
@@ -372,7 +372,7 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "Login works against mock; offline queue survives restart",
-   "status": "blocked",
+   "status": "review",
    "assignee": null,
    "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },

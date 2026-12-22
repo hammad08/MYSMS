@@ -16,10 +16,12 @@ import okhttp3.Response
 import okhttp3.Route
 import java.io.IOException
 
-/** The two tokens of the signed-in person. Never log them. */
-data class Tokens(val access: String, val refresh: String) {
+/** The two tokens of the signed-in person, [user]. Never log them. */
+data class Tokens(val access: String, val refresh: String, val user: String) {
     override fun toString() = "Tokens(hidden)"
 }
+
+fun TokenPair.tokens() = Tokens(accessToken, refreshToken, user.id)
 
 /**
  * Where the tokens are kept. Called from network threads. Both changes name the tokens they are about: a refresh that ends
@@ -42,7 +44,7 @@ internal class AuthInterceptor(private val store: TokenStore) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val tokens = if (request.isSignIn()) null else store.read()
-        return chain.proceed(if (tokens == null) request else request.newBuilder().header("Authorization", BEARER + tokens.access).build())
+        return chain.proceed(if (tokens == null) request else request.newBuilder().tag(Tokens::class.java, tokens).header("Authorization", BEARER + tokens.access).build())
     }
 }
 
@@ -53,11 +55,15 @@ internal class AuthInterceptor(private val store: TokenStore) : Interceptor {
 internal class TokenRefresher(private val store: TokenStore, private val baseUrl: HttpUrl, private val client: OkHttpClient) : Authenticator {
     override fun authenticate(route: Route?, response: Response): Request? {
         val request = response.request
-        val used = request.header("Authorization")?.removePrefix(BEARER) ?: return null
+        val used = request.tag(Tokens::class.java) ?: return null
         if (request.isSignIn() || response.priorResponse != null) return null
         val fresh = synchronized(this) {
             val now = store.read() ?: return null // signed out meanwhile
-            if (now.access != used) now else refresh(now)
+            when {
+                now.user != used.user -> null // someone else signed in meanwhile: this is not theirs to repeat
+                now.access != used.access -> now
+                else -> refresh(now)
+            }
         } ?: return null
         return request.newBuilder().header("Authorization", BEARER + fresh.access).build()
     }
@@ -76,7 +82,7 @@ internal class TokenRefresher(private val store: TokenStore, private val baseUrl
             } catch (e: IllegalArgumentException) {
                 throw IOException("Unreadable answer from the sign-in service", e)
             }
-            return if (store.replace(old, pair)) Tokens(pair.accessToken, pair.refreshToken) else null
+            return if (store.replace(old, pair)) pair.tokens() else null
         }
     }
 }

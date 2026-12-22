@@ -83,6 +83,6 @@ class LoginViewModelTest {
         model.signIn()
         assertEquals(R.string.auth_not_for_app, model.state.value.message)
         assertTrue(session.state.value is SessionState.SignedOut)
-        verify { signOut.send(Tokens("access", "refresh")) }
+        verify { signOut.send(Tokens("access", "refresh", "u")) }
     }
 }
