@@ -9,7 +9,7 @@ import { GuardiansService, SectionRecipient } from '../students/guardians.servic
 import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
 import { TenantTx } from '../tenancy/tenant-tx';
-import { EnqueueItem, EnqueueService, isE164, isRevivable, PDF_NOT_MADE } from '../whatsapp/enqueue.service';
+import { EnqueueItem, EnqueueService, isE164, isRevivable, mayHaveArrived, PDF_NOT_MADE } from '../whatsapp/enqueue.service';
 import type { Lang } from '../whatsapp/templates.registry';
 import { diaryVariables } from '../whatsapp/variables';
 import { DiarySendDto } from './diary.dto';
@@ -44,7 +44,10 @@ export class DiarySendingService {
     }
 
     return this.tx.run(async (db) => {
-      const now = await this.plan(db, await this.diary.lock(db, id), q), { version } = now.entry;
+      const entry = await this.diary.lock(db, id);
+      // The worker must not start one of these messages between the check of what a parent has and the cancelling below.
+      await db.$queryRaw`SELECT id FROM messages WHERE kind = 'diary' AND starts_with(idempotency_key, ${`diary:${id}:`}) ORDER BY id FOR UPDATE`;
+      const now = await this.plan(db, entry, q), { version } = now.entry;
       if (version !== first.entry.version || now.langs.some((l) => !refs.has(l))) throw ApiError.conflict('The diary or the class changed while it was being prepared. Check it and send again');
       const items = now.people.map((p): EnqueueItem => ({
         studentId: p.studentId, idempotencyKey: p.key, templateName: 'daily_diary', language: p.lang,
@@ -53,16 +56,16 @@ export class DiarySendingService {
       }));
       const { sectionId } = now.entry, { className, sectionName } = now.people[0];
       const r = await this.queue.enqueue({ kind: 'diary', label: `${className}-${sectionName}, ${longDate(date, 'en')}`, ref: { diary_id: id, section_id: sectionId, date, version }, items }, { db });
-      const queued = r.items.filter((i) => i.status === 'queued').map((i) => i.student_id);
+      const queued = r.items.filter((i) => i.status === 'queued'), current = r.items.filter((i) => i.status !== 'skipped');
       let replaced = 0;
       if (queued.length || r.duplicates) await db.diaryEntry.update({ where: { id }, data: { lastSentVersion: version } });
-      if (queued.length) {
-        // An older version that has not arrived must not follow this one, not even one WhatsApp is refusing right now.
-        replaced = await db.$executeRaw`UPDATE messages m SET status = 'cancelled', error_code = 'REPLACED' FROM message_batches b
-          WHERE b.school_id = m.school_id AND b.id = m.batch_id AND m.kind = 'diary' AND m.status = 'pending'
-            AND b.ref->>'diary_id' = ${id} AND (b.ref->>'version')::int < ${version} AND m.student_id = ANY(${queued}::uuid[])`;
-        await db.diaryVersion.updateMany({ where: { diaryId: id, version, sentAt: null }, data: { sentAt: new Date() } });
+      if (current.length) {
+        // An older version that has not arrived must not follow this one: not one WhatsApp is refusing right now, and not by a retry.
+        replaced = await db.$executeRaw`UPDATE messages m SET status = 'cancelled', error_code = 'REPLACED', send_started_at = CASE WHEN m.status = 'pending' THEN m.send_started_at END FROM message_batches b
+          WHERE b.school_id = m.school_id AND b.id = m.batch_id AND m.kind = 'diary' AND (m.status = 'pending' OR (m.status = 'failed' AND m.error_code IS DISTINCT FROM 'DELIVERY_UNKNOWN'))
+            AND b.ref->>'diary_id' = ${id} AND (b.ref->>'version')::int < ${version} AND m.student_id = ANY(${current.map((i) => i.student_id)}::uuid[]) AND NOT m.id = ANY(${current.map((i) => i.message_id)}::uuid[])`;
       }
+      if (queued.length) await db.diaryVersion.updateMany({ where: { diaryId: id, version, sentAt: null }, data: { sentAt: new Date() } });
       const counts = { queued: r.queued, skipped: r.skipped, duplicates: r.duplicates };
       await this.audit.log('diary.send', 'message_batch', r.batch_id, { after: { diary_id: id, section_id: sectionId, date, version, replaced, ...counts } });
       return { batch_id: r.batch_id, ...counts };
@@ -82,15 +85,16 @@ export class DiarySendingService {
       where: { kind: 'diary', studentId: { in: chosen.map((r) => r.studentId) }, idempotencyKey: { startsWith: `diary:${entry.id}:` } },
       select: { studentId: true, idempotencyKey: true, status: true, errorCode: true, sendStartedAt: true },
     });
-    const versions = await this.diary.sameAsNow(db, entry), told = new Map<string, { key: string; version: number }>();
+    const versions = await this.diary.sameAsNow(db, entry), told = new Map<string, { key: string; version: number }>(), waiting = new Set<string>();
     for (const m of rows) {
       const version = Number(m.idempotencyKey.split(':')[2].slice(1));
-      if (!isRevivable(m) && version > (told.get(m.studentId)?.version ?? 0)) told.set(m.studentId, { key: m.idempotencyKey, version });
+      if (version === entry.version && !isRevivable(m)) waiting.add(m.studentId);
+      if (mayHaveArrived(m) && version > (told.get(m.studentId)?.version ?? 0)) told.set(m.studentId, { key: m.idempotencyKey, version });
     }
     const people = chosen.map((r) => {
       // Edited and edited back: a parent whose last diary said the same is not sent it again.
       const last = told.get(r.studentId), has = !!last && versions.has(last.version);
-      return { ...r, lang: r.preferredLanguage ?? lang, key: has ? last.key : diaryKey(entry.id, entry.version, r.studentId), needsPdf: r.eligible && isE164(r.whatsappE164) && !has };
+      return { ...r, lang: r.preferredLanguage ?? lang, key: has ? last.key : diaryKey(entry.id, entry.version, r.studentId), needsPdf: r.eligible && isE164(r.whatsappE164) && !has && !waiting.has(r.studentId) };
     });
     return { entry, school, people, langs: [...new Set(people.filter((p) => p.needsPdf).map((p) => p.lang))] };
   }

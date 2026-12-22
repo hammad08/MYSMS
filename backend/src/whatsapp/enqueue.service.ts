@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { HashService } from '../common/crypto/hash.service';
 import { ApiError } from '../common/errors/api-error';
 import { GuardiansService, PrimaryContact } from '../students/guardians.service';
 import { RequestContext } from '../tenancy/request-context';
@@ -42,6 +43,12 @@ export interface ExistingMessage { status: string; errorCode: string | null; sen
 /** True when sending with a key that already has this message puts it on the queue again; otherwise the send counts as a duplicate. */
 export const isRevivable = (m: ExistingMessage): boolean =>
   !m.sendStartedAt && (m.status === 'skipped' || m.status === 'cancelled' || (m.status === 'failed' && m.errorCode === 'MEDIA_ERROR'));
+/** True when the parent has this message or may have it: it arrived, is being sent right now, or its answer from WhatsApp was lost. */
+export const mayHaveArrived = (m: ExistingMessage): boolean =>
+  (m.status === 'failed' ? m.errorCode === 'DELIVERY_UNKNOWN' : !!m.sendStartedAt || ['sent', 'delivered', 'read'].includes(m.status));
+
+/** A notice goes once to a phone number, so its key holds the number (as a keyed hash) and not the child. */
+export const noticeKey = (hash: HashService, noticeId: string, e164: string): string => `notice:${noticeId}:${hash.hmac('notice-recipient', e164).slice(0, 32)}`;
 
 /**
  * The only way other modules put WhatsApp messages on the queue (results, notices, diary). It runs in the caller's

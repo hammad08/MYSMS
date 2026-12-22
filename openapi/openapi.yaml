@@ -10199,15 +10199,22 @@ components:
           enum:
           - will_send
           - already_sent
+          - send_failed
           - same_family
           - skipped_no_consent
           - skipped_invalid_number
           - skipped_opted_out
+          description: send_failed means the notice was sent to this number but failed; retry that message (last_message_id) instead.
         family_id:
           type:
           - string
           - 'null'
         sent_via_student_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        last_message_id:
           type:
           - string
           - 'null'
@@ -10219,6 +10226,7 @@ components:
       - disposition
       - family_id
       - sent_via_student_id
+      - last_message_id
     NoticePreview:
       type: object
       properties:
@@ -10239,6 +10247,8 @@ components:
               type: integer
             already_sent:
               type: integer
+            send_failed:
+              type: integer
             same_family:
               type: integer
             skipped:
@@ -10252,6 +10262,7 @@ components:
           - students
           - will_send
           - already_sent
+          - send_failed
           - same_family
           - skipped
           - en

@@ -9,15 +9,15 @@ import type { SectionRecipient } from '../students/guardians.service';
 import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
 import { TenantTx } from '../tenancy/tenant-tx';
-import { EnqueueItem, EnqueueService, isE164, isRevivable, PDF_NOT_MADE } from '../whatsapp/enqueue.service';
+import { EnqueueItem, EnqueueService, isE164, isRevivable, noticeKey, PDF_NOT_MADE } from '../whatsapp/enqueue.service';
 import type { Lang } from '../whatsapp/templates.registry';
 import { noticePdfVariables, noticeVariables } from '../whatsapp/variables';
 import { Audience, AudienceService } from './audience.service';
 import type { AudienceDto, AudienceType, NoticePreviewDto, NoticeSendDto } from './notices.dto';
 import { NoticeRow, NoticesService } from './notices.service';
 
-export type Disposition = 'will_send' | 'already_sent' | 'same_family' | 'skipped_no_consent' | 'skipped_invalid_number' | 'skipped_opted_out';
-interface Person { r: SectionRecipient; key: string; disposition: Disposition; /** The language of the text this parent gets. */ lang: Lang; via: string | null }
+export type Disposition = 'will_send' | 'already_sent' | 'send_failed' | 'same_family' | 'skipped_no_consent' | 'skipped_invalid_number' | 'skipped_opted_out';
+interface Person { r: SectionRecipient; key: string; disposition: Disposition; /** The language of the text this parent gets. */ lang: Lang; via: string | null; /** The message of this notice to this number, if there is one. */ messageId: string | null }
 interface Plan { notice: NoticeRow; audience: Audience; school: string; people: Person[]; langs: Lang[]; willSend: number }
 
 const FILE_NAME: Record<Lang, string> = { en: 'Notice.pdf', ur: 'اطلاع.pdf' };
@@ -36,15 +36,15 @@ export class NoticeSendingService {
       return {
         notice_id: id, template_name: p.notice.asPdf ? ('school_notice_pdf' as const) : ('school_notice' as const),
         counts: {
-          students: p.people.length, will_send: going.length, already_sent: n('already_sent'), same_family: n('same_family'), skipped: p.people.filter((x) => x.disposition.startsWith('skipped')).length,
+          students: p.people.length, will_send: going.length, already_sent: n('already_sent'), send_failed: n('send_failed'), same_family: n('same_family'), skipped: p.people.filter((x) => x.disposition.startsWith('skipped')).length,
           en: going.filter((x) => x.lang === 'en').length, ur: going.filter((x) => x.lang === 'ur').length,
         },
-        recipients: p.people.map(({ r, disposition, via }) => ({
+        recipients: p.people.map(({ r, disposition, via, messageId }) => ({
           student: {
             id: r.studentId, admission_no: r.admissionNo, name: r.name, class_name: r.className, section_name: r.sectionName, section_id: r.sectionId, roll_no: r.rollNo,
             whatsapp_opt_in: r.optedIn, whatsapp_number_masked: r.whatsappMasked,
           },
-          recipient_masked: r.whatsappMasked, disposition, family_id: via, sent_via_student_id: disposition === 'same_family' ? via : null,
+          recipient_masked: r.whatsappMasked, disposition, family_id: via, sent_via_student_id: disposition === 'same_family' ? via : null, last_message_id: messageId,
         })),
       };
     });
@@ -84,6 +84,7 @@ export class NoticeSendingService {
   private confirmed(p: Plan, q: NoticeSendDto): Plan {
     if (p.willSend === q.confirm_recipient_count) return p;
     if (!p.willSend && p.people.some((x) => x.disposition === 'already_sent')) throw ApiError.conflict('These parents have already been sent this notice');
+    if (!p.willSend && p.people.some((x) => x.disposition === 'send_failed')) throw ApiError.conflict('This notice could not be delivered to these parents. Retry the failed messages instead');
     throw ApiError.conflict(`The number of parents changed: this notice would now go to ${p.willSend}. Check the list and send again`);
   }
 
@@ -100,16 +101,15 @@ export class NoticeSendingService {
 
     const leader = new Map<string, string>();
     for (const r of recipients) if (canGet(r) && !leader.has(r.whatsappE164!)) leader.set(r.whatsappE164!, r.studentId);
-    const keyOf = (e164: string) => `notice:${notice.id}:${this.hash.hmac('notice-recipient', e164).slice(0, 32)}`;
-    const keys = new Map([...leader.keys()].map((e) => [e, keyOf(e)]));
-    const sent = new Map((await db.message.findMany({ where: { idempotencyKey: { in: [...keys.values()] } }, select: { idempotencyKey: true, status: true, errorCode: true, sendStartedAt: true } })).map((m) => [m.idempotencyKey, m]));
+    const keys = new Map([...leader.keys()].map((e) => [e, noticeKey(this.hash, notice.id, e)]));
+    const sent = new Map((await db.message.findMany({ where: { idempotencyKey: { in: [...keys.values()] } }, select: { id: true, idempotencyKey: true, status: true, errorCode: true, sendStartedAt: true } })).map((m) => [m.idempotencyKey, m]));
     const people = recipients.map((r): Person => {
       const lang = notice.translationBody ? r.preferredLanguage ?? schoolLang : (notice.language as Lang);
       const via = r.whatsappE164 ? leader.get(r.whatsappE164) ?? null : null;
-      if (via && via !== r.studentId) return { r, key: '', disposition: 'same_family', lang, via };
-      if (!via) return { r, key: `notice:${notice.id}:${r.studentId}`, disposition: whyNot(r), lang, via };
+      if (via && via !== r.studentId) return { r, key: '', disposition: 'same_family', lang, via, messageId: null };
+      if (!via) return { r, key: `notice:${notice.id}:${r.studentId}`, disposition: whyNot(r), lang, via, messageId: null };
       const key = keys.get(r.whatsappE164!)!, old = sent.get(key);
-      return { r, key, disposition: old && !isRevivable(old) ? 'already_sent' : 'will_send', lang, via };
+      return { r, key, disposition: !old || isRevivable(old) ? 'will_send' : old.status === 'failed' ? 'send_failed' : 'already_sent', lang, via, messageId: old?.id ?? null };
     });
     const going = people.filter((p) => p.disposition === 'will_send');
     return { notice, audience, school, people, langs: [...new Set(going.map((p) => p.lang))], willSend: going.length };

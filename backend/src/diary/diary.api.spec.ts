@@ -124,7 +124,7 @@ describe('sending the diary', () => {
     const [failed] = await sql(`SELECT id FROM messages WHERE status = 'failed'`);
     await api.patch('admin', `/diary/${id}`, { lines: [maths('Corrected')] });
     expect((await send(id)).body).toMatchObject({ queued: 4, duplicates: 0 });
-    expect((await sql(`SELECT count(*)::int AS n FROM messages WHERE error_code = 'REPLACED'`))[0].n).toBe(3);
+    expect((await sql(`SELECT count(*)::int AS n FROM messages WHERE error_code = 'REPLACED'`))[0].n).toBe(4); // the failed one too
     expect((await api.post('admin', `/messages/${failed.id}/retry`)).status).toBe(409);
     expect((await worker.tick({ limit: 50 })).sent).toBe(4);
     expect((await api.get('admin', `/diary/${id}/versions`)).body.data.every((v: any) => v.sent_at)).toBe(true);
@@ -143,6 +143,19 @@ describe('sending the diary', () => {
     await sql(`UPDATE messages SET next_attempt_at = now() - interval '1 minute'`); await worker.tick({ limit: 50 });
     expect(fake.sentMessages()).toHaveLength(1); expect((await sql(`SELECT error_code FROM messages WHERE status = 'cancelled'`))).toEqual([{ error_code: 'REPLACED' }]);
     expect((await api.get('admin', `/diary/${id}`)).body).toMatchObject({ version: 3, last_sent_version: 3 });
+  });
+
+  it('edited back before the edit arrived: nobody is told the same twice, and the edit never leaves', async () => {
+    const id = (await create([maths()])).body.id, edit = (h: string) => api.patch('admin', `/diary/${id}`, { lines: [maths(h)] });
+    await send(id); await worker.tick({ limit: 50 }); fake.reset();
+    await edit('Wrong page'); expect((await send(id)).body.queued).toBe(4);
+    const [failed] = await sql(`UPDATE messages SET status = 'failed', error_code = 'INVALID_NUMBER', send_started_at = now() WHERE student_id = $1 AND status = 'pending' RETURNING id`, [fx.students[2].studentId]);
+    await edit('Exercise 4.2'); const made = files.files.size;
+    expect((await send(id)).body).toMatchObject({ queued: 0, duplicates: 4 }); expect(files.files.size).toBe(made);
+    expect((await sql(`SELECT count(*)::int AS n FROM messages WHERE error_code = 'REPLACED'`))[0].n).toBe(4);
+    expect((await api.post('admin', `/messages/${failed.id}/retry`)).status).toBe(409);
+    expect((await worker.tick({ limit: 50 })).sent).toBe(0);
+    await edit('Wrong page'); expect((await send(id)).body.queued).toBe(4); // a text no parent has goes out
   });
 
   it('needs can_send and an own section from a teacher', async () => {

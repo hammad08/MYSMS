@@ -73,6 +73,28 @@ describe('notices', () => {
     expect((await worker.tick({ limit: 50 })).sent).toBe(4);
   });
 
+  it('a retry after the number was corrected never repeats the notice', async () => {
+    const number = (i: number, n: string) => sql(`UPDATE guardians SET whatsapp_number = $1 WHERE student_id = $2`, [n, kid(i)]);
+    const retry = async (i: number) => (await api.post('admin', `/messages/${(await sql(`SELECT id FROM messages WHERE student_id = $1`, [kid(i)]))[0].id}/retry`)).status;
+    await number(1, '+923009999991'); await number(2, '+923009999992');
+    for (const i of [1, 2]) fake.failFor(`+92300999999${i}`, 'invalid_number');
+    const n = await create(); await send(n.id, 5); await worker.tick({ limit: 50 });
+    const p = await preview(n.id);
+    expect(p.counts).toMatchObject({ will_send: 0, already_sent: 3, send_failed: 2 }); expect(p.recipients[2]).toMatchObject({ disposition: 'send_failed', last_message_id: expect.any(String) });
+    expect((await send(n.id, 1)).body.error.message).toContain('already');
+    await number(1, '+923001000000'); await number(2, '+923001000002'); // child 2 now has the family's number, which has the notice
+    expect([await retry(1), await retry(2)]).toEqual([409, 200]);
+    expect((await worker.tick({ limit: 50 })).sent).toBe(1);
+    expect((await preview(n.id)).counts).toMatchObject({ will_send: 0, already_sent: 4, same_family: 1 }); // and a second send has nobody left
+    // Corrected, then sent again: the old failed message must not follow.
+    const m = await create({ audience_type: 'student', audience_ref: kid(3) }); fake.failFor('+923001000003', 'invalid_number');
+    await sql(`DELETE FROM messages`); await send(m.id, 1); await worker.tick({ limit: 50 }); await number(3, '+923009999993');
+    const [old] = await sql(`SELECT id, batch_id FROM messages`); await send(m.id, 1);
+    expect((await api.post('admin', `/messages/batches/${old.batch_id}/retry-failed`)).body).toMatchObject({ retried: 0, not_eligible: [{ id: old.id }] });
+    await sql(`UPDATE messages SET error_code = 'DELIVERY_UNKNOWN' WHERE id = $1`, [old.id]);
+    expect((await api.post('admin', `/messages/${old.id}/retry`)).status).toBe(409); // the old number may have it
+  });
+
   it('gives each parent the text in their language, and a long notice as a PDF', async () => {
     await sql(`UPDATE students SET preferred_language = 'ur' WHERE id = $1`, [kid(2)]);
     const urdu = 'اسکول 25 دسمبر سے بند رہے گا۔', a = await create({ translation: { body: urdu } });

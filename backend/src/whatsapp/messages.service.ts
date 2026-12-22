@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
+import { HashService } from '../common/crypto/hash.service';
 import { ApiError } from '../common/errors/api-error';
 import { maskPhone } from '../common/http/mask';
 import { paginate } from '../common/http/pagination';
 import { TenantTx } from '../tenancy/tenant-tx';
 import type { Tx } from '../tenancy/prisma-client';
+import { noticeKey } from './enqueue.service';
 import { BatchListQuery, MessageListQuery } from './messages.dto';
 
 const STATUSES = ['pending', 'sent', 'delivered', 'read', 'failed', 'skipped', 'cancelled'] as const;
@@ -30,7 +32,7 @@ const MSG_SELECT = `SELECT m.id, m.batch_id, m.student_id, s.name AS student_nam
 
 @Injectable()
 export class MessagesService {
-  constructor(private readonly tenant: TenantTx, private readonly audit: AuditService) {}
+  constructor(private readonly tenant: TenantTx, private readonly audit: AuditService, private readonly hash: HashService) {}
 
   list(q: MessageListQuery) {
     return this.tenant.run(async (db) => {
@@ -84,8 +86,10 @@ export class MessagesService {
 
   /** Puts a failed message back in the queue with the guardian's CURRENT number (the usual fix is a corrected number). */
   private async retryOne(db: Tx, id: string): Promise<{ ok: true } | { ok: false; reason: string }> {
-    const cur = (await db.$queryRawUnsafe<{ status: string; guardian_id: string | null; withdrawn: boolean; replaced: boolean }[]>(
-      `SELECT m.status, m.guardian_id, (m.kind = 'result' AND b.ref ? 'version' AND NOT EXISTS (
+    // A send of the same notice holds this lock too, so the two cannot both decide to message one number.
+    await db.$queryRawUnsafe(`SELECT n.id FROM notices n JOIN messages m ON m.kind = 'notice' AND split_part(m.idempotency_key, ':', 2) = n.id::text WHERE m.id = $1::uuid FOR UPDATE OF n`, id);
+    const cur = (await db.$queryRawUnsafe<{ status: string; guardian_id: string | null; kind: string; key: string; number: string | null; error_code: string | null; withdrawn: boolean; replaced: boolean }[]>(
+      `SELECT m.status, m.guardian_id, m.kind, m.idempotency_key AS key, m.recipient_e164 AS number, m.error_code, (m.kind = 'result' AND b.ref ? 'version' AND NOT EXISTS (
           SELECT 1 FROM result_publications p WHERE p.section_id::text = b.ref->>'section_id' AND p.term_no::text = b.ref->>'term_no' AND p.status = 'published'
             AND (p.version::text = b.ref->>'version' OR EXISTS (SELECT 1 FROM message_batches u WHERE u.kind = 'result' AND u.ref->>'section_id' = p.section_id::text
               AND u.ref->>'term_no' = p.term_no::text AND u.ref->>'version' = p.version::text AND u.ref->'unchanged' ? m.id::text)))) AS withdrawn,
@@ -101,9 +105,16 @@ export class MessagesService {
       : undefined;
     if (!g) return { ok: false, reason: 'The parent contact no longer exists' };
     if (!g.opted) return { ok: false, reason: 'The parent has not agreed to WhatsApp messages or has opted out' };
+    let key = cur.key;
+    if (cur.kind === 'notice' && g.number !== cur.number) {
+      if (cur.error_code === 'DELIVERY_UNKNOWN') return { ok: false, reason: 'The old number may already have this notice. Send the notice again to reach the new number' };
+      key = noticeKey(this.hash, cur.key.split(':')[1], g.number);
+      const taken = await db.$queryRawUnsafe<unknown[]>(`SELECT 1 FROM messages WHERE idempotency_key = $1 AND id <> $2::uuid`, key, id);
+      if (taken.length) return { ok: false, reason: 'This notice already has a message for the parent\'s current number' };
+    }
     await db.$executeRawUnsafe(
-      `UPDATE messages SET status = 'pending', attempts = 0, next_attempt_at = now(), send_started_at = NULL, recipient_e164 = $2, error_code = NULL, error_message = NULL, media_id = NULL, media_uploaded_at = NULL
-       WHERE id = $1::uuid AND status = 'failed'`, id, g.number);
+      `UPDATE messages SET status = 'pending', attempts = 0, next_attempt_at = now(), send_started_at = NULL, recipient_e164 = $2, idempotency_key = $3, error_code = NULL, error_message = NULL, media_id = NULL, media_uploaded_at = NULL
+       WHERE id = $1::uuid AND status = 'failed'`, id, g.number, key);
     return { ok: true };
   }
 
