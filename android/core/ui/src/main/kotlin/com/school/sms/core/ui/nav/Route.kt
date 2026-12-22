@@ -99,10 +99,14 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
 
     // Settings (admin only)
     data object SettingsHome : Route("settings", "Settings", Access.ADMIN_ONLY)
+    data object SettingsSchool : Route("settings/school", "School name and language", Access.ADMIN_ONLY)
     data object SettingsSessions : Route("settings/sessions", "Academic sessions", Access.ADMIN_ONLY)
-    data object SettingsStructure : Route("settings/structure", "Classes, sections, subjects", Access.ADMIN_ONLY)
+    data object SettingsStructure : Route("settings/structure", "Classes and sections", Access.ADMIN_ONLY)
+    data object SettingsSubjects : Route("settings/subjects", "Subjects", Access.ADMIN_ONLY)
     data object SettingsTeachers : Route("settings/teachers", "Teachers", Access.ADMIN_ONLY)
+    data object SettingsTeacher : Route("settings/teachers/{teacherId}", "Teacher", Access.ADMIN_ONLY)
     data object SettingsLateCutoff : Route("settings/late-cutoff", "Late cut-off", Access.ADMIN_ONLY)
+    data object SettingsAdmission : Route("settings/admission-numbers", "Admission numbers", Access.ADMIN_ONLY)
     data object SettingsWhatsApp : Route("settings/whatsapp", "WhatsApp", Access.ADMIN_ONLY)
     data object SettingsAuditLogs : Route("settings/audit-logs", "Audit logs", Access.ADMIN_ONLY)
 
@@ -127,8 +131,8 @@ object RouteCatalog {
         Route.SendReportsWizard, Route.SendReportsPreview, Route.SendReportsStatus,
         Route.SendNoticeCompose, Route.SendNoticeAudience, Route.SendNoticePreview,
         Route.SendNoticeStatus, Route.SendNoticeHistory,
-        Route.SettingsHome, Route.SettingsSessions, Route.SettingsStructure, Route.SettingsTeachers,
-        Route.SettingsLateCutoff, Route.SettingsWhatsApp, Route.SettingsAuditLogs,
+        Route.SettingsHome, Route.SettingsSchool, Route.SettingsSessions, Route.SettingsStructure, Route.SettingsSubjects,
+        Route.SettingsTeachers, Route.SettingsTeacher, Route.SettingsLateCutoff, Route.SettingsAdmission, Route.SettingsWhatsApp, Route.SettingsAuditLogs,
     )
 
     /** The six dashboard tiles from the requirements, in order. */

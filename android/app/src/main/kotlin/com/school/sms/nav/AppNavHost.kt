@@ -34,6 +34,7 @@ import com.school.sms.feature.auth.LoginViewModel
 import com.school.sms.feature.home.HomeScreen
 import com.school.sms.feature.home.HomeViewModel
 import com.school.sms.feature.scanner.CameraScanner
+import com.school.sms.feature.settings.SettingsRoute
 import com.school.sms.core.network.api.Role as ApiRole
 
 /** The role the screens are guarded for. The platform owner has no screens here and never gets past sign-in. */
@@ -116,11 +117,11 @@ fun AppNavHost(
                             }
                             WaitingScreen(state, model::settle, model::remove) { navController.popBackStack(route.pattern, inclusive = true) }
                         }
-                        else -> PlaceholderScreen(
-                            route = route,
-                            onBack = onBack,
-                            onSignOut = if (route == Route.SettingsHome) onSignOut else null,
-                        )
+                        else -> {
+                            val back = { navController.popBackStack(route.pattern, inclusive = true); Unit }
+                            val shown = currentMe?.let { SettingsRoute(route, it, navController::navigate, back, onSignOut, onLanguage) } == true
+                            if (!shown) PlaceholderScreen(route = route, onBack = onBack)
+                        }
                     }
                 }
             }

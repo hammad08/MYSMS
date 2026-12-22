@@ -15,17 +15,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +34,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +46,9 @@ import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.EmptyState
 import com.school.sms.core.ui.components.HeaderButton
+import com.school.sms.core.ui.components.PickDate
+import com.school.sms.core.ui.components.PanelTitle
+import com.school.sms.core.ui.components.ChoiceButton
 import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
@@ -60,9 +57,7 @@ import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.marginLine
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.theme.RegisterColors
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 internal class StatusLook(val label: Int, val color: Color, val ground: Color)
 
@@ -212,9 +207,6 @@ private fun Footer(state: MarkUiState, onSave: () -> Unit) {
 }
 
 @Composable
-private fun PanelTitle(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
-
-@Composable
 private fun AskPanel(section: String, onSave: () -> Unit, onLeave: () -> Unit, onStay: () -> Unit) = BottomPanel(onStay) {
     PanelTitle(stringResource(R.string.att_ask_title))
     Text(stringResource(R.string.att_ask_text, section), color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyLarge)
@@ -240,17 +232,6 @@ private fun ReasonPanel(count: Int, onSave: (String) -> Unit, onCancel: () -> Un
 }
 
 @Composable
-private fun Choice(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) = Surface(
-    onClick, modifier.heightIn(min = 52.dp).semantics { selected = on },
-    shape = MaterialTheme.shapes.small,
-    color = if (on) RegisterColors.Blue else Color.White,
-    contentColor = if (on) Color.White else RegisterColors.Ink,
-    border = BorderStroke(1.5.dp, if (on) RegisterColors.Blue else RegisterColors.ControlBorder),
-) {
-    Row(Modifier.padding(horizontal = 6.dp), Arrangement.Center, Alignment.CenterVertically) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall) }
-}
-
-@Composable
 private fun ChoosePanel(state: MarkUiState, onOpen: (SectionRow, LocalDate) -> Unit, onClose: () -> Unit) = BottomPanel(onClose) {
     val locale = LocalConfiguration.current.locales[0]
     var section by remember { mutableStateOf(state.section) }
@@ -262,36 +243,16 @@ private fun ChoosePanel(state: MarkUiState, onOpen: (SectionRow, LocalDate) -> U
     }
     state.sections.chunked(3).forEach { line ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            line.forEach { s -> Choice(s.label, s.sectionId == section?.sectionId, Modifier.weight(1f)) { section = s } }
+            line.forEach { s -> ChoiceButton(s.label, s.sectionId == section?.sectionId, Modifier.weight(1f)) { section = s } }
             repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
         }
     }
     Text(stringResource(R.string.att_date), style = MaterialTheme.typography.titleSmall)
     val recent = listOf(state.today.minusDays(1), state.today)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        recent.forEach { d -> Choice(SchoolTime.shortDate(d, locale), d == date, Modifier.weight(1f)) { date = d } }
-        Choice(if (date in recent) stringResource(R.string.att_pick_date) else SchoolTime.shortDate(date, locale), date !in recent, Modifier.weight(1f)) { picking = true }
+        recent.forEach { d -> ChoiceButton(SchoolTime.shortDate(d, locale), d == date, Modifier.weight(1f)) { date = d } }
+        ChoiceButton(if (date in recent) stringResource(R.string.att_pick_date) else SchoolTime.shortDate(date, locale), date !in recent, Modifier.weight(1f)) { picking = true }
     }
     PrimaryButton(section?.let { stringResource(R.string.att_open, it.label) } ?: stringResource(R.string.att_choose), { section?.let { onOpen(it, date) } }, Modifier.fillMaxWidth(), enabled = section != null)
-    if (picking) PickDate(date, state.today, { date = it; picking = false }) { picking = false }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PickDate(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit) {
-    fun millis(d: LocalDate) = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    val picker = rememberDatePickerState(
-        initialSelectedDateMillis = millis(date),
-        yearRange = today.year - 1..today.year,
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= millis(today)
-        },
-    )
-    DatePickerDialog(
-        onDismissRequest = onClose,
-        confirmButton = {
-            TextButton({ picker.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: onClose() }) { Text(stringResource(R.string.att_ok)) }
-        },
-        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.att_close)) } },
-    ) { DatePicker(picker) }
+    if (picking) PickDate(date, state.today.year - 1..state.today.year, { it <= state.today }, { date = it; picking = false }) { picking = false }
 }

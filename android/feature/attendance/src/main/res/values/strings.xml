@@ -16,7 +16,6 @@
     <string name="att_date">Date</string>
     <string name="att_pick_date">Pick a date</string>
     <string name="att_open">Open %1$s</string>
-    <string name="att_ok">OK</string>
     <string name="att_ask_title">Save before you leave?</string>
     <string name="att_ask_text">Attendance for %1$s is not saved yet.</string>
     <string name="att_save_and_leave">Save and leave</string>

@@ -1,6 +1,7 @@
 package com.school.sms.core.ui.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
@@ -40,7 +41,7 @@ val MaterialTheme.schoolColors: SchoolExtendedColors
 @Composable
 fun SchoolTheme(content: @Composable () -> Unit) {
     val urdu = LocalConfiguration.current.locales[0].language == "ur"
-    CompositionLocalProvider(LocalSchoolColors provides RegisterExtended) {
+    CompositionLocalProvider(LocalSchoolColors provides RegisterExtended, LocalContentColor provides RegisterColors.Ink) {
         MaterialTheme(
             colorScheme = RegisterScheme,
             typography = remember(urdu) { registerTypography(urdu) },
