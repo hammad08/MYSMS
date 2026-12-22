@@ -1,0 +1,729 @@
+{
+ "meta": {
+  "generated": "2026-12-21",
+  "total_tasks": 46,
+  "total_hours": 380,
+  "critical_path": {
+   "hours": 103,
+   "tasks": [
+    "T01",
+    "B01",
+    "B03",
+    "B04",
+    "B08",
+    "B09",
+    "B10",
+    "B15",
+    "Q02",
+    "Q05",
+    "Q06"
+   ]
+  },
+  "capacity": {
+   "machine": "2 vCPU, 8 GB RAM, no KVM, SDK hosts blocked",
+   "max_agents": 2,
+   "max_emulator_agents": 0,
+   "formula": "emulator_agents = floor(min((RAM_GB-3)/4, vCPU/2)); other_agents = floor(vCPU/1) capped at 2 on this box",
+   "note": "Emulator not installable here. On a KVM machine with 16GB/8 vCPU: 3 emulator agents + 1 backend agent."
+  }
+ },
+ "tasks": [
+  {
+   "id": "T00",
+   "title": "Freeze OpenAPI v1 contract (all endpoints, error format, enums)",
+   "track": "contract",
+   "wave": 0,
+   "deps": [],
+   "owns": "openapi/",
+   "est_hours": 6,
+   "needs_emulator": false,
+   "acceptance": "openapi.yaml lints clean; every endpoint in ARCHITECTURE.md section 5 present; reviewed and tagged v1",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "T01",
+   "title": "Prisma schema + initial migration + seed (roles, demo school)",
+   "track": "backend",
+   "wave": 0,
+   "deps": [],
+   "owns": "backend/prisma/",
+   "est_hours": 6,
+   "needs_emulator": false,
+   "acceptance": "migrate up/down works; partial unique index for one active QR card; unique(student_id,date) enforced",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "T02",
+   "title": "Backend scaffold: NestJS, config, Docker Compose (api, worker, postgres, redis), CI",
+   "track": "backend",
+   "wave": 0,
+   "deps": [],
+   "owns": "backend/src/common, infra/, .github/",
+   "est_hours": 5,
+   "needs_emulator": false,
+   "acceptance": "docker compose up serves /health; CI runs lint+tests",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "T03",
+   "title": "Android scaffold: multi-module Gradle, Hilt, Compose, CI build",
+   "track": "android",
+   "wave": 0,
+   "deps": [],
+   "owns": "android/ (settings, build, app/)",
+   "est_hours": 5,
+   "needs_emulator": false,
+   "acceptance": "assembleDebug passes in CI; module graph matches architecture",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "T04",
+   "title": "Generate Kotlin API client from OpenAPI + local mock server (Prism)",
+   "track": "contract",
+   "wave": 1,
+   "deps": [
+    "T00"
+   ],
+   "owns": "android/core/network, tools/mock/",
+   "est_hours": 4,
+   "needs_emulator": false,
+   "acceptance": "Android can call every mocked endpoint with typed models",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "T05",
+   "title": "Design system, theme, navigation shell and role-based route guards",
+   "track": "android",
+   "wave": 1,
+   "deps": [
+    "T03"
+   ],
+   "owns": "android/core/ui, android/app/nav",
+   "est_hours": 6,
+   "needs_emulator": false,
+   "acceptance": "Compose previews for all components; light/dark; nav routes declared for every feature",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "T06",
+   "title": "Local emulator setup script + agent-capacity guide",
+   "track": "devops",
+   "wave": 0,
+   "deps": [],
+   "owns": "tools/setup-emulator.sh, docs/",
+   "est_hours": 3,
+   "needs_emulator": false,
+   "acceptance": "Script installs SDK, system image, AVD on a KVM-enabled machine; documents max agents formula",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B01",
+   "title": "Auth and RBAC: login, refresh rotation, guards, teacher-assignment scoping, gate role",
+   "track": "backend",
+   "wave": 1,
+   "deps": [
+    "T01",
+    "T02"
+   ],
+   "owns": "backend/src/auth, users/",
+   "est_hours": 10,
+   "needs_emulator": false,
+   "acceptance": "JWT+refresh rotation; lockout; teacher cannot read unassigned section (test); gate only reaches scan endpoints",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B02",
+   "title": "Audit log module + interceptor (append-only)",
+   "track": "backend",
+   "wave": 2,
+   "deps": [
+    "B01"
+   ],
+   "owns": "backend/src/audit",
+   "est_hours": 4,
+   "needs_emulator": false,
+   "acceptance": "Decorator-based logging; DB role cannot UPDATE/DELETE audit_logs",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B03",
+   "title": "Academic structure: sessions, classes, sections, subjects, class_subjects, settings",
+   "track": "backend",
+   "wave": 2,
+   "deps": [
+    "B01"
+   ],
+   "owns": "backend/src/academic, settings/",
+   "est_hours": 8,
+   "needs_emulator": false,
+   "acceptance": "CRUD + set-current session; validation and tests",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B04",
+   "title": "Students, guardians, enrollment, search/filter, photo upload, CSV import",
+   "track": "backend",
+   "wave": 3,
+   "deps": [
+    "B03",
+    "B02"
+   ],
+   "owns": "backend/src/students",
+   "est_hours": 12,
+   "needs_emulator": false,
+   "acceptance": "Search by name/class/section/admission no; E.164 validation; import reports row errors",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B05",
+   "title": "QR cards: issue, reissue (revoke old), card PDF, bulk sheet PDF",
+   "track": "backend",
+   "wave": 4,
+   "deps": [
+    "B04"
+   ],
+   "owns": "backend/src/cards",
+   "est_hours": 10,
+   "needs_emulator": false,
+   "acceptance": "Token stored hashed; old token rejected after reissue; PDF sheet per section",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B06",
+   "title": "Attendance core: scan, batch scan, duplicates, late cut-off, manual bulk, corrections, day closure",
+   "track": "backend",
+   "wave": 4,
+   "deps": [
+    "B04",
+    "B02"
+   ],
+   "owns": "backend/src/attendance",
+   "est_hours": 14,
+   "needs_emulator": false,
+   "acceptance": "Idempotent on client_event_id; duplicate scan returns ALREADY_MARKED; absent only via teacher confirmation",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B07",
+   "title": "Attendance reports: daily, monthly, student-wise (+holidays)",
+   "track": "backend",
+   "wave": 5,
+   "deps": [
+    "B06"
+   ],
+   "owns": "backend/src/attendance/reports",
+   "est_hours": 8,
+   "needs_emulator": false,
+   "acceptance": "Totals reconcile with raw records; CSV/PDF export",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B08",
+   "title": "Exam config and marks: max marks per subject/term, bulk entry, validation",
+   "track": "backend",
+   "wave": 4,
+   "deps": [
+    "B04"
+   ],
+   "owns": "backend/src/exams",
+   "est_hours": 10,
+   "needs_emulator": false,
+   "acceptance": "Marks cannot exceed max; absent flag; teacher limited to assigned subject/section",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B09",
+   "title": "Grading engine + results calculator (terms 1-3, Term 3 cumulative, decimal-safe)",
+   "track": "backend",
+   "wave": 5,
+   "deps": [
+    "B08"
+   ],
+   "owns": "backend/src/grading, results/",
+   "est_hours": 12,
+   "needs_emulator": false,
+   "acceptance": "Golden fixtures pass; rounding half-up; configurable bands and weights",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B10",
+   "title": "Result PDFs: student report card and class report",
+   "track": "backend",
+   "wave": 6,
+   "deps": [
+    "B09"
+   ],
+   "owns": "backend/src/reports",
+   "est_hours": 9,
+   "needs_emulator": false,
+   "acceptance": "PDF renders T1/T2 and T3 with cumulative columns; cached by snapshot version",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B11",
+   "title": "Daily diary module (entries, edit history, publish)",
+   "track": "backend",
+   "wave": 4,
+   "deps": [
+    "B04"
+   ],
+   "owns": "backend/src/diary",
+   "est_hours": 7,
+   "needs_emulator": false,
+   "acceptance": "Per class/section/date/subject; edit previous entries; teacher scoping",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B12",
+   "title": "WhatsApp config: encrypted secrets, template sync/selection",
+   "track": "backend",
+   "wave": 3,
+   "deps": [
+    "B02"
+   ],
+   "owns": "backend/src/whatsapp/config",
+   "est_hours": 8,
+   "needs_emulator": false,
+   "acceptance": "Secrets AES-256-GCM, never returned; only approved templates selectable",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B13",
+   "title": "Outbox + BullMQ worker: rate limit, backoff, retry, idempotency keys",
+   "track": "backend",
+   "wave": 4,
+   "deps": [
+    "B12"
+   ],
+   "owns": "backend/src/whatsapp/outbox, worker/",
+   "est_hours": 12,
+   "needs_emulator": false,
+   "acceptance": "Same key never sends twice; failed rows retryable; works against mock Cloud API",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B14",
+   "title": "Webhook: signature verify, delivery status updates",
+   "track": "backend",
+   "wave": 5,
+   "deps": [
+    "B13"
+   ],
+   "owns": "backend/src/whatsapp/webhook",
+   "est_hours": 6,
+   "needs_emulator": false,
+   "acceptance": "Invalid signature rejected; status transitions sent>delivered>read/failed",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B15",
+   "title": "Send Reports API: preview, bulk/individual send, result snapshots, status",
+   "track": "backend",
+   "wave": 7,
+   "deps": [
+    "B10",
+    "B13"
+   ],
+   "owns": "backend/src/reports/send",
+   "est_hours": 10,
+   "needs_emulator": false,
+   "acceptance": "Each message contains only its own student's data (test over whole class)",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B16",
+   "title": "Notices API: create/select, audience (all/class/section/student), send, history",
+   "track": "backend",
+   "wave": 5,
+   "deps": [
+    "B13",
+    "B04"
+   ],
+   "owns": "backend/src/notices",
+   "est_hours": 9,
+   "needs_emulator": false,
+   "acceptance": "Audience resolution tested; history with per-recipient status",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "B17",
+   "title": "Diary send via WhatsApp",
+   "track": "backend",
+   "wave": 5,
+   "deps": [
+    "B11",
+    "B13"
+   ],
+   "owns": "backend/src/diary/send",
+   "est_hours": 4,
+   "needs_emulator": false,
+   "acceptance": "One message per parent per day; no duplicates",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A01",
+   "title": "Auth: login, session storage (Keystore), token refresh, role routing",
+   "track": "android",
+   "wave": 2,
+   "deps": [
+    "T04",
+    "T05"
+   ],
+   "owns": "android/feature/auth, core/network/auth",
+   "est_hours": 8,
+   "needs_emulator": true,
+   "acceptance": "Admin/Teacher go Home, Gate goes Scanner; refresh transparent",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A02",
+   "title": "Home dashboard: six tiles, role-based visibility",
+   "track": "android",
+   "wave": 3,
+   "deps": [
+    "A01"
+   ],
+   "owns": "android/feature/home",
+   "est_hours": 4,
+   "needs_emulator": true,
+   "acceptance": "Teacher sees only permitted tiles; screenshot test",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A03",
+   "title": "Settings: sessions, classes/sections/subjects, teachers + assignments, late cut-off",
+   "track": "android",
+   "wave": 3,
+   "deps": [
+    "A01"
+   ],
+   "owns": "android/feature/settings",
+   "est_hours": 12,
+   "needs_emulator": true,
+   "acceptance": "Admin CRUD flows with validation errors shown inline",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A04",
+   "title": "Students: list, search/filter, add/edit, profile, guardians (WhatsApp number validation)",
+   "track": "android",
+   "wave": 3,
+   "deps": [
+    "A01"
+   ],
+   "owns": "android/feature/students",
+   "est_hours": 14,
+   "needs_emulator": true,
+   "acceptance": "Filters by name/class/section/admission no; invalid numbers blocked",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A05",
+   "title": "Student card: QR display, reissue, card PDF share, bulk sheet",
+   "track": "android",
+   "wave": 4,
+   "deps": [
+    "A04"
+   ],
+   "owns": "android/feature/students/card",
+   "est_hours": 6,
+   "needs_emulator": true,
+   "acceptance": "Reissue shows confirmation; PDF opens via share sheet",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A06",
+   "title": "Scanner Mode: CameraX + ML Kit, kiosk lock, result card, sound",
+   "track": "android",
+   "wave": 3,
+   "deps": [
+    "A01"
+   ],
+   "owns": "android/feature/scanner",
+   "est_hours": 10,
+   "needs_emulator": true,
+   "acceptance": "Green/amber/grey/red states; scan-to-feedback under 1.5 s on mid device",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A07",
+   "title": "Scanner offline queue + sync (Room, WorkManager), clock drift warning",
+   "track": "android",
+   "wave": 4,
+   "deps": [
+    "A06"
+   ],
+   "owns": "android/feature/scanner/offline",
+   "est_hours": 8,
+   "needs_emulator": true,
+   "acceptance": "Airplane-mode scans sync later without duplicates",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A08",
+   "title": "Manual attendance, Review unscanned, corrections with reason",
+   "track": "android",
+   "wave": 4,
+   "deps": [
+    "A04"
+   ],
+   "owns": "android/feature/attendance",
+   "est_hours": 12,
+   "needs_emulator": true,
+   "acceptance": "Confirm-absent flow works per section; correction requires reason",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A09",
+   "title": "Attendance reports screens: daily, monthly, student-wise",
+   "track": "android",
+   "wave": 5,
+   "deps": [
+    "A08"
+   ],
+   "owns": "android/feature/attendance/reports",
+   "est_hours": 7,
+   "needs_emulator": true,
+   "acceptance": "Matches API totals; export/share",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A10",
+   "title": "Exams: configure max marks, marks entry grid (fast keyboard entry)",
+   "track": "android",
+   "wave": 4,
+   "deps": [
+    "A04"
+   ],
+   "owns": "android/feature/exams/entry",
+   "est_hours": 12,
+   "needs_emulator": true,
+   "acceptance": "Over-max blocked; save progress offline draft",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A11",
+   "title": "Results: class table, student report, Term 3 cumulative columns, grading settings",
+   "track": "android",
+   "wave": 5,
+   "deps": [
+    "A10"
+   ],
+   "owns": "android/feature/exams/results",
+   "est_hours": 12,
+   "needs_emulator": true,
+   "acceptance": "Term 3 shows T1,T2,T3 and cumulative; admin edits grade bands",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A12",
+   "title": "Daily diary screens: entry list/form, edit previous, publish",
+   "track": "android",
+   "wave": 4,
+   "deps": [
+    "A04"
+   ],
+   "owns": "android/feature/diary",
+   "est_hours": 8,
+   "needs_emulator": true,
+   "acceptance": "Per class/section; deadline picker",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A13",
+   "title": "Send Reports wizard: session>class>section>term, preview, bulk/individual, live status, retry",
+   "track": "android",
+   "wave": 6,
+   "deps": [
+    "A11"
+   ],
+   "owns": "android/feature/whatsapp/reports",
+   "est_hours": 12,
+   "needs_emulator": true,
+   "acceptance": "Per-student Sent/Failed/Pending list; retry failed",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A14",
+   "title": "Send Notice: compose/select, audience picker, preview, status, history",
+   "track": "android",
+   "wave": 4,
+   "deps": [
+    "A04"
+   ],
+   "owns": "android/feature/whatsapp/notices",
+   "est_hours": 10,
+   "needs_emulator": true,
+   "acceptance": "All four audiences work; recipient count preview",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A15",
+   "title": "Diary send action",
+   "track": "android",
+   "wave": 5,
+   "deps": [
+    "A12"
+   ],
+   "owns": "android/feature/diary/send",
+   "est_hours": 3,
+   "needs_emulator": true,
+   "acceptance": "Send from diary screen with confirmation",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "A16",
+   "title": "WhatsApp settings screen (masked secrets, template selection)",
+   "track": "android",
+   "wave": 4,
+   "deps": [
+    "A03"
+   ],
+   "owns": "android/feature/settings/whatsapp",
+   "est_hours": 5,
+   "needs_emulator": true,
+   "acceptance": "Secrets write-only and masked",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "Q01",
+   "title": "Calculation golden tests: percentages, grades, cumulative",
+   "track": "qa",
+   "wave": 6,
+   "deps": [
+    "B09"
+   ],
+   "owns": "backend/test/golden/",
+   "est_hours": 5,
+   "needs_emulator": false,
+   "acceptance": "50+ fixtures reviewed by a teacher",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "Q02",
+   "title": "Integration tests: scan idempotency, duplicate-send prevention, per-parent privacy",
+   "track": "qa",
+   "wave": 8,
+   "deps": [
+    "B06",
+    "B15",
+    "B16"
+   ],
+   "owns": "backend/test/integration/",
+   "est_hours": 10,
+   "needs_emulator": false,
+   "acceptance": "Run in CI against containers",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "Q03",
+   "title": "Security review: authz matrix, secrets handling, webhook, rate limits",
+   "track": "qa",
+   "wave": 6,
+   "deps": [
+    "B14",
+    "B05"
+   ],
+   "owns": "docs/security/",
+   "est_hours": 8,
+   "needs_emulator": false,
+   "acceptance": "Checklist signed off, findings fixed",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "Q04",
+   "title": "Android UI + offline scenario tests",
+   "track": "qa",
+   "wave": 7,
+   "deps": [
+    "A07",
+    "A13",
+    "A14"
+   ],
+   "owns": "android/**/androidTest",
+   "est_hours": 10,
+   "needs_emulator": true,
+   "acceptance": "Core flows pass on one emulator image",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "Q05",
+   "title": "Pilot: end-to-end with Meta test number, one real class",
+   "track": "qa",
+   "wave": 9,
+   "deps": [
+    "B14",
+    "A13",
+    "A14",
+    "Q02"
+   ],
+   "owns": "docs/pilot/",
+   "est_hours": 8,
+   "needs_emulator": false,
+   "acceptance": "Results and notice delivered to test numbers with correct statuses",
+   "status": "todo",
+   "assignee": null
+  },
+  {
+   "id": "Q06",
+   "title": "Release: signed APK, production deploy, backups, runbook",
+   "track": "devops",
+   "wave": 10,
+   "deps": [
+    "Q03",
+    "Q04",
+    "Q05"
+   ],
+   "owns": "infra/, docs/runbook/",
+   "est_hours": 8,
+   "needs_emulator": false,
+   "acceptance": "Fresh deploy from docs; restore drill done",
+   "status": "todo",
+   "assignee": null
+  }
+ ]
+}
