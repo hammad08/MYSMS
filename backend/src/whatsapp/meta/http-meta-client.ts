@@ -7,6 +7,9 @@ export const DEFAULT_GRAPH_BASE_URL = 'https://graph.facebook.com';
 /** Failures that happen before a request can leave this machine, so Meta cannot have acted on it. */
 const NOT_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
 
+/** 131016 service unavailable, 131057 account in maintenance mode. */
+const SERVICE_UNAVAILABLE = new Set([131016, 131057]);
+
 function certainlyNotSent(e: unknown): boolean {
   const cause = (e as { cause?: { code?: string; errors?: { code?: string }[] } } | null)?.cause;
   // Node tries every address of a host and reports the failures together.
@@ -60,8 +63,9 @@ export class HttpMetaClient implements MetaClient {
     try { json = await res.json(); } catch { /* not JSON */ }
     if (!res.ok) {
       const err = parseGraphError(res.status, json, c.accessToken, res.headers.get('retry-after'));
-      // A 5xx without a Graph error comes from something in between (a gateway), not from Meta refusing the request.
-      const unknown = res.status >= 500 && !json?.error;
+      // A 5xx proves nothing by itself: a gateway may have failed after passing the request on, and Meta's general codes (1, 2,
+      // 131000) only say that something went wrong. Only the codes that say the service was unavailable count as a refusal.
+      const unknown = res.status >= 500 && err.code === 'SERVER_ERROR' && !SERVICE_UNAVAILABLE.has(err.metaCode ?? 0);
       throw new MetaApiError(err.message, err.code, err.retryable, err.httpStatus, err.metaCode, err.retryAfterMs, unknown);
     }
     return json;

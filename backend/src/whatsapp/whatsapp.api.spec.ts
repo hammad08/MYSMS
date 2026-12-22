@@ -416,6 +416,36 @@ describe('a parent never gets the same message twice', () => {
     expect(fake.sentMessages().map((m) => m.to).sort()).toEqual(kids.map((k) => k.number.slice(1)).sort());
   });
 
+  it('a message cancelled while its send was in progress ends as unknown, and an admin can send it again', async () => {
+    const s = await addStudent(A);
+    const { items } = await enq(A, 'notice', [noticeItem(s.id)]);
+    const id = items[0].message_id!;
+    const meta = t.app.get(META_CLIENT);
+    const orig = meta.sendTemplate.bind(meta);
+    const spy = jest.spyOn(meta, 'sendTemplate').mockImplementationOnce(async (c: any, m: any) => {
+      expect((await call('post', A, 'admin', `/messages/${id}/cancel`)).status).toBe(200);
+      fake.loseNextAnswer('dropped');
+      return orig(c, m);
+    });
+    try { await tickAll(); } finally { spy.mockRestore(); }
+    expect((await rows())[0]).toMatchObject({ status: 'failed', error_code: 'DELIVERY_UNKNOWN' });
+    await later(); await tickAll();
+    expect(fake.sendAttempts()).toHaveLength(1);
+    expect((await call('post', A, 'admin', `/messages/${id}/retry`)).status).toBe(200);
+    expect(await tickAll()).toMatchObject({ sent: 1 });
+  });
+
+  it('settles a message cancelled during a send that crashed, but leaves an ordinary cancelled one alone', async () => {
+    const [a, b] = [await addStudent(A), await addStudent(A)];
+    await enq(A, 'notice', [noticeItem(a.id), noticeItem(b.id)]);
+    await sql(`UPDATE messages SET status = 'cancelled', error_code = 'CANCELLED'`);
+    await sql(`UPDATE messages SET send_started_at = now() WHERE student_id = $1`, [a.id]);
+    await later();
+    expect(await tickAll()).toMatchObject({ claimed: 0, unresolved: 1 });
+    expect((await rows('student_id = $1', [a.id]))[0]).toMatchObject({ status: 'failed', error_code: 'DELIVERY_UNKNOWN' });
+    expect((await rows('student_id = $1', [b.id]))[0]).toMatchObject({ status: 'cancelled', error_code: 'CANCELLED' });
+  });
+
   it('does not revive a message that was cancelled while its send was in progress', async () => {
     const { item } = await lostSend();
     await sql(`UPDATE messages SET status = 'cancelled'`);
