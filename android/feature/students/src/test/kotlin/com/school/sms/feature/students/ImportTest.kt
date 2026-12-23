@@ -102,10 +102,16 @@ class ImportTest {
         advanceUntilIdle()
         assertEquals(R.string.import_no_answer, state.note?.text)
         assertEquals(preview, state.preview)
+        model.update(true) // it may have worked, and then the server gives the first result whatever is chosen now
+        assertEquals(false, state.update)
         model.add()
         advanceUntilIdle()
         assertEquals(job, state.done)
         assertNull(state.note)
+        coVerify(exactly = 2) { api.commitStudentImport(ImportCommitRequest("job", ImportCommitRequestOnExisting.SKIP, true)) }
+        check()
+        model.update(true) // the file chosen again
+        assertEquals(true, state.update)
     }
 
     @Test fun `when the school changed after the check, the file is needed again`() = test {

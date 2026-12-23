@@ -6,6 +6,7 @@
     <string name="import_already_hint">داخلہ نمبر سے، یا نام، تاریخ پیدائش اور والد کے شناختی کارڈ سے پہچانے گئے۔</string>
     <string name="import_changed">فائل دیکھنے کے بعد ایپ میں طلبہ بدل گئے ہیں، اس لیے کوئی شامل نہیں ہوا۔ فائل دوبارہ چنیں۔</string>
     <string name="import_check_title">فائل دیکھ لیں</string>
+    <string name="import_choice_held">سرور کے جواب تک یہ نہیں بدلا جا سکتا۔ بدلنے کے لیے فائل دوبارہ چنیں۔</string>
     <string name="import_choose">اپنی فائل چنیں</string>
     <string name="import_done_added">شامل ہوئے</string>
     <string name="import_done_errors">چھوڑ دیے گئے، ایکسل میں ٹھیک کریں</string>
