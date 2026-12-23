@@ -5,7 +5,7 @@ Build: `gradle assembleDebug testDebugUnitTest` (JDK 17 or newer, Gradle 8.9 or 
 ## Try it against the real API, without Supabase or Meta
 
 1. In `backend/`: `npm ci`, then `npm run demo`. It runs the real API on an in-memory database with a made-up school, and
-   prints the accounts. No WhatsApp message leaves the computer.
+   prints the accounts. No WhatsApp message leaves the computer. A message to 0300 9999999 fails, as for a parent who is not on WhatsApp.
 2. Run the debug build on an emulator. It looks for the server at `http://10.0.2.2:3000/api/v1/`, which is the computer
    itself. For a phone, build with `-PschoolApiUrl=http://<computer address>:3000/api/v1/`.
 

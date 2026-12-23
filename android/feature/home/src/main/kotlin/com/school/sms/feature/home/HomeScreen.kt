@@ -203,7 +203,7 @@ private fun TeacherRows(me: Me, onOpen: (Route) -> Unit) {
     RegisterMenuRow(painterResource(UiR.drawable.ic_exams), stringResource(R.string.home_enter_marks), me.assignments.mapNotNull { it.subjectName }.distinct().joinToString(stringResource(R.string.home_list_separator)).ifEmpty { null }, { onOpen(Route.ExamsTermPicker) })
     RegisterMenuRow(painterResource(UiR.drawable.ic_diary), stringResource(R.string.home_diary), stringResource(R.string.home_diary_detail), { onOpen(Route.DiaryPicker) })
     RegisterMenuRow(painterResource(UiR.drawable.ic_students), stringResource(R.string.home_my_students), classes, { onOpen(Route.StudentList) })
-    RegisterMenuRow(painterResource(UiR.drawable.ic_notice), stringResource(R.string.home_write_notice), stringResource(R.string.home_write_notice_detail), { onOpen(Route.SendNoticeCompose) })
+    RegisterMenuRow(painterResource(UiR.drawable.ic_notice), stringResource(R.string.home_write_notice), stringResource(if ("notices.send_scoped" in me.permissions) R.string.home_write_notice_own else R.string.home_write_notice_detail), { onOpen(Route.SendNoticeCompose) })
 }
 
 @Composable

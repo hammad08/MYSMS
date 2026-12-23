@@ -76,6 +76,7 @@ import java.time.format.DateTimeFormatter
 
 class ResultsActions(
     val student: (String) -> Unit, val pdf: () -> Unit, val lock: (then: () -> Unit) -> Unit, val unlock: (reason: String, then: () -> Unit) -> Unit, val clear: () -> Unit, val retry: () -> Unit,
+    val send: () -> Unit,
 )
 
 private val StudentResult.label get() = sectionLabel(student.className, student.sectionName)
@@ -112,6 +113,7 @@ fun ResultsScreen(state: PageState<SectionResult>, admin: Boolean, act: ResultsA
                             HorizontalDivider(color = RegisterColors.Rule)
                             Column(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
                                 if (!asking) Problem(state.message)
+                                PrimaryButton(stringResource(R.string.results_send), act.send, Modifier.fillMaxWidth(), enabled = data.complete && !state.busy)
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SecondaryButton(stringResource(R.string.results_pdf), act.pdf, Modifier.weight(1f), enabled = data.complete && !state.busy)
                                     val locked = data.publication.status == PublicationStatusStatus.PUBLISHED

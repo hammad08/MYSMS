@@ -31,6 +31,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN8 | Daily diary on Android: writing, editing and sending the diary of a class. Checked with pictures and against the demo server; not yet on an emulator. |
 
 ## In review
+- AN7 sending on Android: reports (also from the class results) and notices, with a check before sending, the reasons for leaving someone out, and a status for each student with what to do about it. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run.
 
 ## Ready to start (all dependencies done)
@@ -39,7 +40,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## Waiting on something
 - NA1 notice approval (after the pilot)
-- **Android, the rest of AN3-AN10.** The send screens (AN7) are in review. The Urdu wording up to AN5 has been checked by the owner.
+- **Android, the rest of AN3-AN10.** The Urdu wording up to AN5 has been checked by the owner.
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.

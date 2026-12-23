@@ -25,6 +25,7 @@
     <string name="home_diary_detail">ہر کلاس کا ہوم ورک</string>
     <string name="home_write_notice">نوٹس لکھیں</string>
     <string name="home_write_notice_detail">بھیجنے سے پہلے ایڈمن منظور کرتا ہے</string>
+    <string name="home_write_notice_own">اپنی کلاسوں کے والدین کو</string>
     <string name="home_send">والدین کو واٹس ایپ پر بھیجیں</string>
     <string name="home_send_reports">رپورٹ بھیجیں</string>
     <string name="home_send_reports_detail">ٹرم کے نتائج</string>

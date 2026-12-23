@@ -66,7 +66,7 @@ fun ExamsRoute(route: Route, me: Me, onOpen: (String) -> Unit, onAttendance: () 
             OnResume(model::refresh)
             ResultsScreen(
                 state, admin,
-                ResultsActions({ onOpen(Route.ExamsStudentReport.path("${state.data!!.termNo}", it)) }, { model.pdf { context.printPdf(name, it) } }, model::lock, model::unlock, model::clearMessage, model::refresh),
+                ResultsActions({ onOpen(Route.ExamsStudentReport.path("${state.data!!.termNo}", it)) }, { model.pdf { context.printPdf(name, it) } }, model::lock, model::unlock, model::clearMessage, model::refresh) { onOpen(Route.SendReportsOf.path("${state.data!!.termNo}", state.data!!.sectionId)) },
                 onBack,
             )
         }

@@ -13,11 +13,14 @@ import { OutboxWorker } from '../../src/whatsapp/outbox.worker';
 import { FakeMeta } from '../fake-meta';
 
 const PORT = Number(process.env.PORT ?? 3000), PASSWORD = 'demo-password';
+/** A parent with this number is "not on WhatsApp", to see what the app does then. */
+const NOT_ON_WHATSAPP = '+923009999999';
 const CHILDREN = ['Ali Raza', 'Ayesha Noor', 'Bilal Ahmed', 'Fatima Tariq', 'Hamza Khan', 'Hira Aslam', 'Maryam Iqbal', 'Omar Farooq', 'Sana Javed', 'Usman Ghani'];
 
 async function main() {
   const meta = await FakeMeta.start();
   process.env.WHATSAPP_GRAPH_BASE_URL = meta.url;
+  meta.failFor(NOT_ON_WHATSAPP, 'invalid_number');
   const t = await createApiTestApp(Number(process.env.DEMO_DB_PORT ?? 54790), { env: { THROTTLE_DEFAULT_LIMIT: '100000', THROTTLE_LOGIN_IP_LIMIT: '1000', THROTTLE_LOGIN_ACCOUNT_LIMIT: '1000' } });
   await t.app.listen(PORT, process.env.HOST ?? '0.0.0.0');
   const call = async (token: string | null, method: string, path: string, body?: object) => {
@@ -82,7 +85,7 @@ async function main() {
 
   const worker = t.app.get(OutboxWorker);
   setInterval(() => void worker.tick({ limit: 50 }).catch((e) => console.error(e)), 2000);
-  console.log(`Demo API on http://localhost:${PORT}/api/v1 (from the Android emulator: http://10.0.2.2:${PORT}/api/v1/)\nSign in as admin@demo.test, teacher@demo.test or gate@demo.test, password ${PASSWORD}. No message leaves this computer.`);
+  console.log(`Demo API on http://localhost:${PORT}/api/v1 (from the Android emulator: http://10.0.2.2:${PORT}/api/v1/)\nSign in as admin@demo.test, teacher@demo.test or gate@demo.test, password ${PASSWORD}. No message leaves this computer. A message to ${NOT_ON_WHATSAPP} fails, as for a number that is not on WhatsApp.`);
   if (process.env.DEMO_READY_FILE) writeFileSync(process.env.DEMO_READY_FILE, 'ready');
 }
 void main().catch((e) => { console.error(e); process.exit(1); });

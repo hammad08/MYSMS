@@ -1,0 +1,186 @@
+<resources>
+    <string name="wa_account">اسکول کے واٹس ایپ اکاؤنٹ میں مسئلہ ہے</string>
+    <string name="wa_admin_sends">ایڈمن دیکھ کر بھیجتا ہے</string>
+    <string name="wa_again_text">واٹس ایپ نے نہیں بتایا کہ پہلا پیغام پہنچا یا نہیں۔ والدین کو یہ دو بار مل سکتا ہے۔</string>
+    <string name="wa_again_title">%1$s کے والدین کو دوبارہ بھیجیں؟</string>
+    <string name="wa_again_yes">دوبارہ بھیجیں</string>
+    <string name="wa_all_english">سب انگریزی میں۔</string>
+    <string name="wa_all_parents">تمام والدین</string>
+    <string name="wa_all_urdu">سب اردو میں۔</string>
+    <string name="wa_cancelled">بھیجنے سے پہلے روک دیا گیا</string>
+    <string name="wa_changed_since">پچھلی رپورٹ کے بعد تبدیلی ہوئی</string>
+    <string name="wa_check">بھیجنے سے پہلے دیکھیں</string>
+    <string name="wa_check_it">دیکھیں</string>
+    <string name="wa_choose">منتخب کریں</string>
+    <string name="wa_choose_both">کلاس اور ٹرم منتخب کریں تاکہ معلوم ہو کس کو رپورٹ ملے گی۔</string>
+    <string name="wa_choose_class">کلاس منتخب کریں</string>
+    <string name="wa_choose_session">تعلیمی سال منتخب کریں</string>
+    <string name="wa_choose_student">طالب علم منتخب کریں</string>
+    <string name="wa_choose_term">ٹرم منتخب کریں</string>
+    <string name="wa_choose_who">منتخب کریں کہ یہ نوٹس کس کو ملے۔</string>
+    <string name="wa_class">کلاس</string>
+    <string name="wa_class_incomplete">رپورٹ تب بھیجی جا سکتی ہے جب کلاس کے ہر طالب علم کے ہر مضمون میں نمبر یا غیر حاضر درج ہو۔</string>
+    <string name="wa_class_incomplete_all">ٹرم 3 میں تینوں ٹرم کے نمبر جمع ہوتے ہیں۔ رپورٹ تب بھیجی جا سکتی ہے جب ٹرم 1، 2 اور 3 کے ہر مضمون میں ہر طالب علم کے نمبر یا غیر حاضر درج ہو۔</string>
+    <string name="wa_clear_all">سب ہٹائیں</string>
+    <string name="wa_continues">یہ سکرین چھوڑنے پر بھی پیغامات جاتے رہیں گے۔</string>
+    <string name="wa_count_failed">%1$d ناکام</string>
+    <string name="wa_count_not_sent">%1$d نہیں بھیجے گئے</string>
+    <string name="wa_count_sent">%1$d بھیجے گئے</string>
+    <string name="wa_count_waiting">%1$d انتظار میں</string>
+    <string name="wa_delivered">پہنچ گیا</string>
+    <string name="wa_diary_done">ڈائری بھیج دی گئی</string>
+    <string name="wa_edit">تبدیل کریں</string>
+    <string name="wa_edit_notice">یہ نوٹس تبدیل کریں</string>
+    <string name="wa_english">انگریزی</string>
+    <string name="wa_everyone_else">باقی سب</string>
+    <string name="wa_fail">ناکام، %1$s</string>
+    <string name="wa_failed">ناکام</string>
+    <string name="wa_file_gone">پی ڈی ایف اب موجود نہیں</string>
+    <string name="wa_fix_add_number">نمبر درج کریں</string>
+    <string name="wa_fix_anew">دوبارہ بھیجیں</string>
+    <string name="wa_fix_change_number">نمبر بدلیں</string>
+    <string name="wa_fix_consent">درست کریں</string>
+    <string name="wa_fix_marks">نمبر لگائیں</string>
+    <string name="wa_fix_retry">دوبارہ کوشش کریں</string>
+    <string name="wa_from_teachers">اساتذہ کے لکھے ہوئے</string>
+    <string name="wa_home">ہوم پر واپس</string>
+    <string name="wa_in_english">نوٹس انگریزی میں</string>
+    <string name="wa_in_languages">%1$d اردو میں اور %2$d انگریزی میں۔</string>
+    <string name="wa_in_urdu">نوٹس اردو میں</string>
+    <string name="wa_loading">ایک لمحہ…</string>
+    <string name="wa_lock">%2$s کے %1$s کے نمبر لاک ہو جائیں گے</string>
+    <string name="wa_lock_all">%1$s کے تینوں ٹرم کے نمبر لاک ہو جائیں گے</string>
+    <string name="wa_lock_text">نمبر درست کرنے کے لیے ایڈمن بعد میں لاک کھول سکتا ہے۔</string>
+    <string name="wa_long">یہ نوٹس لمبا ہے، اس لیے والدین کو پی ڈی ایف میں ملے گا۔</string>
+    <string name="wa_marks_missing">نمبر درج نہیں ہیں</string>
+    <string name="wa_maybe_arrived">شاید پہنچ گیا ہو۔ پہلے والدین سے پوچھیں</string>
+    <string name="wa_more">مزید دیکھیں</string>
+    <string name="wa_next_who">آگے: منتخب کریں کس کو ملے</string>
+    <string name="wa_no_answer">واضح جواب نہیں ملا، ممکن ہے پیغام چلا گیا ہو۔ دوبارہ بھیجنے سے پہلے فہرست دیکھیں۔</string>
+    <string name="wa_no_classes">اس تعلیمی سال میں کوئی کلاس نہیں۔</string>
+    <string name="wa_no_connection">کئی کوششوں کے بعد بھی واٹس ایپ سے رابطہ نہیں ہوا</string>
+    <string name="wa_no_notices">ابھی کوئی نوٹس نہیں۔</string>
+    <string name="wa_no_number">واٹس ایپ نمبر نہیں ہے</string>
+    <string name="wa_no_students">یہاں کوئی طالب علم نہیں۔</string>
+    <string name="wa_nobody">کسی کو پیغام نہیں ملے گا</string>
+    <string name="wa_not_agreed">والدین نے اجازت نہیں دی</string>
+    <string name="wa_not_approved">واٹس ایپ نے اس قسم کے پیغام کی منظوری نہیں دی</string>
+    <string name="wa_not_delivered">واٹس ایپ نے پیغام نہیں پہنچایا</string>
+    <string name="wa_not_on_whatsapp">واٹس ایپ پر نہیں ہے</string>
+    <string name="wa_not_sent">نہیں بھیجا گیا</string>
+    <string name="wa_notice_changed">نوٹس یا فہرست بدل گئی، اس لیے کچھ نہیں بھیجا گیا۔ دیکھ کر دوبارہ بھیجیں۔</string>
+    <string name="wa_notice_done">نوٹس بھیج دیا گیا</string>
+    <string name="wa_notice_was_sent">یہ نوٹس بھیجا جا چکا ہے، اس لیے تبدیل نہیں ہو سکتا۔ نیا نوٹس لکھیں۔</string>
+    <string name="wa_notices">نوٹس</string>
+    <string name="wa_notices_detail">لکھے ہوئے اور بھیجے ہوئے</string>
+    <string name="wa_number_changed">نمبر بدل دیا گیا ہے</string>
+    <string name="wa_on_whatsapp">واٹس ایپ پر جاتا ہے</string>
+    <string name="wa_one_class">ایک کلاس</string>
+    <string name="wa_one_language">اگر صرف ایک زبان میں لکھیں تو سب والدین کو وہی ملے گا۔</string>
+    <string name="wa_one_section">ایک سیکشن</string>
+    <string name="wa_one_student">ایک طالب علم</string>
+    <string name="wa_only_own">ہر والد کو صرف اپنے بچے کی رپورٹ ملتی ہے۔</string>
+    <string name="wa_pair">%1$s، %2$s</string>
+    <string name="wa_parent_gets">%1$s کے والدین کو یہ ملے گا</string>
+    <string name="wa_parents_will_get">والدین کو یہ ملے گا</string>
+    <string name="wa_read">پڑھ لیا</string>
+    <string name="wa_ready">بھیجنے کے لیے تیار</string>
+    <string name="wa_reason_already">کے پاس یہ رپورٹ پہلے سے ہے</string>
+    <string name="wa_reason_count">%1$d: %2$s</string>
+    <string name="wa_reason_off">منتخب نہیں کیے گئے</string>
+    <string name="wa_replaced">اس کی جگہ نئی رپورٹ بھیجی گئی</string>
+    <string name="wa_reports">رپورٹ بھیجیں</string>
+    <string name="wa_reports_done">رپورٹ بھیج دی گئی</string>
+    <string name="wa_results_changed">نتائج یا کلاس میں تبدیلی ہوئی، اس لیے کچھ نہیں بھیجا گیا۔ فہرست دیکھ کر دوبارہ بھیجیں۔</string>
+    <string name="wa_retry_all">سب دوبارہ بھیجیں</string>
+    <string name="wa_retry_refused">یہ پیغام دوبارہ نہیں جا سکتا۔ دیکھیں کہ والدین نے اجازت دی ہے، یا شروع سے بھیجیں۔</string>
+    <string name="wa_save_admin">ایڈمن کے لیے محفوظ کریں</string>
+    <string name="wa_save_later">بعد کے لیے محفوظ کریں</string>
+    <string name="wa_section">کلاس اور سیکشن</string>
+    <string name="wa_select_all">سب منتخب کریں</string>
+    <string name="wa_selected">%2$d میں سے %1$d منتخب</string>
+    <string name="wa_send">بھیجیں</string>
+    <string name="wa_send_notice">نوٹس بھیجیں</string>
+    <string name="wa_send_text">بھیجنے کے بعد اسے واپس نہیں لیا جا سکتا۔</string>
+    <string name="wa_send_to_others">یہ نوٹس دوسروں کو بھیجیں</string>
+    <string name="wa_sending_diary">ڈائری جا رہی ہے</string>
+    <string name="wa_sending_notice">نوٹس جا رہا ہے</string>
+    <string name="wa_sending_reports">رپورٹس جا رہی ہیں</string>
+    <string name="wa_sent">بھیج دیا</string>
+    <string name="wa_sent_of">%2$d میں سے %1$d بھیجے گئے</string>
+    <string name="wa_session">تعلیمی سال</string>
+    <string name="wa_step_1">مرحلہ 1 از 2: طلبہ منتخب کریں</string>
+    <string name="wa_step_2">مرحلہ 2 از 2: %1$s، %2$s</string>
+    <string name="wa_stopped">والدین نے STOP لکھ کر پیغامات بند کر دیے</string>
+    <string name="wa_student">طالب علم</string>
+    <string name="wa_term">ٹرم</string>
+    <string name="wa_term_n">ٹرم %1$d</string>
+    <string name="wa_title">عنوان</string>
+    <string name="wa_urdu">اردو</string>
+    <string name="wa_waiting">انتظار میں</string>
+    <string name="wa_who">کس کو ملے؟</string>
+    <string name="wa_with_admin">ایڈمن کے پاس</string>
+    <string name="wa_withdrawn">بھیجنے سے پہلے نمبروں کا لاک کھول دیا گیا</string>
+    <string name="wa_write">نوٹس لکھیں</string>
+    <string name="wa_wrong_number">واٹس ایپ نمبر غلط ہے</string>
+    <plurals name="wa_already_notice">
+        <item quantity="one">%1$d والد کے پاس یہ نوٹس پہلے سے ہے۔</item>
+        <item quantity="other">%1$d والدین کے پاس یہ نوٹس پہلے سے ہے۔</item>
+    </plurals>
+    <plurals name="wa_already_report">
+        <item quantity="one">%1$d کو یہ رپورٹ بھیجی جا چکی ہے</item>
+        <item quantity="other">%1$d کو یہ رپورٹ بھیجی جا چکی ہے</item>
+    </plurals>
+    <plurals name="wa_cannot_yet">
+        <item quantity="one">%1$d کو ابھی نہیں بھیجی جا سکتی</item>
+        <item quantity="other">%1$d کو ابھی نہیں بھیجی جا سکتی</item>
+    </plurals>
+    <plurals name="wa_had_it">
+        <item quantity="one">%1$d والد کے پاس یہ پیغام پہلے سے تھا۔</item>
+        <item quantity="other">%1$d والدین کے پاس یہ پیغام پہلے سے تھا۔</item>
+    </plurals>
+    <plurals name="wa_left_out">
+        <item quantity="one">%1$d کو پیغام نہیں ملے گا</item>
+        <item quantity="other">%1$d کو پیغام نہیں ملے گا</item>
+    </plurals>
+    <plurals name="wa_need_help">
+        <item quantity="one">%1$d پیغام آپ کی توجہ چاہتا ہے</item>
+        <item quantity="other">%1$d پیغام آپ کی توجہ چاہتے ہیں</item>
+    </plurals>
+    <plurals name="wa_next_check">
+        <item quantity="one">آگے: %1$d پیغام دیکھیں</item>
+        <item quantity="other">آگے: %1$d پیغامات دیکھیں</item>
+    </plurals>
+    <plurals name="wa_not_sent_to">
+        <item quantity="one">%1$d کو نہیں بھیجا گیا</item>
+        <item quantity="other">%1$d کو نہیں بھیجا گیا</item>
+    </plurals>
+    <plurals name="wa_on_the_way">
+        <item quantity="one">%1$d پیغام جا رہا ہے</item>
+        <item quantity="other">%1$d پیغامات جا رہے ہیں</item>
+    </plurals>
+    <plurals name="wa_parents_get">
+        <item quantity="one">%1$d والد کو پیغام ملے گا</item>
+        <item quantity="other">%1$d والدین کو پیغام ملے گا</item>
+    </plurals>
+    <plurals name="wa_same_family">
+        <item quantity="one">%1$d طالب علم کا نمبر بہن یا بھائی والا ہے۔ اس نمبر پر ایک ہی بار جائے گا۔</item>
+        <item quantity="other">%1$d طلبہ کا نمبر بہن یا بھائی والا ہے۔ ہر نمبر پر ایک ہی بار جائے گا۔</item>
+    </plurals>
+    <plurals name="wa_send_reports">
+        <item quantity="one">%1$d رپورٹ بھیجیں</item>
+        <item quantity="other">%1$d رپورٹس بھیجیں</item>
+    </plurals>
+    <plurals name="wa_send_title">
+        <item quantity="one">%1$d والد کو بھیجیں؟</item>
+        <item quantity="other">%1$d والدین کو بھیجیں؟</item>
+    </plurals>
+    <plurals name="wa_send_to">
+        <item quantity="one">%1$d والد کو بھیجیں</item>
+        <item quantity="other">%1$d والدین کو بھیجیں</item>
+    </plurals>
+    <plurals name="wa_send_yes">
+        <item quantity="one">ہاں، %1$d والد کو بھیجیں</item>
+        <item quantity="other">ہاں، %1$d والدین کو بھیجیں</item>
+    </plurals>
+</resources>

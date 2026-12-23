@@ -971,7 +971,7 @@ class ScreensTest {
         result(1, listOf("42.00", "40.50", "45.00", "41.00"), term), result(2, listOf("30.00", "15.00", "33.00", "28.00"), term), result(3, listOf("35.00", "0", "31.00", "38.00"), term),
     ) + if (locked) emptyList() else listOf(result(4, listOf("44.00", null, null, "40.00"), term))))
     private fun resultsActions(log: MutableList<Any?> = mutableListOf()) =
-        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {})
+        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {}, { log += "send" })
 
     @Test fun classResults() {
         val log = tapped { log -> ResultsScreen(results(), true, resultsActions(log)) {} }
@@ -986,16 +986,17 @@ class ScreensTest {
 
     @Test fun unlockNeedsAReason() {
         val log = tapped { log -> ResultsScreen(results(locked = true), true, resultsActions(log)) {} }
+        compose.onNodeWithText("Send reports on WhatsApp").performClick()
         compose.onNodeWithText("Unlock marks").performClick()
         compose.onAllNodesWithText("Unlock marks").onLast().assertIsNotEnabled()
         compose.onNode(hasText("Reason") and hasSetTextAction()).performTextInput("Wrong mark in Urdu")
         screen("results-unlock-en")
         tap("Unlock marks")
-        assertEquals(listOf<Any?>("Wrong mark in Urdu"), log)
+        assertEquals(listOf<Any?>("send", "Wrong mark in Urdu"), log)
     }
     @Test fun classResultsForATeacher() {
         show("en") { ResultsScreen(results(locked = true), false, resultsActions()) {} }
-        for (hidden in listOf("Unlock marks", "Get PDF")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        for (hidden in listOf("Unlock marks", "Get PDF", "Send reports on WhatsApp")) compose.onNodeWithText(hidden).assertDoesNotExist()
         picture("results-teacher-en")
     }
 
