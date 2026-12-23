@@ -1,0 +1,129 @@
+package com.school.sms.feature.attendance
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.school.sms.core.database.WaitingEntry
+import com.school.sms.core.network.api.AttendanceConflict
+import com.school.sms.core.network.api.AttendanceStatus
+import com.school.sms.core.ui.SchoolTime
+import com.school.sms.core.ui.components.SchoolTopAppBar
+import com.school.sms.core.ui.components.SecondaryButton
+import com.school.sms.core.ui.components.marginLine
+import com.school.sms.core.ui.theme.RegisterColors
+import java.time.LocalDate
+
+/** Why the server refused an entry, in words for the person who saved it. */
+private fun why(reason: String) = when (reason) {
+    "future_date" -> R.string.why_future
+    "weekly_off" -> R.string.why_day_off
+    "outside_session" -> R.string.why_session
+    "not_assigned" -> R.string.why_not_assigned
+    "not_enrolled", "other_section" -> R.string.why_moved
+    else -> R.string.why_other
+}
+
+@Composable
+fun WaitingScreen(
+    state: WaitingUiState,
+    onSettle: (AttendanceConflict, AttendanceStatus) -> Unit,
+    onRemove: (WaitingEntry) -> Unit,
+    onBack: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        SchoolTopAppBar(stringResource(R.string.wait_title), onNavigateBack = onBack, subtitle = stringResource(R.string.wait_subtitle))
+        LazyColumn(Modifier.weight(1f).navigationBarsPadding()) {
+            state.message?.let { item { Note(stringResource(it), RegisterColors.Red) } }
+            if (state.waiting.isEmpty() && state.problems.isEmpty() && state.twice?.isEmpty() == true) item { Note(stringResource(R.string.wait_nothing), RegisterColors.Green) }
+            if (state.waiting.isNotEmpty()) {
+                item { Section(pluralStringResource(R.plurals.wait_count, state.waiting.size, state.waiting.size), RegisterColors.Ink, RegisterColors.Ground) }
+                items(state.waiting, key = { it.clientUuid }) { EntryRow(it) }
+            }
+            if (state.problems.isNotEmpty()) {
+                item { Section(pluralStringResource(R.plurals.wait_problems, state.problems.size, state.problems.size), RegisterColors.Red, RegisterColors.LightRed) }
+                items(state.problems, key = { it.clientUuid }) { EntryRow(it) { onRemove(it) } }
+            }
+            state.twice?.takeIf { it.isNotEmpty() }?.let { twice ->
+                item { Section(pluralStringResource(R.plurals.wait_twice, twice.size, twice.size), RegisterColors.Amber, RegisterColors.LightAmber) }
+                items(twice, key = { it.id }) { TwiceRow(it, !state.busy, onSettle) }
+            }
+            if (state.twice == null && state.twiceFailed) item { Note(stringResource(R.string.wait_twice_offline), RegisterColors.Quiet) }
+        }
+    }
+}
+
+@Composable
+private fun Note(text: String, color: Color) = Text(text, Modifier.padding(16.dp), color = color, style = MaterialTheme.typography.bodyLarge)
+
+@Composable
+private fun Section(text: String, color: Color, ground: Color) = Text(
+    text,
+    Modifier.fillMaxWidth().background(ground).padding(horizontal = 16.dp, vertical = 11.dp).semantics { heading() },
+    color = color,
+    style = MaterialTheme.typography.titleMedium,
+)
+
+@Composable
+private fun EntryRow(entry: WaitingEntry, onRemove: (() -> Unit)? = null) {
+    val locale = LocalConfiguration.current.locales[0]
+    Column(Modifier.marginLine(47.dp)) {
+        Row(Modifier.heightIn(min = 60.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(entry.rollNo?.toString().orEmpty(), Modifier.width(47.dp), color = RegisterColors.Quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(entry.studentName, style = MaterialTheme.typography.titleMedium)
+                val day = SchoolTime.shortDate(LocalDate.parse(entry.date), locale)
+                Text("${stringResource(look(entry.status).label)}, $day, ${SchoolTime.clock(entry.recordedAt, locale)}", color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium)
+                entry.problem?.let { Text(stringResource(why(it)), color = RegisterColors.Red, style = MaterialTheme.typography.bodyMedium) }
+            }
+            if (onRemove != null) TextButton(onRemove) { Text(stringResource(R.string.wait_remove)) }
+        }
+        HorizontalDivider(color = RegisterColors.Rule)
+    }
+}
+
+@Composable
+private fun TwiceRow(c: AttendanceConflict, enabled: Boolean, onSettle: (AttendanceConflict, AttendanceStatus) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val first = stringResource(look(c.kept.status).label)
+    val second = stringResource(look(c.rejectedStatus).label)
+    val at = SchoolTime.clock(c.kept.markedAt, locale)
+    val again = SchoolTime.clock(c.rejectedAt, locale)
+    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column {
+            Text("${c.studentName}, ${SchoolTime.shortDate(LocalDate.parse(c.date), locale)}", style = MaterialTheme.typography.titleMedium)
+            Text(
+                c.kept.markedByName?.let { stringResource(R.string.wait_twice_text, it, first, at, second, again) } ?: stringResource(R.string.wait_twice_text_nobody, first, at, second, again),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(stringResource(R.string.wait_keep, first), { onSettle(c, c.kept.status) }, Modifier.weight(1f), enabled)
+            SecondaryButton(stringResource(R.string.wait_change_to, second), { onSettle(c, c.rejectedStatus) }, Modifier.weight(1f), enabled)
+        }
+    }
+    HorizontalDivider(color = RegisterColors.Rule)
+}

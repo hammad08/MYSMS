@@ -1,0 +1,31 @@
+# Android app
+
+Build: `gradle assembleDebug testDebugUnitTest` (JDK 17 or newer, Gradle 8.9 or newer, Android SDK 35).
+
+## Try it against the real API, without Supabase or Meta
+
+1. In `backend/`: `npm ci`, then `npm run demo`. It runs the real API on an in-memory database with a made-up school, and
+   prints the accounts. No WhatsApp message leaves the computer.
+2. Run the debug build on an emulator. It looks for the server at `http://10.0.2.2:3000/api/v1/`, which is the computer
+   itself. For a phone, build with `-PschoolApiUrl=http://<computer address>:3000/api/v1/`.
+
+A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
+
+## The API client
+
+`core/network/.../api/` is generated from `openapi/openapi.yaml`; do not edit it. After changing the contract run
+`npm run android:client` in `backend/`. CI fails when the two differ.
+
+- Call through `apiCall { ... }`: it returns the answer or an `ApiFailure` a screen can show.
+- `ApiFailure.Offline` means that it is unknown whether a change was saved.
+- In a request, an optional field left at null is not sent. `Clearable(null)` empties it.
+- `:app` provides the `TokenStore`. Tokens are refreshed once for all waiting calls; requests are never logged.
+- `DEMO_API_URL=http://localhost:3000/api/v1/ gradle :core:network:testDebugUnitTest` also runs the client against the demo server.
+
+## Tests that draw or run the app without a phone
+
+- `SCREENS=1 gradle :app:testDebugUnitTest` writes a picture of each screen, in English and Urdu, to `app/build/screens/`.
+- With a freshly started demo server, `DEMO_API_URL=http://localhost:3000/api/v1/ gradle :app:testDebugUnitTest -PschoolApiUrl=http://localhost:3001/api/v1/`
+  signs in to the real app as a teacher, an admin and the gate phone, and marks attendance while the connection is cut (port 3001 is
+  a cable in the test).
+- The camera, the Android Keystore and real network changes still need an emulator or a phone.

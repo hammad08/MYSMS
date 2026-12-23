@@ -57,7 +57,7 @@ fun InitialsAvatar(name: String, modifier: Modifier = Modifier) {
     }
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun ListRowPreview() {
     PreviewHost {

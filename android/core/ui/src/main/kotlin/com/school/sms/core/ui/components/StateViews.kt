@@ -16,8 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.school.sms.core.ui.R
 import com.school.sms.core.ui.theme.Spacing
 
 @Composable
@@ -69,7 +71,7 @@ fun LoadingState(modifier: Modifier = Modifier, message: String? = null) {
 fun ErrorState(
     message: String,
     modifier: Modifier = Modifier,
-    title: String = "Something went wrong",
+    title: String = stringResource(R.string.ui_went_wrong),
     onRetry: (() -> Unit)? = null,
 ) {
     CenteredColumn(modifier) {
@@ -82,12 +84,12 @@ fun ErrorState(
             textAlign = TextAlign.Center,
         )
         if (onRetry != null) {
-            SecondaryButton("Try again", onClick = onRetry)
+            SecondaryButton(stringResource(R.string.ui_try_again), onClick = onRetry)
         }
     }
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun EmptyStatePreview() {
     PreviewHost {
@@ -100,13 +102,13 @@ private fun EmptyStatePreview() {
     }
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun LoadingStatePreview() {
     PreviewHost { LoadingState(message = "Loading students") }
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun ErrorStatePreview() {
     PreviewHost { ErrorState(message = "The server could not be reached. Check your connection.", onRetry = {}) }

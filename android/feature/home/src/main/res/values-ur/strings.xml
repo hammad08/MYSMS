@@ -1,0 +1,43 @@
+<resources>
+    <string name="home_settings">ترتیبات</string>
+    <string name="home_sign_out">سائن آؤٹ</string>
+    <string name="home_teacher">%1$s، ٹیچر</string>
+    <string name="home_attendance">حاضری</string>
+    <string name="home_reports">رپورٹس</string>
+    <string name="home_scan">کارڈ اسکین کریں</string>
+    <string name="home_by_hand">ہاتھ سے لگائیں</string>
+    <string name="home_loading">آج کی حاضری دیکھی جا رہی ہے…</string>
+    <string name="home_day_off">آج حاضری نہیں: ہفتہ وار چھٹی</string>
+    <string name="home_no_sections">ابھی کسی کلاس میں طالب علم نہیں</string>
+    <string name="home_all_marked">تمام کلاسوں کی حاضری لگ گئی</string>
+    <string name="home_marked_count">%2$d میں سے %1$d کلاسوں کی حاضری لگ گئی۔</string>
+    <string name="home_left">باقی: %1$s</string>
+    <string name="home_left_more">باقی: %1$s اور %2$d مزید</string>
+    <string name="home_one_not_marked">%1$s کی حاضری ابھی نہیں لگی</string>
+    <string name="home_one_marked">%1$s کی حاضری لگ گئی</string>
+    <string name="home_students">طلبہ</string>
+    <string name="home_students_detail">پروفائل، سرپرست اور کیو آر کارڈ</string>
+    <string name="home_my_students">میرے طلبہ</string>
+    <string name="home_exams">امتحانات</string>
+    <string name="home_exams_detail">تینوں ٹرم کے نمبر اور نتائج</string>
+    <string name="home_enter_marks">نمبر درج کریں</string>
+    <string name="home_diary">روزانہ ڈائری</string>
+    <string name="home_diary_detail">ہر کلاس کا ہوم ورک</string>
+    <string name="home_write_notice">نوٹس لکھیں</string>
+    <string name="home_write_notice_detail">بھیجنے سے پہلے ایڈمن منظور کرتا ہے</string>
+    <string name="home_send">والدین کو واٹس ایپ پر بھیجیں</string>
+    <string name="home_send_reports">رپورٹ بھیجیں</string>
+    <string name="home_send_reports_detail">ٹرم کے نتائج</string>
+    <string name="home_send_notice">نوٹس بھیجیں</string>
+    <string name="home_send_notice_detail">پورے اسکول، کلاس یا ایک والد کو</string>
+    <string name="home_send_diary">آج کی ڈائری بھیجیں</string>
+    <string name="home_list_separator">"، "</string>
+    <plurals name="home_waiting">
+        <item quantity="one">%1$d اندراج اس فون میں محفوظ ہے۔ انٹرنیٹ آنے پر اپ لوڈ ہو گا۔</item>
+        <item quantity="other">%1$d اندراج اس فون میں محفوظ ہیں۔ انٹرنیٹ آنے پر اپ لوڈ ہوں گے۔</item>
+    </plurals>
+    <plurals name="home_to_check">
+        <item quantity="one">حاضری کا %1$d اندراج دیکھنا ہے</item>
+        <item quantity="other">حاضری کے %1$d اندراج دیکھنے ہیں</item>
+    </plurals>
+</resources>

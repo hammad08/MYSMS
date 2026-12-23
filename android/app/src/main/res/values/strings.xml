@@ -1,3 +1,11 @@
 <resources>
     <string name="app_name">School Management</string>
+    <string name="not_built">This screen is not built yet.</string>
+    <string name="sign_out">Sign out</string>
+    <string name="sign_out_title">Sign out now?</string>
+    <string name="stay">Stay signed in</string>
+    <plurals name="sign_out_waiting">
+        <item quantity="one">%1$d attendance entry is not uploaded yet. It stays on this phone and uploads after you sign in here again.</item>
+        <item quantity="other">%1$d attendance entries are not uploaded yet. They stay on this phone and upload after you sign in here again.</item>
+    </plurals>
 </resources>

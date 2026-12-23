@@ -36,7 +36,7 @@ fun ConfirmDialog(
     )
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun ConfirmDialogPreview() {
     PreviewHost {
@@ -50,7 +50,7 @@ private fun ConfirmDialogPreview() {
     }
 }
 
-@LightDarkPreviews
+@SchoolPreview
 @Composable
 private fun DestructiveConfirmDialogPreview() {
     PreviewHost {

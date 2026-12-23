@@ -1,0 +1,7 @@
+<resources>
+    <string name="ui_back">واپس</string>
+    <string name="ui_try_again">دوبارہ کوشش کریں</string>
+    <string name="ui_went_wrong">کچھ غلط ہو گیا</string>
+    <string name="ui_offline">انٹرنیٹ نہیں ہے۔ کنکشن دیکھ کر دوبارہ کوشش کریں۔</string>
+    <string name="ui_unexpected">سرور ابھی دستیاب نہیں۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
+</resources>

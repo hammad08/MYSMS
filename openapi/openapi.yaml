@@ -2,9 +2,7 @@ openapi: 3.1.0
 info:
   title: School Management System API
   version: 2.0.0
-  description: 'Multi-school REST API for the School Management System. Staff only (Super Admin, Admin, Teacher); parents
-    have no login and receive everything through WhatsApp. All errors use one envelope. Pagination: page, page_size query
-    params; list responses are {data, pagination}. Secrets and full CNIC are never returned.'
+  description: 'Multi-school REST API for the School Management System. Staff only (Super Admin, Admin, Teacher); parents have no login and receive everything through WhatsApp. All errors use one envelope. Pagination: page, page_size query params; list responses are {data, pagination}. Secrets and full CNIC are never returned.'
   license:
     name: Proprietary
     identifier: LicenseRef-Proprietary
@@ -1190,7 +1188,7 @@ paths:
                 $ref: '#/components/schemas/Error'
   /classes:
     get:
-      operationId: listSchoolClasss
+      operationId: listSchoolClasses
       summary: List classes
       tags:
       - Classes
@@ -2110,7 +2108,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/ClassSubjectWrite'
+              $ref: '#/components/schemas/ClassSubjectPatch'
       responses:
         '200':
           description: Success
@@ -4300,6 +4298,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /attendance/status:
+    get:
+      operationId: getAttendanceStatus
+      summary: Which sections have saved attendance on a day
+      tags:
+      - Attendance
+      x-roles:
+      - admin
+      - teacher
+      x-teacher-scope: 'Teachers: assigned sections only.'
+      parameters:
+      - name: date
+        in: query
+        required: false
+        description: Today at the school when left out.
+        schema:
+          type: string
+          format: date
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendanceDayStatus'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /attendance/review:
     get:
       operationId: getAttendanceReview
@@ -5269,8 +5310,7 @@ paths:
       summary: Send results (all selectable, or selected students)
       tags:
       - Messaging
-      description: One message and one PDF per student, even for siblings. Idempotent per school, student, session, term and
-        version.
+      description: One message and one PDF per student, even for siblings. Idempotent per school, student, session, term and version.
       x-roles:
       - admin
       requestBody:
@@ -6738,14 +6778,107 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /messages/batches/{id}/cancel:
+    post:
+      operationId: cancelMessageBatch
+      summary: Cancel every message of a batch that has not left yet
+      tags:
+      - Messaging
+      x-roles:
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Resource id
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BatchCancelResult'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /students/{id}/restore:
+    post:
+      operationId: restoreStudent
+      summary: Undo the deletion of a student
+      tags:
+      - Students
+      x-roles:
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Resource id
+      responses:
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-      description: 'Supabase-issued JWT. Required claims: sub, app_metadata.school_id (absent for super_admin) and app_metadata.role
-        (super_admin|admin|teacher). The API verifies signature and expiry; school_id is never taken from the request body.'
+      description: 'Supabase-issued JWT. Required claims: sub, app_metadata.school_id (absent for super_admin) and app_metadata.role (super_admin|admin|teacher). The API verifies signature and expiry; school_id is never taken from the request body.'
     webhookSignature:
       type: apiKey
       in: header
@@ -6771,8 +6904,7 @@ components:
     Decimal:
       type: string
       pattern: ^-?\d+(\.\d{1,4})?$
-      description: Exact decimal carried as a string (never a float). Marks and percentages use at most 2 decimals; percentages
-        are rounded half up to 2 decimals.
+      description: Exact decimal carried as a string (never a float). Marks and percentages use at most 2 decimals; percentages are rounded half up to 2 decimals.
       examples:
       - '87.50'
     PhoneE164:
@@ -6787,6 +6919,8 @@ components:
       - super_admin
       - admin
       - teacher
+      - gate
+      description: 'gate is the scanner phone at the school gate: it may only scan and sync attendance.'
     Language:
       type: string
       enum:
@@ -6802,8 +6936,7 @@ components:
       - failed
       - skipped
       - cancelled
-      description: pending, sent, delivered, read, failed, skipped (no consent / invalid number / STOP), cancelled. Status
-        only moves forward except failed -> pending on retry.
+      description: pending, sent, delivered, read, failed, skipped (no consent / invalid number / STOP), cancelled. Status only moves forward except failed -> pending on retry.
     AttendanceStatus:
       type: string
       enum:
@@ -6888,8 +7021,7 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/FieldError'
-              description: Field-level validation errors, or other structured context (for example the blocking students of
-                a refused send).
+              description: Field-level validation errors, or other structured context (for example the blocking students of a refused send).
             request_id:
               type: string
           additionalProperties: false
@@ -7177,6 +7309,9 @@ components:
         created_at:
           type: string
           format: date-time
+        can_send:
+          type: boolean
+          description: 'Teachers: may send the diary and notices. Always false for admins.'
       additionalProperties: false
       required:
       - id
@@ -7187,6 +7322,7 @@ components:
       - preferred_language
       - is_active
       - created_at
+      - can_send
     StaffUserPage:
       type: object
       properties:
@@ -7704,13 +7840,17 @@ components:
           type:
           - string
           - 'null'
-          description: Opaque id shared by siblings (derived from the CNIC hash, or number if no CNIC). Not reversible. Admin
-            only.
+          description: Opaque id shared by siblings (derived from the CNIC hash, or number if no CNIC). Not reversible. Admin only.
         created_at:
           type: string
           format: date-time
         updated_at:
           type: string
+          format: date-time
+        opted_in_at:
+          type:
+          - string
+          - 'null'
           format: date-time
       additionalProperties: false
       required:
@@ -7733,6 +7873,7 @@ components:
       - family_id
       - created_at
       - updated_at
+      - opted_in_at
       description: Full student record. CNIC fields and full phone depend on role; see field notes.
     StudentSummary:
       type: object
@@ -7852,6 +7993,7 @@ components:
           $ref: '#/components/schemas/PhoneE164'
         whatsapp_opt_in:
           type: boolean
+          description: Never pre-ticked. Left out means false.
         preferred_language:
           $ref: '#/components/schemas/Language'
         address:
@@ -7865,7 +8007,6 @@ components:
       - father_name
       - father_cnic
       - whatsapp_number
-      - whatsapp_opt_in
       - address
     StudentPatch:
       type: object
@@ -7937,6 +8078,9 @@ components:
           type: boolean
         whatsapp_opt_in:
           type: boolean
+        opted_out_by_stop:
+          type: boolean
+          description: The parent replied STOP on WhatsApp.
       additionalProperties: false
       required:
       - id
@@ -7946,6 +8090,7 @@ components:
       - whatsapp_number_masked
       - is_primary
       - whatsapp_opt_in
+      - opted_out_by_stop
       description: Contact for a student. Messages go to the primary guardian number only.
     GuardianWrite:
       type: object
@@ -8189,8 +8334,7 @@ components:
           type: integer
         token:
           type: string
-          description: Signed token (school, student, qr_version) encoded in the QR. Signed with the school Ed25519 private
-            key; not a secret login credential.
+          description: Signed token (school, student, qr_version) encoded in the QR. Signed with the school Ed25519 private key; not a secret login credential.
         png_base64:
           type:
           - string
@@ -8440,8 +8584,7 @@ components:
       - class_subject_id
       - obtained
       - is_absent
-      description: Absent is stored as obtained 0 with is_absent true. obtained null with is_absent false means not entered
-        yet.
+      description: Absent is stored as obtained 0 with is_absent true. obtained null with is_absent false means not entered yet.
     MarksSheet:
       type: object
       properties:
@@ -8497,7 +8640,7 @@ components:
         entries:
           type: array
           items:
-            $ref: '#/components/schemas/MarkEntry'
+            $ref: '#/components/schemas/MarkEntryView'
         remaining:
           type: integer
           description: Cells not yet entered.
@@ -8681,17 +8824,28 @@ components:
         max:
           $ref: '#/components/schemas/Decimal'
         obtained:
-          $ref: '#/components/schemas/Decimal'
+          oneOf:
+          - $ref: '#/components/schemas/Decimal'
+          - type: 'null'
         is_absent:
           type: boolean
         percentage:
-          $ref: '#/components/schemas/Decimal'
+          oneOf:
+          - $ref: '#/components/schemas/Decimal'
+          - type: 'null'
         grade:
           type:
           - string
           - 'null'
         passed:
-          type: boolean
+          type:
+          - boolean
+          - 'null'
+        display:
+          type:
+          - string
+          - 'null'
+          description: 'What to show: the marks, ABS, or null when not entered.'
       additionalProperties: false
       required:
       - subject
@@ -8701,31 +8855,45 @@ components:
       - percentage
       - grade
       - passed
+      - display
+      description: obtained, percentage, passed and display are null until the mark is entered.
     CumulativeSubject:
       type: object
       properties:
         subject:
           type: string
         max_total:
-          $ref: '#/components/schemas/Decimal'
+          oneOf:
+          - $ref: '#/components/schemas/Decimal'
+          - type: 'null'
         obtained_total:
-          $ref: '#/components/schemas/Decimal'
+          oneOf:
+          - $ref: '#/components/schemas/Decimal'
+          - type: 'null'
         percentage:
-          $ref: '#/components/schemas/Decimal'
+          oneOf:
+          - $ref: '#/components/schemas/Decimal'
+          - type: 'null'
         grade:
           type:
           - string
           - 'null'
         passed:
-          type: boolean
+          type:
+          - boolean
+          - 'null'
         term_max:
           type: array
           items:
-            $ref: '#/components/schemas/Decimal'
+            oneOf:
+            - $ref: '#/components/schemas/Decimal'
+            - type: 'null'
         term_obtained:
           type: array
           items:
-            $ref: '#/components/schemas/Decimal'
+            oneOf:
+            - $ref: '#/components/schemas/Decimal'
+            - type: 'null'
       additionalProperties: false
       required:
       - subject
@@ -8736,7 +8904,7 @@ components:
       - passed
       - term_max
       - term_obtained
-      description: 'Term 3 only: (O1+O2+O3)/(T1+T2+T3). Passes on its own cumulative percentage.'
+      description: 'Term 3 only: (O1+O2+O3)/(T1+T2+T3). Passes on its own cumulative percentage. Values are null while a mark or maximum of any term is missing.'
     StudentResult:
       type: object
       properties:
@@ -8757,12 +8925,17 @@ components:
         total_obtained:
           $ref: '#/components/schemas/Decimal'
         percentage:
-          $ref: '#/components/schemas/Decimal'
+          oneOf:
+          - $ref: '#/components/schemas/Decimal'
+          - type: 'null'
         outcome:
-          type: string
+          type:
+          - string
+          - 'null'
           enum:
           - PASS
           - FAIL
+          - null
         overall_grade:
           type:
           - string
@@ -8791,6 +8964,13 @@ components:
           - PASS
           - FAIL
           - null
+        complete:
+          type: boolean
+        missing_subjects:
+          type: array
+          items:
+            type: string
+          description: Names of the subjects without a mark. While there are any, percentage, outcome, grade and rank are null.
       additionalProperties: false
       required:
       - student
@@ -8807,6 +8987,8 @@ components:
       - cumulative
       - cumulative_percentage
       - cumulative_outcome
+      - complete
+      - missing_subjects
     SectionResult:
       type: object
       properties:
@@ -8830,6 +9012,23 @@ components:
       - publication
       - complete
       - students
+    AttendanceDayStatus:
+      type: object
+      required:
+      - date
+      - day_off
+      - sections
+      properties:
+        date:
+          type: string
+          format: date
+        day_off:
+          type: boolean
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/SectionDayStatus'
+      description: 'Sections of the session on that day that have children. day_off: a weekly holiday, so no attendance is taken.'
     AttendanceEntry:
       type: object
       properties:
@@ -8844,6 +9043,10 @@ components:
           format: uuid
         student_name:
           type: string
+        roll_no:
+          type:
+          - integer
+          - 'null'
         date:
           type: string
           format: date
@@ -8857,6 +9060,10 @@ components:
         marked_by:
           type: string
           format: uuid
+        marked_by_name:
+          type:
+          - string
+          - 'null'
         client_uuid:
           type:
           - string
@@ -8874,11 +9081,13 @@ components:
       - enrollment_id
       - student_id
       - student_name
+      - roll_no
       - date
       - status
       - source
       - marked_at
       - marked_by
+      - marked_by_name
       - client_uuid
       - corrected
       - correction_reason
@@ -8905,8 +9114,7 @@ components:
       - date
       - client_uuid
       - scanned_at
-      description: Entry scan only. Server re-verifies the signature and works out present or late from scanned_at. The gate phone leaves
-        section_id out.
+      description: Entry scan only. Server re-verifies the signature and works out present or late from scanned_at. The gate phone leaves section_id out.
     ScanResult:
       type: object
       properties:
@@ -8933,8 +9141,7 @@ components:
           type:
           - string
           - 'null'
-          description: 'invalid: bad_signature, wrong_school, old_version, unknown_student, student_removed, not_enrolled, not_assigned,
-            other_section. already_marked: different_status when the kept entry has another status, otherwise null.'
+          description: 'invalid: bad_signature, wrong_school, old_version, unknown_student, student_removed, not_enrolled, not_assigned, other_section. already_marked: different_status when the kept entry has another status, otherwise null.'
       additionalProperties: false
       required:
       - result
@@ -8976,8 +9183,7 @@ components:
       - section_id
       - date
       - entries
-      description: Save attendance. Nothing counts as marked until this is called. Existing entries for the day are not overwritten
-        (use PATCH /attendance/{id}); they are returned in duplicates.
+      description: Save attendance. Nothing counts as marked until this is called. Existing entries for the day are not overwritten (use PATCH /attendance/{id}); they are returned in duplicates.
     SyncItem:
       type: object
       properties:
@@ -9080,9 +9286,7 @@ components:
                 $ref: '#/components/schemas/AttendanceStatus'
               reason:
                 type: string
-                description: 'different_status (existing is the entry that was kept). With existing null nothing was stored: bad_signature,
-                  wrong_school, old_version, unknown_student, student_removed, not_enrolled, not_assigned, other_section, future_date, date_mismatch,
-                  weekly_off, outside_session, gate_scans_only, client_uuid_reused.'
+                description: 'different_status (existing is the entry that was kept). With existing null nothing was stored: bad_signature, wrong_school, old_version, unknown_student, student_removed, not_enrolled, not_assigned, other_section, future_date, date_mismatch, weekly_off, outside_session, gate_scans_only, client_uuid_reused.'
             additionalProperties: false
             required:
             - client_uuid
@@ -9094,8 +9298,7 @@ components:
       - accepted
       - duplicate
       - conflict
-      description: Client ids are accepted once; repeating a sync is harmless. First entry stays; admin edits win. A manual entry also saves
-        the day for its section; scans alone do not.
+      description: Client ids are accepted once; repeating a sync is harmless. First entry stays; admin edits win. A manual entry also saves the day for its section; scans alone do not.
     ManualResult:
       type: object
       properties:
@@ -9345,8 +9548,7 @@ components:
       - month
       - days_taken
       - rows
-      description: percentage = (present+late)/(present+late+absent) over saved days; leave days are left out. Null when there is nothing to
-        measure.
+      description: percentage = (present+late)/(present+late+absent) over saved days; leave days are left out. Null when there is nothing to measure.
     StudentAttendanceReport:
       type: object
       properties:
@@ -9818,7 +10020,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/MessageBatch'
+            $ref: '#/components/schemas/MessageBatchSummary'
         pagination:
           $ref: '#/components/schemas/Pagination'
       additionalProperties: false
@@ -9838,38 +10040,36 @@ components:
           type: string
           format: uuid
         student_name:
-          type: string
-        class_name:
-          type: string
-        section_name:
-          type: string
-        recipient_masked:
-          type: string
-          description: Always masked in status lists, for every role.
+          type:
+          - string
+          - 'null'
+        admission_no:
+          type:
+          - string
+          - 'null'
+        kind:
+          $ref: '#/components/schemas/MessageKind'
+        status:
+          $ref: '#/components/schemas/MessageStatus'
         template_name:
           type: string
         language:
           $ref: '#/components/schemas/Language'
-        status:
-          $ref: '#/components/schemas/MessageStatus'
+        recipient_masked:
+          type:
+          - string
+          - 'null'
+          description: Always masked, for every role. Null when the parent has no number.
         attempts:
           type: integer
-        error:
-          oneOf:
-          - type: object
-            properties:
-              code:
-                type: string
-              message:
-                type: string
-              permanent:
-                type: boolean
-            additionalProperties: false
-            required:
-            - code
-            - message
-            - permanent
-          - type: 'null'
+        error_code:
+          type:
+          - string
+          - 'null'
+        error_message:
+          type:
+          - string
+          - 'null'
         sent_at:
           type:
           - string
@@ -9885,10 +10085,11 @@ components:
           - string
           - 'null'
           format: date-time
-        next_attempt_at:
-          type:
-          - string
-          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
           format: date-time
       additionalProperties: false
       required:
@@ -9896,18 +10097,20 @@ components:
       - batch_id
       - student_id
       - student_name
-      - class_name
-      - section_name
-      - recipient_masked
+      - admission_no
+      - kind
+      - status
       - template_name
       - language
-      - status
+      - recipient_masked
       - attempts
-      - error
+      - error_code
+      - error_message
       - sent_at
       - delivered_at
       - read_at
-      - next_attempt_at
+      - created_at
+      - updated_at
     MessagePage:
       type: object
       properties:
@@ -9924,27 +10127,115 @@ components:
     BatchDetail:
       type: object
       properties:
-        batch:
-          $ref: '#/components/schemas/MessageBatch'
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/MessageKind'
+        label:
+          type:
+          - string
+          - 'null'
+        ref:
+          type: object
+          additionalProperties: true
+          description: 'What was sent: section_id and term_no, diary_id and version, or notice_id and audience.'
+        created_by_name:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - sending
+          - completed
+          - cancelled
+        total:
+          type: integer
+        skipped_at_enqueue:
+          type: integer
+        duplicates:
+          type: integer
+        counts:
+          type: object
+          properties:
+            pending:
+              type: integer
+            sent:
+              type: integer
+            delivered:
+              type: integer
+            read:
+              type: integer
+            failed:
+              type: integer
+            skipped:
+              type: integer
+            cancelled:
+              type: integer
+          additionalProperties: false
+          required:
+          - pending
+          - sent
+          - delivered
+          - read
+          - failed
+          - skipped
+          - cancelled
+        cancelled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
         messages:
           type: array
           items:
             $ref: '#/components/schemas/Message'
       additionalProperties: false
       required:
-      - batch
+      - id
+      - kind
+      - label
+      - ref
+      - created_by_name
+      - created_at
+      - status
+      - total
+      - skipped_at_enqueue
+      - duplicates
+      - counts
+      - cancelled_at
       - messages
     RetryResult:
       type: object
       properties:
+        batch_id:
+          type: string
+          format: uuid
         retried:
           type: integer
-        skipped_permanent:
-          type: integer
+        not_eligible:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              reason:
+                type: string
+            additionalProperties: false
+            required:
+            - id
+            - reason
       additionalProperties: false
       required:
+      - batch_id
       - retried
-      - skipped_permanent
+      - not_eligible
     CancelResult:
       type: object
       properties:
@@ -10311,48 +10602,43 @@ components:
           type:
           - string
           - 'null'
-        business_account_id:
+        waba_id:
           type:
           - string
           - 'null'
         api_version:
           type: string
+        send_rate_per_sec:
+          type: integer
         has_access_token:
           type: boolean
         has_app_secret:
           type: boolean
         has_verify_token:
           type: boolean
-        webhook_url:
-          type: string
+        configured:
+          type: boolean
         updated_at:
           type:
           - string
           - 'null'
           format: date-time
-        updated_by:
-          type:
-          - string
-          - 'null'
-          format: uuid
       additionalProperties: false
       required:
       - phone_number_id
-      - business_account_id
+      - waba_id
       - api_version
+      - send_rate_per_sec
       - has_access_token
       - has_app_secret
       - has_verify_token
-      - webhook_url
+      - configured
       - updated_at
-      - updated_by
       description: Secrets are never returned; only booleans say whether they are set.
     WhatsAppConfigUpdate:
       type: object
       properties:
         phone_number_id:
-          type: string
-        business_account_id:
           type: string
         api_version:
           type: string
@@ -10368,6 +10654,12 @@ components:
           type: string
           writeOnly: true
           format: password
+        waba_id:
+          type: string
+        send_rate_per_sec:
+          type: integer
+          minimum: 1
+          maximum: 80
       additionalProperties: false
       description: Write-only secrets, stored as server-side secrets and never echoed.
     WhatsAppTemplate:
@@ -10395,14 +10687,23 @@ components:
           - none
           - document
         body:
-          type: string
+          type:
+          - string
+          - 'null'
         variable_count:
           type: integer
         meta_template_id:
           type:
           - string
           - 'null'
-        meta_status:
+        rejection_reason:
+          type:
+          - string
+          - 'null'
+        updated_at:
+          type: string
+          format: date-time
+        status:
           type: string
           enum:
           - draft
@@ -10411,13 +10712,14 @@ components:
           - rejected
           - paused
           - disabled
-        rejection_reason:
+        footer:
           type:
           - string
           - 'null'
-        updated_at:
-          type: string
-          format: date-time
+        sample_values:
+          type: array
+          items:
+            type: string
       additionalProperties: false
       required:
       - id
@@ -10428,9 +10730,11 @@ components:
       - body
       - variable_count
       - meta_template_id
-      - meta_status
+      - status
       - rejection_reason
       - updated_at
+      - footer
+      - sample_values
     WhatsAppTemplateList:
       type: object
       properties:
@@ -10459,12 +10763,15 @@ components:
           type: array
           items:
             type: string
+        variable_count:
+          type: integer
+        footer:
+          type: string
       additionalProperties: false
       required:
       - name
       - language
-      - body
-      - sample_values
+      - variable_count
     WhatsAppTemplatePatch:
       type: object
       properties:
@@ -10474,7 +10781,7 @@ components:
           type: array
           items:
             type: string
-        meta_status:
+        status:
           type: string
           enum:
           - draft
@@ -10483,6 +10790,12 @@ components:
           - rejected
           - paused
           - disabled
+        footer:
+          type: string
+        rejection_reason:
+          type: string
+        meta_template_id:
+          type: string
       additionalProperties: false
     AuditLog:
       type: object
@@ -10622,8 +10935,7 @@ components:
       required:
       - object
       - entry
-      description: Meta WhatsApp Cloud API webhook body (opaque; parsed server side). Contains delivery statuses and inbound
-        messages (STOP).
+      description: Meta WhatsApp Cloud API webhook body (opaque; parsed server side). Contains delivery statuses and inbound messages (STOP).
     WebhookAck:
       type: object
       properties:
@@ -10632,3 +10944,156 @@ components:
       additionalProperties: false
       required:
       - received
+    MarkEntryView:
+      type: object
+      properties:
+        enrollment_id:
+          type: string
+          format: uuid
+        class_subject_id:
+          type: string
+          format: uuid
+        obtained:
+          oneOf:
+          - $ref: '#/components/schemas/Decimal'
+          - type: 'null'
+        is_absent:
+          type: boolean
+        updated_by_name:
+          type:
+          - string
+          - 'null'
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+      required:
+      - enrollment_id
+      - class_subject_id
+      - obtained
+      - is_absent
+      - updated_by_name
+      - updated_at
+      description: A saved mark, with who changed it last (for the stale check of autosave).
+    MessageBatchSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/MessageKind'
+        label:
+          type:
+          - string
+          - 'null'
+        ref:
+          type: object
+          additionalProperties: true
+          description: 'What was sent: section_id and term_no, diary_id and version, or notice_id and audience.'
+        created_by_name:
+          type:
+          - string
+          - 'null'
+        created_at:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+          - sending
+          - completed
+          - cancelled
+        total:
+          type: integer
+        skipped_at_enqueue:
+          type: integer
+        duplicates:
+          type: integer
+        counts:
+          type: object
+          properties:
+            pending:
+              type: integer
+            sent:
+              type: integer
+            delivered:
+              type: integer
+            read:
+              type: integer
+            failed:
+              type: integer
+            skipped:
+              type: integer
+            cancelled:
+              type: integer
+          additionalProperties: false
+          required:
+          - pending
+          - sent
+          - delivered
+          - read
+          - failed
+          - skipped
+          - cancelled
+        cancelled_at:
+          type:
+          - string
+          - 'null'
+          format: date-time
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - label
+      - ref
+      - created_by_name
+      - created_at
+      - status
+      - total
+      - skipped_at_enqueue
+      - duplicates
+      - counts
+      - cancelled_at
+      description: One send with its progress. counts covers the messages of this batch, duplicates those a parent already had.
+    BatchCancelResult:
+      type: object
+      properties:
+        batch_id:
+          type: string
+          format: uuid
+        cancelled:
+          type: integer
+      additionalProperties: false
+      required:
+      - batch_id
+      - cancelled
+    ClassSubjectPatch:
+      type: object
+      properties:
+        class_id:
+          type: string
+          format: uuid
+        subject_id:
+          type: string
+          format: uuid
+        display_order:
+          type: integer
+      additionalProperties: false
+    SectionDayStatus:
+      type: object
+      required:
+      - section_id
+      - class_name
+      - section_name
+      - saved
+      properties:
+        section_id:
+          type: string
+          format: uuid
+        class_name:
+          type: string
+        section_name:
+          type: string
+        saved:
+          type: boolean

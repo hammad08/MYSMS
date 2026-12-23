@@ -40,10 +40,11 @@ class RouteGuardTest {
     }
 
     @Test
-    fun teacherSeesSixTilesButAdminOnlyRoutesAreHidden() {
-        assertEquals(RouteCatalog.homeTiles, RouteGuard.visible(Role.TEACHER, RouteCatalog.homeTiles))
-        assertFalse(RouteGuard.canOpen(Role.TEACHER, Route.SettingsHome))
-        assertFalse(Route.SettingsHome in RouteGuard.visible(Role.TEACHER, RouteCatalog.all))
+    fun teacherSeesEverythingButSendReportsAndSettings() {
+        assertEquals(RouteCatalog.homeTiles, RouteGuard.visible(Role.ADMIN, RouteCatalog.homeTiles))
+        assertEquals(RouteCatalog.homeTiles - Route.SendReportsWizard, RouteGuard.visible(Role.TEACHER, RouteCatalog.homeTiles))
+        listOf(Route.SettingsHome, Route.StudentAdd, Route.StudentImportCsv, Route.StudentQrCard, Route.SendReportsStatus)
+            .forEach { assertFalse(it.pattern, RouteGuard.canOpen(Role.TEACHER, it)) }
     }
 
     @Test

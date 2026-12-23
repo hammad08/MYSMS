@@ -131,6 +131,31 @@ export class AttendanceService {
   }
   private async isSaved(db: Tx, sectionId: string, date: string) { return !!(await db.attendanceDay.findFirst({ where: { sectionId, date: toDb(date) }, select: { id: true } })); }
 
+  /** Which of the caller's sections have saved attendance on a day (today by default). Sections without children are left out. */
+  async dayStatus(date = schoolDate(this.now())) {
+    const mine = await this.scope.sectionIds();
+    return this.tx.run(async (db) => {
+      const inSession = { deletedAt: null, startDate: { lte: toDb(date) }, endDate: { gte: toDb(date) } };
+      const [settings, all] = await Promise.all([
+        this.settings(db),
+        db.section.findMany({
+          where: { deletedAt: null, class: { deletedAt: null, academicYear: inSession }, ...(mine ? { id: { in: mine } } : {}) },
+          include: { class: { select: { name: true } } }, orderBy: [{ class: { displayOrder: 'asc' } }, { class: { name: 'asc' } }, { name: 'asc' }, { id: 'asc' }],
+        }),
+      ]);
+      const sectionId = { in: all.map((s) => s.id) };
+      const [children, days] = await Promise.all([
+        db.enrollment.groupBy({ by: ['sectionId'], where: { sectionId, deletedAt: null, student: { deletedAt: null } }, _count: true }),
+        db.attendanceDay.findMany({ where: { sectionId, date: toDb(date) }, select: { sectionId: true } }),
+      ]);
+      const used = new Set(children.map((c) => c.sectionId)), saved = new Set(days.map((d) => d.sectionId));
+      return {
+        date, day_off: settings.weeklyOff.includes(toDb(date).getUTCDay()),
+        sections: all.filter((s) => used.has(s.id)).map((s) => ({ section_id: s.id, class_name: s.class.name, section_name: s.name, saved: saved.has(s.id) })),
+      };
+    });
+  }
+
   async review(sectionId: string, date: string) {
     await this.scope.assertSection(sectionId);
     return this.tx.run(async (db) => {

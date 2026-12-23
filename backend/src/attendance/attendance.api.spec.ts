@@ -112,6 +112,20 @@ describe('Save attendance', () => {
     expect(twice.body.saved).toBe(0); expect(twice.body.duplicates).toHaveLength(1);
   });
 
+  it('shows which sections are saved today, and a teacher only their own', async () => {
+    const status = async (who: Who, q = '') => (await as(who, 'get', `/attendance/status${q}`)).body;
+    await sync([item(0, { source: 'qr', token: await cardOf(kid(0).studentId) })]); // a scan alone does not save the day
+    const none = await status('teacher');
+    expect(none).toEqual({ date: '2026-12-22', day_off: false, sections: [{ section_id: A.sectionA, class_name: expect.any(String), section_name: 'A', saved: false }] });
+    await as('teacher', 'post', '/attendance/review/confirm', { section_id: A.sectionA, date: '2026-12-22', decisions: [] });
+    expect((await status('teacher')).sections).toEqual([{ ...none.sections[0], saved: true }]);
+    expect((await status('admin')).sections.map((s: any) => s.section_id)).toEqual([A.sectionA]); // section B has no children
+    expect((await status('admin', '?date=2026-12-20')).day_off).toBe(true);
+    expect((await status('admin', '?date=2031-01-01')).sections).toEqual([]);
+    expect((await as('admin', 'get', '/attendance/status?date=today')).status).toBe(422);
+    expect((await as('gate', 'get', '/attendance/status')).status).toBe(403);
+  });
+
   it('a day saved with one child still proposes absent for the rest, but not for a child who joined later', async () => {
     await sync([item(0)]);
     await sql(`UPDATE enrollments SET created_at = '2026-12-01T05:00:00Z'`);

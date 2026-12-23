@@ -214,7 +214,7 @@
    "est_hours": 16,
    "needs_emulator": false,
    "acceptance": "Teacher sends only for own sections and only with can_send; edited diary resend is a new version; notices to siblings sharing a number go once",
-   "status": "review",
+   "status": "done",
    "assignee": null
   },
   {
@@ -295,7 +295,7 @@
    "est_hours": 8,
    "needs_emulator": false,
    "acceptance": "Zero cross-school reads or writes across all routes",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {
@@ -326,7 +326,7 @@
    "est_hours": 8,
    "needs_emulator": false,
    "acceptance": "Message counts exactly match expected; no duplicate sends",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {
@@ -352,13 +352,13 @@
    "deps": [
     "FD1"
    ],
-   "owns": "android/core/network/, tools/mock/",
+   "owns": "android/core/network/, backend/test/demo/",
    "est_hours": 5,
    "needs_emulator": true,
    "acceptance": "Typed models for every endpoint; mock serves all",
-   "status": "todo",
-   "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "status": "review",
+   "assignee": "agent",
+   "blocked_reason": null
   },
   {
    "id": "AN2",
@@ -372,9 +372,9 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "Login works against mock; offline queue survives restart",
-   "status": "blocked",
+   "status": "review",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
   {
    "id": "AN3",
@@ -390,7 +390,7 @@
    "acceptance": "Matches UI spec; teachers see only allowed tiles",
    "status": "blocked",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
   {
    "id": "AN4",
@@ -407,7 +407,7 @@
    "acceptance": "No CNIC for teachers; consent never pre-ticked",
    "status": "blocked",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
   {
    "id": "AN5",
@@ -424,7 +424,7 @@
    "acceptance": "Scan works offline and syncs; Absent only after teacher saves",
    "status": "blocked",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
   {
    "id": "AN6",
@@ -441,7 +441,7 @@
    "acceptance": "Autosave needs network and says so; locked marks read-only",
    "status": "blocked",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
   {
    "id": "AN7",
@@ -459,7 +459,7 @@
    "acceptance": "Preview shows counts and skipped reasons",
    "status": "blocked",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
   {
    "id": "AN8",
@@ -476,7 +476,7 @@
    "acceptance": "Teacher sees own sections only",
    "status": "blocked",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
   {
    "id": "AN9",
@@ -493,7 +493,7 @@
    "acceptance": "Secrets never shown",
    "status": "blocked",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
   {
    "id": "AN10",
@@ -514,7 +514,7 @@
    "acceptance": "All pilot flows pass on an emulator",
    "status": "blocked",
    "assignee": null,
-   "blocked_reason": "No Android build possible in this workspace; needs a linked computer or allowed SDK hosts"
+   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   }
  ]
 }

@@ -1,13 +1,14 @@
 package com.school.sms.core.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 
 /** Spacing scale used by all components. */
@@ -19,15 +20,16 @@ object Spacing {
     val xl = 32.dp
 }
 
+/** Controls have 8 dp corners, bottom sheets 12 dp. */
 val SchoolShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(12.dp),
 )
 
-internal val LocalSchoolColors = staticCompositionLocalOf { LightExtended }
+internal val LocalSchoolColors = staticCompositionLocalOf { RegisterExtended }
 
 /** Access success/warning/info colours: `MaterialTheme.schoolColors.success`. */
 val MaterialTheme.schoolColors: SchoolExtendedColors
@@ -36,15 +38,12 @@ val MaterialTheme.schoolColors: SchoolExtendedColors
     get() = LocalSchoolColors.current
 
 @Composable
-fun SchoolTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    content: @Composable () -> Unit,
-) {
-    val extended = if (darkTheme) DarkExtended else LightExtended
-    CompositionLocalProvider(LocalSchoolColors provides extended) {
+fun SchoolTheme(content: @Composable () -> Unit) {
+    val urdu = LocalConfiguration.current.locales[0].language == "ur"
+    CompositionLocalProvider(LocalSchoolColors provides RegisterExtended) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkScheme else LightScheme,
-            typography = SchoolTypography,
+            colorScheme = RegisterScheme,
+            typography = remember(urdu) { registerTypography(urdu) },
             shapes = SchoolShapes,
             content = content,
         )

@@ -46,7 +46,7 @@ export class GradingService {
   }
 
   applyPreset(dto: ApplyPresetDto): Promise<SchemeView> {
-    return this.tx.run((db) => this.replace(db, dto.pass_mark as PassMark, presetBands(dto.pass_mark as PassMark), undefined, 'grading.apply_preset'));
+    return this.tx.run((db) => this.replace(db, dto.pass_mark as PassMark, presetBands(dto.pass_mark as PassMark), `Pass ${dto.pass_mark}%`, 'grading.apply_preset'));
   }
 
   private async replace(db: Tx, passMark: PassMark, bands: BandInput[], name: string | undefined, action: string): Promise<SchemeView> {

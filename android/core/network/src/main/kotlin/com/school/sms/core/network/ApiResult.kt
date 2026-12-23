@@ -1,0 +1,49 @@
+package com.school.sms.core.network
+
+import com.school.sms.core.network.api.ErrorBody
+import com.school.sms.core.network.api.ErrorCode
+import com.school.sms.core.network.api.FieldError
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import retrofit2.HttpException
+import java.io.IOException
+
+/** What a call to the server came to. Screens show [ApiFailure.message]; it is never a stack trace or a server detail. */
+sealed interface ApiResult<out T> {
+    data class Success<T>(val value: T) : ApiResult<T>
+    data class Failure(val error: ApiFailure) : ApiResult<Nothing>
+}
+
+sealed interface ApiFailure {
+    /** The phone could not reach the server or got no answer, so whether a change was saved is unknown. */
+    data object Offline : ApiFailure
+
+    /** The server refused. [message] is written for people; [fields] say which input is wrong. */
+    data class Refused(val status: Int, val code: ErrorCode, val message: String, val fields: List<FieldError> = emptyList()) : ApiFailure
+
+    /** An answer this version of the app does not understand. */
+    data object Unexpected : ApiFailure
+}
+
+/** Runs a call and turns every way it can fail into an [ApiFailure]. Cancellation passes through. */
+suspend fun <T> apiCall(call: suspend () -> T): ApiResult<T> = try {
+    ApiResult.Success(call())
+} catch (e: HttpException) {
+    ApiResult.Failure(refusal(e))
+} catch (_: IOException) {
+    ApiResult.Failure(ApiFailure.Offline)
+} catch (_: SerializationException) {
+    ApiResult.Failure(ApiFailure.Unexpected)
+}
+
+private fun refusal(e: HttpException): ApiFailure = try {
+    val error = ApiJson.decodeFromString<ErrorBody>(e.response()?.errorBody()?.string().orEmpty()).error
+    ApiFailure.Refused(e.code(), error.code, error.message, error.details.orEmpty())
+} catch (_: IllegalArgumentException) { // not our JSON, for example a page from a proxy
+    ApiFailure.Unexpected
+} catch (_: IOException) {
+    ApiFailure.Offline
+}
+
+/** Fields the app does not know are ignored, so a newer server does not break an older app. */
+val ApiJson: Json = Json { ignoreUnknownKeys = true }

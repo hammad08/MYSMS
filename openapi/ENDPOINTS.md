@@ -63,6 +63,7 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | GET | `/students/{id}` | A, T | View a student |
 | PATCH | `/students/{id}` | A | Edit a student (CNIC and consent included) |
 | DELETE | `/students/{id}` | A | Soft-delete a student |
+| POST | `/students/{id}/restore` | A | Undo the deletion of a student |
 | GET | `/students/{id}/guardians` | A, T | List guardian contacts |
 | PUT | `/students/{id}/guardians` | A | Replace guardian contacts and consent |
 | GET | `/students/{id}/family` | A | Siblings linked by father's CNIC hash |
@@ -91,6 +92,7 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | POST | `/attendance/scan` | A, T, gate | Mark one student from a QR token (entry scan) |
 | POST | `/attendance/manual` | A, T | Save attendance for a section and date |
 | POST | `/attendance/sync` | A, T, gate | Upload offline entries |
+| GET | `/attendance/status` | A, T | Which sections have saved attendance on a day (T: own sections) |
 | GET | `/attendance/review` | A, T | Unscanned students awaiting teacher review |
 | POST | `/attendance/review/confirm` | A, T | Confirm reviewed absent/late/leave for unscanned students |
 | GET | `/attendance/conflicts` | A, T | Conflicts from sync |
@@ -116,6 +118,7 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | POST | `/messages/{id}/retry` | A | Retry one failed message |
 | POST | `/messages/{id}/cancel` | A | Cancel a pending message |
 | POST | `/messages/batches/{id}/retry-failed` | A | Retry every failed message in a batch |
+| POST | `/messages/batches/{id}/cancel` | A | Cancel every message of a batch that has not left yet |
 | GET | `/notices` | A, T | List notices |
 | POST | `/notices` | A, T | Create a draft notice |
 | GET | `/notices/{id}` | A, T | Get a notice |
