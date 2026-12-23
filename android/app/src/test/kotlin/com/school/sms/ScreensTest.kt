@@ -140,7 +140,7 @@ class ScreensTest {
 
     private fun show(language: String, content: @Composable () -> Unit) {
         AppLanguage.choose(compose.activity, language)
-        val context: Context = AppLanguage.wrap(compose.activity)
+        val context: Context = compose.activity.createConfigurationContext(AppLanguage.configuration(compose.activity))
         compose.setContent {
             CompositionLocalProvider(
                 LocalContext provides context,
