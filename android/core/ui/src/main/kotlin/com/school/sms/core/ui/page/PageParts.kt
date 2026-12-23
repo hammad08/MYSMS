@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +35,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,14 +73,21 @@ fun <T> FormPage(
             val data = state.data
             when {
                 data != null -> {
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { content(data) }
-                    if (footer != null) {
-                        HorizontalDivider(color = RegisterColors.Rule)
-                        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Problem(state.message)
-                            footer(data)
+                    val below = @Composable {
+                        if (footer != null) {
+                            HorizontalDivider(color = RegisterColors.Rule)
+                            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Problem(state.message)
+                                footer(data)
+                            }
                         }
                     }
+                    val tight = typingLeavesLittle()
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                        content(data)
+                        if (tight) below()
+                    }
+                    if (!tight) below()
                 }
                 state.failure != null -> ErrorState(messageText(state.failure), Modifier.weight(1f), onRetry = onRetry)
                 else -> LoadingState(Modifier.weight(1f))
@@ -84,6 +95,14 @@ fun <T> FormPage(
         }
     }
     if (asking) ConfirmPanel(stringResource(R.string.ui_unsaved_title), stringResource(R.string.ui_unsaved_text), stringResource(R.string.ui_unsaved_leave), false, null, { asking = false; onBack() }) { asking = false }
+}
+
+/** While someone types on a small phone or in large letters, buttons that stay in place would cover the field. They go to the end of the page then. */
+@Composable
+private fun typingLeavesLittle(): Boolean {
+    val density = LocalDensity.current
+    val keyboard = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+    return keyboard > 0.dp && LocalConfiguration.current.screenHeightDp.dp - keyboard < 400.dp * density.fontScale
 }
 
 @Composable

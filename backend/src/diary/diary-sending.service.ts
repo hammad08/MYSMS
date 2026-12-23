@@ -58,7 +58,7 @@ export class DiarySendingService {
         media: { ref: refs.get(p.lang) ?? PDF_NOT_MADE, filename: FILE_NAME[p.lang](date) },
       }));
       const { sectionId } = now.entry, { className, sectionName } = now.people[0];
-      const r = await this.queue.enqueue({ kind: 'diary', label: `${className}-${sectionName}, ${longDate(date, 'en')}`, ref: { diary_id: id, section_id: sectionId, date, version }, items }, { db });
+      const r = await this.queue.enqueue({ kind: 'diary', label: `${className} ${sectionName}, ${longDate(date, 'en')}`, ref: { diary_id: id, section_id: sectionId, date, version }, items }, { db });
       const queued = r.items.filter((i) => i.status === 'queued'), current = r.items.filter((i) => i.status !== 'skipped');
       let replaced = 0;
       if (queued.length || r.duplicates) await db.diaryEntry.update({ where: { id }, data: { lastSentVersion: version } });

@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.school.sms.core.ui.components.ErrorState
 import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PageBody
@@ -76,6 +77,7 @@ import com.school.sms.core.ui.hasNetwork
 import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.page.ConfirmPanel
 import com.school.sms.core.ui.page.Hint
+import com.school.sms.core.ui.theme.HankenGrotesk
 import com.school.sms.core.ui.theme.RegisterColors
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
@@ -271,12 +273,12 @@ private fun Keys(act: MarksActions, height: Dp?, modifier: Modifier) = Compositi
     }
 }
 
-/** On a low key the tall lines of the Urdu font may stand over its edges; the digit itself stays whole. */
+/** In the font for digits in every language: in the tall lines of the Urdu font they would sit low on the key. */
 @Composable
-private fun Digit(text: String) = Text(text, Modifier.wrapContentHeight(unbounded = true), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.headlineMedium)
+private fun Digit(text: String) = Text(text, Modifier.wrapContentHeight(unbounded = true), fontFamily = HankenGrotesk, fontWeight = FontWeight.SemiBold, lineHeight = 28.sp, style = MaterialTheme.typography.headlineMedium)
 
 @Composable
-private fun Word(text: String) = Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+private fun Word(text: String) = Text(text, Modifier.wrapContentHeight(unbounded = true), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
 
 @Composable
 private fun Key(modifier: Modifier, onClick: () -> Unit, ground: Color = Color.White, color: Color = RegisterColors.Ink, content: @Composable () -> Unit) =

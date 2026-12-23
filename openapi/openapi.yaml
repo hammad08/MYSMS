@@ -5555,7 +5555,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Message'
+                $ref: '#/components/schemas/MessageState'
         '401':
           description: Missing or invalid credentials
           content:
@@ -5608,7 +5608,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/CancelResult'
+                $ref: '#/components/schemas/MessageState'
         '401':
           description: Missing or invalid credentials
           content:
@@ -10360,7 +10360,7 @@ components:
       - batch_id
       - retried
       - not_eligible
-    CancelResult:
+    MessageState:
       type: object
       properties:
         id:

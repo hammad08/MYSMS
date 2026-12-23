@@ -7,7 +7,7 @@ plugins {
 android {
     namespace = "com.school.sms.core.ui"
 
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         minSdk = 26
     }

@@ -95,6 +95,20 @@ describe('notices', () => {
     expect((await api.post('admin', `/messages/${old.id}/retry`)).status).toBe(409); // the old number may have it
   });
 
+  it('a retry goes to the present contact when the old one was replaced, and only with consent', async () => {
+    await sql(`UPDATE guardians SET whatsapp_number = '+923009999991' WHERE student_id = $1`, [kid(3)]); fake.failFor('+923009999991', 'invalid_number');
+    const n = await create({ audience_type: 'student', audience_ref: kid(3) }); await send(n.id, 1); await worker.tick({ limit: 50 });
+    const [old] = await sql(`SELECT id FROM messages`);
+    await sql(`UPDATE guardians SET deleted_at = now() WHERE student_id = $1`, [kid(3)]);
+    expect((await api.post('admin', `/messages/${old.id}/retry`)).status).toBe(409);
+    await sql(`INSERT INTO guardians(school_id, student_id, relation, name, whatsapp_number, is_primary, whatsapp_opt_in) VALUES ($1,$2,'mother','Mum','+923001000077',true,false)`, [S.schoolId, kid(3)]);
+    expect((await api.post('admin', `/messages/${old.id}/retry`)).status).toBe(409);
+    await sql(`UPDATE guardians SET whatsapp_opt_in = true WHERE whatsapp_number = '+923001000077'`);
+    expect((await api.post('admin', `/messages/${old.id}/retry`)).status).toBe(200);
+    expect((await worker.tick({ limit: 50 })).sent).toBe(1);
+    expect(fake.sentMessages().map((m) => m.to)).toEqual([expect.stringContaining('923001000077')]);
+  });
+
   it('gives each parent the text in their language, and a long notice as a PDF', async () => {
     await sql(`UPDATE students SET preferred_language = 'ur' WHERE id = $1`, [kid(2)]);
     const urdu = 'اسکول 25 دسمبر سے بند رہے گا۔', a = await create({ translation: { body: urdu } });

@@ -37,11 +37,11 @@ fun StudentsRoute(route: Route, id: String?, me: Me, onOpen: (String) -> Unit, o
             OnResume(model::refresh)
             StudentScreen(state, admin, { onOpen(Route.StudentEdit.path(id!!)) }, { onOpen(Route.StudentQrCard.path(id!!)) }, { onOpen(Route.StudentProfile.path(it)) }, onBack, model::refresh)
         }
-        Route.StudentAdd, Route.StudentEdit -> {
+        Route.StudentAdd, Route.StudentEdit, Route.StudentContact -> {
             val model = hiltViewModel<StudentFormViewModel>()
             val state by model.state.collectAsStateWithLifecycle()
             OnResume(model::refresh)
-            StudentFormScreen(state, { model.save(it, onBack) }, { model.remove(onList) }, onBack, model::refresh)
+            StudentFormScreen(state, { model.save(it, onBack) }, { model.remove(onList) }, onBack, model::refresh, toParent = route == Route.StudentContact)
         }
         Route.StudentQrCard -> {
             val model = hiltViewModel<CardViewModel>()

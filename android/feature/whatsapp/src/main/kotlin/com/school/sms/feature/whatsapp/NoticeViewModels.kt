@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.Clearable
 import com.school.sms.core.network.SessionState
@@ -39,10 +40,12 @@ import com.school.sms.core.network.api.StudentsApi
 import com.school.sms.core.network.apiCall
 import com.school.sms.core.network.currentClasses
 import com.school.sms.core.ui.page.PageViewModel
+import com.school.sms.core.ui.page.textFor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -162,6 +165,8 @@ data class SendNoticeState(
     @StringRes val message: Int? = null,
     /** For a teacher, who cannot open the status screen. */
     val done: SendAccepted? = null,
+    /** The answer to a send was lost and the list could not be read since. Nothing can be sent while it may be wrong. */
+    val unsure: Boolean = false,
 ) {
     val audience: Audience? get() = when (kind) {
         null -> null
@@ -172,6 +177,9 @@ data class SendNoticeState(
     }
     val troubles get() = preview?.recipients.orEmpty().mapNotNull { r -> r.trouble(r.lastMessageId?.let(failed::get))?.let { r to it } }
 }
+
+/** Nobody is left to send to, because they have it or it is on its way. */
+private val NoticePreview.allHaveIt get() = counts.willSend == 0 && counts.alreadySent > 0 && counts.sendFailed == 0
 
 @HiltViewModel
 class SendNoticeViewModel @Inject constructor(
@@ -198,7 +206,7 @@ class SendNoticeViewModel @Inject constructor(
 
     private fun choose(change: SendNoticeState.() -> SendNoticeState) {
         if (_state.value.busy) return
-        _state.update { it.change().copy(preview = null, failed = emptyMap(), message = null, done = null) }
+        _state.update { it.change().copy(preview = null, failed = emptyMap(), message = null, done = null, unsure = false) }
         load()
     }
 
@@ -207,8 +215,13 @@ class SendNoticeViewModel @Inject constructor(
         loading?.cancel()
         _state.update { it.copy(loading = true, failure = null) }
         loading = viewModelScope.launch {
-            val failure = (apiCall { read(again) } as? ApiResult.Failure)?.error
+            var failure = (apiCall { read(again) } as? ApiResult.Failure)?.error
             _state.update { it.copy(loading = false, failure = failure?.let(::textFor)) }
+            while (failure != null && _state.value.unsure) {
+                delay(READ_AGAIN_MS)
+                failure = (apiCall { read(again = true) } as? ApiResult.Failure)?.error
+                if (failure == null) _state.update { it.copy(failure = null) }
+            }
         }
     }
 
@@ -227,15 +240,15 @@ class SendNoticeViewModel @Inject constructor(
         val audience = _state.value.audience ?: return@coroutineScope
         val preview = api.previewNoticeAudience(id, NoticePreviewRequest(audience.audienceType, audience.audienceRef))
         val failed = if (admin && preview.recipients.any { it.disposition == NoticeRecipientDisposition.SEND_FAILED }) messages.failed(MessageKind.NOTICE) else emptyMap()
-        _state.update { it.copy(preview = preview, failed = failed) }
+        _state.update { it.copy(preview = preview, failed = failed, unsure = false, message = if (it.unsure) (if (preview.allHaveIt) R.string.wa_all_have_notice else R.string.wa_no_answer) else it.message) }
     }
 
     /** Sends the text that is shown to exactly as many parents as the preview shows. The server refuses when the number changed. [then] gets the batch, for an admin. */
     fun send(then: (String) -> Unit) {
         val s = _state.value
         val count = s.preview?.counts?.willSend ?: return
-        if (count == 0) return
-        change(R.string.wa_notice_changed) {
+        if (count == 0 || s.unsure) return
+        change(R.string.wa_notice_changed, sending = true) {
             val now = api.getNotice(id)
             if (formOf(now) != s.notice?.let(::formOf)) return@change null
             val sent = api.sendNotice(id, NoticeSendRequest(s.audience, count));
@@ -246,16 +259,28 @@ class SendNoticeViewModel @Inject constructor(
     fun retry(message: String) = change(R.string.wa_retry_refused) { messages.retryMessage(message); {} }
 
     /** Whatever happened, the preview is read again, so that it shows who has the notice. [call] returns what to do after a success, or null when it did nothing because something changed. */
-    private fun change(@StringRes refused: Int, call: suspend () -> (() -> Unit)?) {
+    private fun change(@StringRes refused: Int, sending: Boolean = false, call: suspend () -> (() -> Unit)?) {
         if (_state.value.busy) return
         loading?.cancel()
         _state.update { it.copy(busy = true, loading = false, message = null, done = null) }
         viewModelScope.launch {
             val r = apiCall { call() }
-            apiCall { read(again = true) }
+            val again = apiCall { read(again = true) }
             val done = (r as? ApiResult.Success)?.value
             val error = (r as? ApiResult.Failure)?.error
-            _state.update { it.copy(busy = false, message = if (done != null) null else if (error == null || error.refused) refused else R.string.wa_no_answer) }
+            val lost = error != null && !error.refused
+            _state.update {
+                val message = when {
+                    done != null -> null
+                    lost && again is ApiResult.Failure -> R.string.wa_no_answer_wait
+                    sending && error != null && it.preview?.allHaveIt == true -> R.string.wa_all_have_notice
+                    lost -> R.string.wa_no_answer
+                    error is ApiFailure.Refused && error.status == 403 -> textFor(error)
+                    else -> refused
+                }
+                it.copy(busy = false, message = message, unsure = lost && again is ApiResult.Failure)
+            }
+            if (_state.value.unsure) load(again = true)
             done?.invoke()
         }
     }

@@ -8,7 +8,7 @@ import { Lang } from './templates.registry';
 const TERM_WORD: Record<Lang, string> = { en: 'Term', ur: 'ٹرم' };
 const OUTCOME_WORD: Record<Lang, { PASS: string; FAIL: string }> = {
   en: { PASS: 'PASS', FAIL: 'FAIL' },
-  ur: { PASS: 'کامیاب', FAIL: 'ناکام' },
+  ur: { PASS: 'پاس', FAIL: 'فیل' },
 };
 
 export type Outcome = 'PASS' | 'FAIL';
@@ -18,7 +18,7 @@ export function termLabel(term: 1 | 2 | 3, lang: Lang): string {
   return `${TERM_WORD[lang]} ${term}`;
 }
 
-/** `PASS` / `کامیاب`, `FAIL` / `ناکام`. */
+/** `PASS` / `پاس`, `FAIL` / `فیل`. */
 export function outcomeLabel(outcome: Outcome, lang: Lang): string {
   return OUTCOME_WORD[lang][outcome];
 }

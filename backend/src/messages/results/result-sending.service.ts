@@ -32,7 +32,7 @@ interface Loaded {
   /** Report card data per child, complete results only. */ cards: Map<string, ReportCardInput>; next: Map<string, Next>;
 }
 
-const FILE_NAME: Record<Lang, (term: number) => string> = { en: (t) => `Report card term ${t}.pdf`, ur: (t) => `رپورٹ کارڈ ٹرم ${t}.pdf` };
+const FILE_NAME: Record<Lang, (term: number) => string> = { en: (t) => `Report card term ${t}.pdf`, ur: (t) => `رزلٹ کارڈ ٹرم ${t}.pdf` };
 /** Uploads at the same time. Drawing itself is one at a time. */
 const PARALLEL = 4;
 
@@ -171,7 +171,7 @@ export class ResultSendingService {
       });
       const { sec } = now.comp, unchanged = chosen.flatMap((id) => { const x = now.next.get(id)!; return x.previous === 'same' ? [x.last!.id] : []; });
       const r = await this.queue.enqueue({
-        kind: 'result', label: `${sec.className}-${sec.sectionName}, Term ${q.term_no}`,
+        kind: 'result', label: `${sec.className} ${sec.sectionName}, Term ${q.term_no}`,
         ref: { section_id: q.section_id, session_id: q.session_id, term_no: q.term_no, version: publication.version, unchanged }, items,
       }, { db });
       // A child who changed section may still have an older result waiting from there. It must not arrive after this one.

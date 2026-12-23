@@ -15,7 +15,8 @@
     "test:db": "NODE_OPTIONS=--experimental-vm-modules jest -c test/db/jest.config.js",
     "prisma:generate:v2": "PRISMA_SCHEMA_ENGINE_BINARY=/bin/true PRISMA_QUERY_ENGINE_LIBRARY=/bin/true PRISMA_ENGINES_CHECKSUM_IGNORE_MISSING=1 prisma generate --schema prisma/schema",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "create-school": "ts-node scripts/create-school.ts"
+    "create-school": "ts-node scripts/create-school.ts",
+    "platform-owner": "ts-node scripts/platform-owner.ts"
   },
   "dependencies": {
     "@fontsource/noto-naskh-arabic": "^5.3.1",

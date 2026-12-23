@@ -1,6 +1,6 @@
 # Android app
 
-Build: `gradle assembleDebug testDebugUnitTest` (JDK 17 or newer, Gradle 8.9 or newer, Android SDK 35).
+Build: `gradle assembleDebug testDebugUnitTest` (JDK 17 or newer, Gradle 8.9 or newer, Android SDK 36).
 
 ## Try it against the real API, without Supabase or Meta
 
@@ -8,6 +8,9 @@ Build: `gradle assembleDebug testDebugUnitTest` (JDK 17 or newer, Gradle 8.9 or 
    prints the accounts. No WhatsApp message leaves the computer. A message to 0300 9999999 fails, as for a parent who is not on WhatsApp.
 2. Run the debug build on an emulator. It looks for the server at `http://10.0.2.2:3000/api/v1/`, which is the computer
    itself. For a phone, build with `-PschoolApiUrl=http://<computer address>:3000/api/v1/`.
+
+`gradle assembleDemo` makes the release build, shrunk in the same way, for the demo server. Try it before each release: shrinking can break
+what works in a debug build. Making the release itself: `docs/deploy/android-release.md`.
 
 A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
 

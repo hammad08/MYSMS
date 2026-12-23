@@ -83,7 +83,7 @@ private fun ChooseReports(state: SendReportsState, admin: Boolean, act: SendRepo
     SendPage(
         stringResource(R.string.wa_reports), stringResource(R.string.wa_step_1), onBack, state.sessions.isNotEmpty() || !state.loading && state.failure == null, state.failure, act.refresh, state.message ?: state.failure, state.busy,
         footer = if (ready.isEmpty()) null else ({
-            PrimaryButton(pluralStringResource(R.plurals.wa_next_check, chosen, chosen), { act.check(true) }, Modifier.fillMaxWidth(), enabled = chosen > 0 && !state.busy)
+            PrimaryButton(pluralStringResource(R.plurals.wa_next_check, chosen, chosen), { act.check(true) }, Modifier.fillMaxWidth(), enabled = chosen > 0 && !state.busy && state.unsure == null)
         }),
     ) {
         item {
@@ -222,7 +222,7 @@ private fun CheckReports(state: SendReportsState, school: String, act: SendRepor
                 Languages(byLanguage.keys, sample.language) { language = it }
                 Bubble(
                     MessageTexts.result(sample.language, school, preview.termNo, sample.student.name, section.className, section.name, sample.outcome == ResultRecipientOutcome.PASS, sample.percentage.orEmpty()),
-                    sample.language, if (sample.language == Language.UR) "رپورٹ کارڈ ٹرم ${preview.termNo}.pdf" else "Report card term ${preview.termNo}.pdf",
+                    sample.language, if (sample.language == Language.UR) "رزلٹ کارڈ ٹرم ${preview.termNo}.pdf" else "Report card term ${preview.termNo}.pdf",
                 )
             }
             HorizontalDivider(color = RegisterColors.Rule)

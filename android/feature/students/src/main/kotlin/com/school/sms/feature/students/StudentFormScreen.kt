@@ -1,5 +1,10 @@
 package com.school.sms.feature.students
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -51,7 +56,7 @@ private val WORDS = KeyboardOptions(capitalization = KeyboardCapitalization.Word
 private val DIGITS = KeyboardOptions(keyboardType = KeyboardType.Number)
 
 @Composable
-fun StudentFormScreen(state: PageState<FormData>, onSave: (StudentForm) -> Unit, onRemove: () -> Unit, onBack: () -> Unit, onRetry: () -> Unit, today: LocalDate = SchoolTime.today()) {
+fun StudentFormScreen(state: PageState<FormData>, onSave: (StudentForm) -> Unit, onRemove: () -> Unit, onBack: () -> Unit, onRetry: () -> Unit, today: LocalDate = SchoolTime.today(), toParent: Boolean = false) {
     val data = state.data
     val new = data?.student == null
     // Kept while the list of classes is read again; a refused save must not empty the form.
@@ -104,7 +109,7 @@ fun StudentFormScreen(state: PageState<FormData>, onSave: (StudentForm) -> Unit,
                 SchoolTextField(f.guardian, { form = f.copy(guardian = it.take(120)) }, stringResource(R.string.student_guardian_name), keyboardOptions = WORDS)
             }
         }
-        Parent(f, d, Field.PHONE in wrong) { form = it }
+        Parent(f, d, Field.PHONE in wrong, toParent) { form = it }
         if (!new) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DangerButton(stringResource(R.string.student_remove), { removing = true }, Modifier.fillMaxWidth(), !state.busy)
             Hint(stringResource(R.string.student_remove_hint))
@@ -128,10 +133,21 @@ private fun <T> Either(label: Int, options: List<Pair<T, Int>>, chosen: T?, onCh
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { options.forEach { (value, text) -> ChoiceButton(stringResource(text), chosen == value, Modifier.weight(1f)) { onChoose(value) } } }
 }
 
+/** Scrolls to this part once, when the page was opened for it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun Modifier.showFirst(first: Boolean): Modifier {
+    if (!first) return this
+    val here = remember { BringIntoViewRequester() }
+    var done by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!done) here.bringIntoView(); done = true }
+    return bringIntoViewRequester(here)
+}
+
 /** Where messages go, and whether they may. The box is never ticked by the app. */
 @Composable
-private fun Parent(f: StudentForm, d: FormData, wrong: Boolean, onChange: (StudentForm) -> Unit) = Column(
-    Modifier.fillMaxWidth().background(RegisterColors.LightGreen).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
+private fun Parent(f: StudentForm, d: FormData, wrong: Boolean, first: Boolean, onChange: (StudentForm) -> Unit) = Column(
+    Modifier.showFirst(first).fillMaxWidth().background(RegisterColors.LightGreen).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
 ) {
     Text(stringResource(R.string.student_parent), Modifier.semantics { heading() }, color = RegisterColors.Green, style = MaterialTheme.typography.titleMedium)
     val same = fullPhone(f.phone) == fullPhone(d.start.phone)
@@ -148,7 +164,8 @@ private fun Parent(f: StudentForm, d: FormData, wrong: Boolean, onChange: (Stude
         Checkbox(f.agreed, null, enabled = !stopped, colors = CheckboxDefaults.colors(checkedColor = RegisterColors.Green))
         Column {
             Text(stringResource(R.string.student_agrees), style = MaterialTheme.typography.titleSmall)
-            Hint(stringResource(if (stopped) R.string.student_stopped else if (f.agreed) R.string.student_agrees_yes else R.string.student_agrees_no))
+            if (!same && d.start.agreed && !f.agreed) Text(stringResource(R.string.student_agrees_again), color = RegisterColors.Amber, style = MaterialTheme.typography.titleSmall)
+            else Hint(stringResource(if (stopped) R.string.student_stopped else if (f.agreed) R.string.student_agrees_yes else R.string.student_agrees_no))
         }
     }
 }

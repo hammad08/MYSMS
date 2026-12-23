@@ -1,3 +1,4 @@
+import { serviceHeaders } from '../../auth/supabase/service-headers';
 import { PdfNotFoundError, PdfStorage } from './pdf-storage';
 
 type FetchLike = typeof fetch;
@@ -17,7 +18,7 @@ export class SupabasePdfStorage implements PdfStorage {
     try {
       res = await this.f(`${this.base}/${path}`, {
         method, signal: AbortSignal.timeout(TIMEOUT_MS),
-        headers: { apikey: this.serviceKey, Authorization: `Bearer ${this.serviceKey}`, ...(json ? { 'Content-Type': 'application/json' } : {}), ...headers },
+        headers: { ...serviceHeaders(this.serviceKey), ...(json ? { 'Content-Type': 'application/json' } : {}), ...headers },
         body: body === undefined ? undefined : json ? JSON.stringify(body) : new Uint8Array(body as Buffer),
       });
     } catch { throw new Error(`PDF storage is unreachable (${action})`); }

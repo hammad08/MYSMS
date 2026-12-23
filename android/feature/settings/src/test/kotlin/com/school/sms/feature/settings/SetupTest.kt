@@ -2,11 +2,21 @@ package com.school.sms.feature.settings
 
 import com.school.sms.core.network.api.AdmissionNumbering
 import com.school.sms.core.network.api.AuditLog
+import com.school.sms.core.network.api.ClassSubjectPage
+import com.school.sms.core.network.api.ClassSubjectsApi
+import com.school.sms.core.network.api.Language
 import com.school.sms.core.network.api.Session
 import com.school.sms.core.network.api.SessionPage
 import com.school.sms.core.network.api.SessionsApi
+import com.school.sms.core.network.api.StaffApi
+import com.school.sms.core.network.api.StaffUser
+import com.school.sms.core.network.api.StaffUserRole
+import com.school.sms.core.network.api.TeacherAssignmentPage
+import com.school.sms.core.network.api.TeacherUpdate
 import com.school.sms.core.network.all
+import androidx.lifecycle.SavedStateHandle
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -88,6 +98,28 @@ class SetupTest {
     }
 
     private fun refused(status: Int) = HttpException(Response.error<Unit>(status, """{"error":{"code":"conflict","message":"x","details":[],"request_id":"r"}}""".toResponseBody()))
+
+    @Test fun `one switch changes one permission, whatever another admin did meanwhile`() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            val end = Pagination(1, 200, 0, 0)
+            val sara = StaffUser("t", "Sara", null, null, StaffUserRole.TEACHER, Language.EN, true, "2026-04-01T04:00:00Z", true, false, false)
+            val staff = mockk<StaffApi> {
+                coEvery { getTeacher("t") } returns sara
+                coEvery { listTeacherAssignments(any(), any(), userId = any()) } returns TeacherAssignmentPage(emptyList(), end)
+                coEvery { updateTeacher(any(), any()) } returns sara
+            }
+            val sessions = mockk<SessionsApi> { coEvery { listSessions(any(), any()) } returns SessionPage(emptyList(), end) }
+            val subjects = mockk<ClassSubjectsApi> { coEvery { listClassSubjects(any(), any()) } returns ClassSubjectPage(emptyList(), end) }
+            val model = TeacherViewModel(SavedStateHandle(mapOf(TeacherViewModel.ID to "t")), sessions, mockk(), mockk(), subjects, staff)
+            model.refresh()
+            assertEquals(MaySend(results = true), model.state.value.data?.teacher?.maySend)
+            model.allowSending(MaySend(results = true, diary = true))
+            coVerify(exactly = 1) { staff.updateTeacher("t", TeacherUpdate(canSendDiary = true)) }
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
 
     @Test fun `a refused change says why, and the list is read again after every change`() = runTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))

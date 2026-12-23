@@ -88,4 +88,5 @@
         <item quantity="one">%1$d والدین کو پیغام نہیں جا سکتا</item>
         <item quantity="other">%1$d والدین کو پیغام نہیں جا سکتے</item>
     </plurals>
+    <string name="student_agrees_again">یہ نیا نمبر ہے۔ ان والدین سے پوچھ کر نشان لگائیں۔ تب تک کچھ نہیں بھیجا جائے گا۔</string>
 </resources>

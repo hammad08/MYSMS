@@ -1,5 +1,8 @@
 package com.school.sms
 
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
@@ -94,12 +97,15 @@ class SendingDemoTest {
 
         compose.onNodeWithContentDescription("Change number, Usman Ghani").performClick()
         see(hasText("WhatsApp number") and hasSetTextAction())
-        compose.onNode(hasText("WhatsApp number") and hasSetTextAction()).performScrollTo().performTextReplacement("0300 5550009")
+        compose.waitForIdle()
+        compose.onNode(hasText("WhatsApp number") and hasSetTextAction()).assertIsDisplayed().performTextReplacement("0300 5550009") // the form opens there
+        compose.onNodeWithText("This is a new number", substring = true).assertExists()
         compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
         compose.onNodeWithText("Save changes").performClick()
         see(hasText("The number was changed"))
         compose.onNodeWithContentDescription("Try again, Usman Ghani").performClick()
         see(hasText("2 of 2 sent"))
+        compose.onNodeWithText("The server could not be used", substring = true).assertDoesNotExist()
         val batch = find("\"id\":\"([^\"]+)", call("/messages/batches?kind=result"))
         val counts = find("\"counts\":\\{([^}]+)", call("/messages/batches/$batch"))
         assertTrue(counts, "\"failed\":0" in counts && "\"skipped\":1" in counts)
@@ -159,7 +165,8 @@ class SendingDemoTest {
             compose.onNodeWithContentDescription("Notice in English").performScrollTo().performTextInput("The school is closed on Friday.")
             tap("Next: choose who gets it")
             see(hasText("Who gets it?"))
-            see(hasText("The school is closed on Friday.", substring = true))
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("The school is closed on Friday.", substring = true))
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Who gets it?"))
         }
         cable = Cable(3001, 3000)
         signIn("admin", "Send notice")

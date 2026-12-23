@@ -260,7 +260,7 @@ private fun Send(state: DiaryState, act: DiaryActions) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
         Problem(state.message)
         state.sent?.let { Result(it) }
-        val batch = state.sent?.takeIf { it.queued > 0 }?.batchId
+        val batch = state.sent?.takeIf { it.queued + it.skipped > 0 }?.batchId
         if (batch != null && act.status != null) SecondaryButton(stringResource(R.string.diary_who_got_it), { act.status.invoke(batch) }, Modifier.fillMaxWidth())
         when {
             entry.lastSentVersion == null -> if (!state.maySend) Note(stringResource(R.string.diary_saved_not_yours_to_send))
@@ -280,11 +280,8 @@ private fun Send(state: DiaryState, act: DiaryActions) {
             // Two quick taps are one: the second would send without anybody having read the question.
             if (at == null) asked = SystemClock.uptimeMillis() else if (SystemClock.uptimeMillis() - at > TOO_QUICK) { asked = null; act.send() }
         }
-        // Green is only for what goes to parents.
-        MaterialTheme(MaterialTheme.colorScheme.copy(primary = RegisterColors.Green), MaterialTheme.shapes, MaterialTheme.typography) {
-            if (current && !yes) SecondaryButton(text, tap, Modifier.fillMaxWidth(), !state.busy)
-            else PrimaryButton(text, tap, Modifier.fillMaxWidth(), enabled = state.parents > 0, loading = state.busy)
-        }
+        if (current && !yes) SecondaryButton(text, tap, Modifier.fillMaxWidth(), !state.busy)
+        else PrimaryButton(text, tap, Modifier.fillMaxWidth(), enabled = state.parents > 0, loading = state.busy)
         Note(
             stringResource(
                 when {

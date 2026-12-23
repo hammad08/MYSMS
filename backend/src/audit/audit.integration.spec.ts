@@ -32,6 +32,12 @@ describe('audit trail (PGlite)', () => {
   const get = async (who: any, school: any, qs = '') => request(env.t.http).get(`/api/v1/audit-logs${qs}`).set('Authorization', await bearer(who, school));
   const rows = (schoolId: string, where = '') => env.t.db.admin.query<any>(`SELECT * FROM audit_logs WHERE school_id = $1 ${where} ORDER BY created_at`, [schoolId]);
 
+  it('answers a list as an object, as the contract says', async () => {
+    const id = (await env.t.db.admin.query<any>(`INSERT INTO audit_logs(school_id, action, entity, entity_id, before, after) VALUES ($1, 'student.guardians_replaced', 'student', 's-list', '[{"name":"Dad"}]', '[]') RETURNING id`, [env.A.schoolId])).rows[0].id;
+    const r = await get('admin', env.A, '?entity=student');
+    expect(r.status).toBe(200); expect(r.body.data.find((x: any) => x.id === id)).toMatchObject({ before: { items: [{ name: 'Dad' }] }, after: { items: [] } });
+  });
+
   it('stores details masked: phones last 4, no CNIC, no secrets, in the row itself', async () => {
     const r = await request(env.t.http).post('/api/v1/probe-audit/log').set('Authorization', await bearer('admin', env.A))
       .send({ action: 'student.update', entityId: 's-1', details: {
