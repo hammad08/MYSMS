@@ -13,7 +13,7 @@ beforeAll(async () => { fonts = await measuringFonts(); });
 
 const bands = [['A+', '80.00', '100.00'], ['A', '70.00', '79.99'], ['B', '33.00', '69.99'], ['F', '0.00', '32.99']].map(([grade, min_pct, max_pct]) => ({ grade, min_pct, max_pct, is_fail: grade === 'F' }));
 const subject = (name: string, obtained: string | null, over: object = {}) => ({ subject: name, max: '100.00', obtained, is_absent: false, percentage: obtained, grade: 'A', passed: true, display: obtained, ...over });
-const cum = (name: string, over: object = {}) => ({ subject: name, max_total: '200.00', obtained_total: '150.50', percentage: '75.25', grade: 'A', passed: true, term_max: ['50.00', '50.00', '100.00'], term_obtained: ['40.00', '40.50', '70.00'], ...over });
+const cum = (name: string, over: object = {}) => ({ subject: name, max_total: '200.00', obtained_total: '150.50', percentage: '75.25', grade: 'A', passed: true, term_max: ['50.00', '50.00', '100.00'], term_obtained: ['40.00', '40.50', '70.00'], term_absent: [false, false, false], ...over });
 const result = (over: Partial<FinalResult> = {}): FinalResult => ({
   student: { id: 's1', admission_no: '2026-0101', name: 'Ayesha Khan', class_name: '5', section_name: 'A', section_id: 'x', roll_no: 1, whatsapp_opt_in: true, whatsapp_number_masked: '****4567' },
   term_no: 1, session_name: '2026-27', publication: { status: 'draft', version: 1, published_at: null, published_by: null, scheme_id: null },

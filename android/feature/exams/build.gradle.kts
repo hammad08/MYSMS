@@ -33,7 +33,9 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     implementation(project(":core:ui"))
     implementation(project(":core:network"))
-    implementation(project(":core:database"))
-    implementation(project(":core:common"))
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.mockk)
 }

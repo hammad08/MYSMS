@@ -84,14 +84,14 @@ function draw(fonts: PdfTextFonts, d: ReportCardInput, scale: number): Canvas {
     if (!c.fits(140)) c.newPage();
     h2(L.allTerms);
     table(c, [{ head: L.subject, share: 21 }, ...([1, 2, 3] as const).map((n) => ({ head: L.termShort(n), share: 11 })), { head: L.outOf, share: 11 }, { head: L.marks, share: 11 }, { head: L.percentage, share: 14 }, { head: L.grade, share: 10 }],
-      cum.map((s) => [{ text: s.subject }, ...s.term_obtained.map((o) => ({ text: plainMarks(o!) })), { text: plainMarks(s.max_total!) }, { text: plainMarks(s.obtained_total!), bold: !s.passed }, { text: `${s.percentage}%` }, verdict(s.passed, s.grade)]),
+      cum.map((s) => [{ text: s.subject }, ...s.term_obtained.map((o, t) => ({ text: s.term_absent[t] ? L.absent : plainMarks(o!) })), { text: plainMarks(s.max_total!) }, { text: plainMarks(s.obtained_total!), bold: !s.passed }, { text: `${s.percentage}%` }, verdict(s.passed, s.grade)]),
       { ...opts, size: opts.size - 1, padX: 8, total: [{ text: L.total }, ...[0, 1, 2].map((t) => ({ text: sum(cum.map((s) => s.term_obtained[t])) })), { text: sum(cum.map((s) => s.max_total)) }, { text: sum(cum.map((s) => s.obtained_total)) },
         { text: `${final.percentage}%` }, verdict(final.outcome === 'PASS', final.grade)] });
     c.y += gap;
   }
 
   // result strip, note and signatures stay together
-  const note = [L.passNote(r.scheme.pass_mark), ...(L.bandNote ? [bandNote(r.scheme.bands)] : []), ...(r.subjects.some((s) => s.is_absent) ? [L.absentNote(L.absent)] : [])].join(' ');
+  const note = [L.passNote(r.scheme.pass_mark), ...(L.bandNote ? [bandNote(r.scheme.bands)] : []), ...(r.subjects.some((s) => s.is_absent) || r.term_no === 3 && r.cumulative?.some((s) => s.term_absent.includes(true)) ? [L.absentNote(L.absent)] : [])].join(' ');
   const noteLines = c.wrap(note, 14, false, c.width), noteH = 20 + urdu;
   const strip = (t3 ? 62 : 82) * Math.max(scale, 0.7), signs = 34;
   if (!c.fits(strip + gap + noteLines.length * noteH + 24 + signs)) c.newPage();

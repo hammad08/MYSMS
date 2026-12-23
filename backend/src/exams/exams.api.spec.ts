@@ -114,7 +114,7 @@ describe('marks entry', () => {
     const r = await call.put('admin', '/exams/marks', bulk(1, [cell(0, FA.csMaths, '80'), cell(0, FA.csEnglish, '40.25'), cell(1, FA.csMaths, '55.5')]));
     expect(r.status).toBe(200); expect(r.body).toEqual({ saved: 3, rejected: [], remaining: 5 });
     const s = await sheet('admin', 1);
-    expect(s.body).toMatchObject({ section_id: A.sectionA, term_no: 1, locked: false, remaining: 5 });
+    expect(s.body).toMatchObject({ section_id: A.sectionA, term_no: 1, locked: false, remaining: 5, pass_mark: 33 });
     expect(s.body.students.map((x: any) => [x.name, x.roll_no])).toEqual([['Student 1', 1], ['Student 2', 2], ['Student 3', 3], ['Student 4', 4]]);
     expect(s.body.subjects).toEqual([{ class_subject_id: FA.csMaths, name: 'Maths', max_marks: '100.00' }, { class_subject_id: FA.csEnglish, name: 'English', max_marks: '50.50' }]);
     expect(s.body.entries).toHaveLength(3);
@@ -213,6 +213,7 @@ describe('marks entry', () => {
 
   it('lowering max marks below an entered mark is refused (409)', async () => {
     const r = await call.put('admin', '/exams/max-marks', { items: [{ class_subject_id: FA.csMaths, term_no: 1, max_marks: '75' }] });
+    expect(r.body.error.details[0]).toMatchObject({ field: 'items[0].max_marks', code: 'above_max' });
     expect(r.status).toBe(409); expect(r.body.error.code).toBe('conflict');
     expect((await call.put('admin', '/exams/max-marks', { items: [{ class_subject_id: FA.csMaths, term_no: 1, max_marks: '120' }] })).status).toBe(200);
     await call.put('admin', '/exams/max-marks', { items: [{ class_subject_id: FA.csMaths, term_no: 1, max_marks: '100' }] });
