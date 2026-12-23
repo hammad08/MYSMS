@@ -71,7 +71,7 @@ fun HomeScreen(
     date: LocalDate = SchoolTime.today(),
 ) {
     val admin = me.role == Role.ADMIN
-    // Small phone or large letters: the green panel gives its room to attendance.
+    // Small phone or large letters: the WhatsApp panel gives its room to attendance.
     val compact = LocalConfiguration.current.run { screenHeightDp / fontScale } < 700
     val sideways = LocalConfiguration.current.run { screenWidthDp > screenHeightDp }
     val top: @Composable () -> Unit = {
@@ -209,7 +209,7 @@ private fun TeacherRows(me: Me, onOpen: (Route) -> Unit) {
 
 @Composable
 private fun SendPanel(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(RegisterColors.Green).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(RegisterColors.Blue).navigationBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.home_send), Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.titleMedium)
         content()
     }
@@ -229,7 +229,7 @@ private fun SendCard(icon: Int, title: Int, detail: Int, compact: Boolean, modif
         if (compact) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
             Text(stringResource(title), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
         } else Column(Modifier.padding(14.dp)) {
-            Icon(painterResource(icon), contentDescription = null, Modifier.size(30.dp), tint = RegisterColors.Green)
+            Icon(painterResource(icon), contentDescription = null, Modifier.size(30.dp), tint = RegisterColors.Blue)
             Spacer(Modifier.height(12.dp))
             Text(stringResource(title), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(detail), style = MaterialTheme.typography.bodySmall, color = RegisterColors.Quiet)
@@ -247,7 +247,7 @@ private fun TeacherSending(me: Me, onOpen: (Route) -> Unit) {
         if (results) SendCard(UiR.drawable.ic_report, R.string.home_send_reports, R.string.home_send_reports_detail, true, Modifier.weight(1f)) { onOpen(Route.SendReportsWizard) }
         if (notices) SendCard(UiR.drawable.ic_notice, R.string.home_send_notice, R.string.home_send_notice_detail, true, Modifier.weight(1f)) { onOpen(Route.SendNoticeCompose) }
     }
-    if (diary) Surface({ onOpen(Route.DiaryPicker) }, Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = MaterialTheme.shapes.small, color = Color.White, contentColor = RegisterColors.Green) {
+    if (diary) Surface({ onOpen(Route.DiaryPicker) }, Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = MaterialTheme.shapes.small, color = Color.White, contentColor = RegisterColors.Blue) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(painterResource(UiR.drawable.ic_diary), contentDescription = null, Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))

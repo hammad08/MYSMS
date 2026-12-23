@@ -280,11 +280,8 @@ private fun Send(state: DiaryState, act: DiaryActions) {
             // Two quick taps are one: the second would send without anybody having read the question.
             if (at == null) asked = SystemClock.uptimeMillis() else if (SystemClock.uptimeMillis() - at > TOO_QUICK) { asked = null; act.send() }
         }
-        // Green is only for what goes to parents.
-        MaterialTheme(MaterialTheme.colorScheme.copy(primary = RegisterColors.Green), MaterialTheme.shapes, MaterialTheme.typography) {
-            if (current && !yes) SecondaryButton(text, tap, Modifier.fillMaxWidth(), !state.busy)
-            else PrimaryButton(text, tap, Modifier.fillMaxWidth(), enabled = state.parents > 0, loading = state.busy)
-        }
+        if (current && !yes) SecondaryButton(text, tap, Modifier.fillMaxWidth(), !state.busy)
+        else PrimaryButton(text, tap, Modifier.fillMaxWidth(), enabled = state.parents > 0, loading = state.busy)
         Note(
             stringResource(
                 when {

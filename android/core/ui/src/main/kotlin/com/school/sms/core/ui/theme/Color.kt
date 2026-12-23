@@ -5,8 +5,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 /**
- * The attendance-register look Hammad approved (ui-design-spec.md): blue ink for school work, green only for what goes to
- * parents, ruled white paper with a red margin line. There is one light scheme; the mockups have no dark version.
+ * The attendance-register look Hammad approved (ui-design-spec.md): blue for headers and actions, green for what is done or agreed,
+ * ruled white paper with a red margin line. There is one light scheme; the mockups have no dark version.
  */
 object RegisterColors {
     val Blue = Color(0xFF2A3F9D)
