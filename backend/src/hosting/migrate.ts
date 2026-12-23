@@ -17,12 +17,14 @@ export function readMigrations(dir: string): MigrationFile[] {
 const LOCK = 7_301_944;
 const hasTable = async (db: Sql, name: string) => (await db.query('SELECT to_regclass($1) IS NOT NULL AS there', [`public.${name}`])).rows[0].there as boolean;
 
-/**
- * Runs the files that did not run yet, each in a transaction together with its line in schema_migrations. Needs one connection of the
- * database owner in session mode, because the lock that keeps two starting servers apart belongs to the connection.
- */
-export async function migrate(db: Sql, files: MigrationFile[], log: (line: string) => void): Promise<number> {
+/** Keeps two starting servers apart. The lock belongs to the connection, so this needs one in session mode, kept open until the end. */
+export async function alone<T>(db: Sql, work: () => Promise<T>): Promise<T> {
   await db.query('SELECT pg_advisory_lock($1)', [LOCK]);
+  try { return await work(); } finally { await db.query('SELECT pg_advisory_unlock($1)', [LOCK]).catch(() => undefined); }
+}
+
+/** Runs the files that did not run yet, each in a transaction together with its line in schema_migrations. As the owner, inside alone(). */
+export async function migrate(db: Sql, files: MigrationFile[], log: (line: string) => void): Promise<number> {
   try {
     if (!(await hasTable(db, 'schema_migrations'))) {
       if (await hasTable(db, 'schools')) throw new Error('The database already has tables, but no list of the migration files that ran. It was set up by hand; see docs/deploy/render.md, "A database that was set up by hand".');
@@ -57,7 +59,7 @@ export async function migrate(db: Sql, files: MigrationFile[], log: (line: strin
   } catch (e) {
     await db.query('ROLLBACK').catch(() => undefined);
     throw e;
-  } finally { await db.query('SELECT pg_advisory_unlock($1)', [LOCK]); }
+  }
 }
 
 /** Run as app_api: the files this version brings that the database has not seen. A database without the list is one set up by hand. */

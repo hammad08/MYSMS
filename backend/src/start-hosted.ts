@@ -7,9 +7,9 @@ import 'reflect-metadata';
 import { join } from 'path';
 import { NestFactory } from '@nestjs/core';
 import { Client } from 'pg';
-import { loadConfig } from './common/config/config';
+import { AppConfig, loadConfig } from './common/config/config';
 import { HostedEnvError, HostedPlan, planHosted } from './hosting/hosted-env';
-import { migrate, pendingMigrations, readMigrations, setAppPassword } from './hosting/migrate';
+import { alone, migrate, MigrationFile, pendingMigrations, readMigrations, setAppPassword } from './hosting/migrate';
 import { checkSigningKeys, ensurePrivateBucket } from './hosting/supabase-check';
 
 const ROOT = join(__dirname, '..');
@@ -33,26 +33,29 @@ async function setUp(plan: HostedPlan, ownerUrl: string): Promise<void> {
   const cfg = loadConfig(process.env);
   const files = readMigrations(join(ROOT, 'db', 'migrations'));
   if (cfg.jwt.jwksUrl) await checkSigningKeys(cfg.jwt.jwksUrl);
-  const bucket = await ensurePrivateBucket(cfg.supabase.url, cfg.supabase.serviceKey, cfg.supabase.pdfBucket);
-  say(bucket === 'made' ? 'Storage for PDFs made.' : 'Storage for PDFs is there.');
-
   let owner: Client;
   try { owner = await connect(ownerUrl); }
   catch (e) { throw new Error(`The database could not be opened as its owner: ${(e as Error).message}. Check SETUP_DB_PASSWORD and SUPABASE_DB_HOST`); }
-  let schools: { id: string; name: string; gate: boolean }[];
-  try {
-    const n = await migrate(owner, files, say);
-    say(n ? `Database: ${n} files done.` : 'Database is up to date.');
-    if (n === files.length || !(await opens(cfg.db.url))) {
-      await setAppPassword(owner, decodeURIComponent(new URL(cfg.db.url).password));
-      let ok = false;
-      // The pooler may need a moment to notice, and shuts the door for a while after many failed tries.
-      for (const s of [2, 10, 20, 30]) { await pause(s * 1000); if ((ok = await opens(cfg.db.url))) break; }
-      if (!ok) await using(cfg.db.url, async () => undefined); // throws the reason
-      say('The server has its own, limited access to the database.');
-    }
-    schools = (await owner.query(`SELECT s.id, s.name, EXISTS (SELECT 1 FROM staff_profiles p WHERE p.school_id = s.id AND p.role = 'gate') AS gate FROM schools s WHERE s.deleted_at IS NULL`)).rows;
-  } finally { await owner.end().catch(() => undefined); }
+  try { await alone(owner, () => setUpAlone(plan, cfg, files, owner)); } finally { await owner.end().catch(() => undefined); }
+  say('Setup is finished. Now delete SETUP_DB_PASSWORD and SETUP_ADMIN_PASSWORD from the server\'s environment: it does not need them any more.');
+}
+
+/** Everything that must not happen twice when two servers start together. */
+async function setUpAlone(plan: HostedPlan, cfg: AppConfig, files: MigrationFile[], owner: Client): Promise<void> {
+  const bucket = await ensurePrivateBucket(cfg.supabase.url, cfg.supabase.serviceKey, cfg.supabase.pdfBucket);
+  say(bucket === 'made' ? 'Storage for PDFs made.' : 'Storage for PDFs is there.');
+
+  const n = await migrate(owner, files, say);
+  say(n ? `Database: ${n} files done.` : 'Database is up to date.');
+  if (n === files.length || !(await opens(cfg.db.url))) {
+    await setAppPassword(owner, decodeURIComponent(new URL(cfg.db.url).password));
+    let ok = false;
+    // The pooler may need a moment to notice, and shuts the door for a while after many failed tries.
+    for (const s of [2, 10, 20, 30]) { await pause(s * 1000); if ((ok = await opens(cfg.db.url))) break; }
+    if (!ok) await using(cfg.db.url, async () => undefined); // throws the reason
+    say('The server has its own, limited access to the database.');
+  }
+  const schools: { id: string; name: string; gate: boolean }[] = (await owner.query(`SELECT s.id, s.name, EXISTS (SELECT 1 FROM staff_profiles p WHERE p.school_id = s.id AND p.role = 'gate') AS gate FROM schools s WHERE s.deleted_at IS NULL`)).rows;
 
   if (!schools.length && plan.schoolNeeds.length) throw new Error(`There is no school yet, and to make it these are missing: ${plan.schoolNeeds.join(', ')}`);
   const wanted = plan.school;
@@ -68,9 +71,12 @@ async function setUp(plan: HostedPlan, ownerUrl: string): Promise<void> {
       const service = app.get(SchoolsService);
       if (needsGate) { await service.addGate(same!.id, wanted.gate!, { id: null, role: 'system', name: 'server setup' }); say('Gate phone account made.'); }
       else { await runCreateSchool(wanted, { schools: service, normalizePhone, log: () => undefined }); say(`First school and its admin made${wanted.gate ? ', and the gate phone account' : ''}. You can sign in to the app.`); }
+    } catch (e) {
+      // Left over from a start that broke off, or an address already used in this project. Without a hint no later start would get past it.
+      if (/email already exists/i.test((e as Error).message)) throw new Error(`Supabase already has an account with the email in ${needsGate ? 'SETUP_GATE_EMAIL' : 'SETUP_ADMIN_EMAIL or SETUP_GATE_EMAIL'}. Delete that user in Supabase, Authentication, Users, or use another email`);
+      throw e;
     } finally { await app.close(); }
   } else say('There is a school already; none was made.');
-  say('Setup is finished. Now delete SETUP_DB_PASSWORD and SETUP_ADMIN_PASSWORD from the server\'s environment: it does not need them any more.');
 }
 
 async function start() {
