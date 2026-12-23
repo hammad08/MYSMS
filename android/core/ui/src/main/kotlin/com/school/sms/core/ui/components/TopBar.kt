@@ -2,6 +2,10 @@ package com.school.sms.core.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -53,6 +57,8 @@ fun SchoolTopAppBar(
             if (subtitle == null) TopAppBarDefaults.TopAppBarExpandedHeight
             else (if (locales[0].language == "ur") 100.dp else TopAppBarDefaults.TopAppBarExpandedHeight) * fontScale.coerceAtLeast(1f)
         },
+        // On a phone on its side, the camera hole must not cover the back arrow.
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.primary,
             titleContentColor = MaterialTheme.colorScheme.onPrimary,

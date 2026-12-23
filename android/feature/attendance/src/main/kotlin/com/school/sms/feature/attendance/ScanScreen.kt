@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -73,7 +75,10 @@ internal fun ScanScreen(state: MarkUiState, camera: CardCamera, onCard: (String)
     BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         if (maxWidth > maxHeight) Row {
             Scanner(state, open.size, camera, onCard, onDone, Modifier.weight(1f).fillMaxHeight().background(Night).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)))
-            NotScanned(open, !state.dayOff, onPresent, onDone, Modifier.weight(1f).fillMaxHeight().background(RegisterColors.Ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Top)))
+            Column(Modifier.weight(1f)) {
+                Spacer(Modifier.fillMaxWidth().background(Night).windowInsetsTopHeight(WindowInsets.safeDrawing)) // the clock and battery are white
+                NotScanned(open, !state.dayOff, onPresent, onDone, Modifier.weight(1f).background(RegisterColors.Ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End)))
+            }
         } else Column {
             Scanner(state, open.size, camera, onCard, onDone, Modifier.fillMaxWidth().weight(1.2f).background(Night).statusBarsPadding())
             NotScanned(open, !state.dayOff, onPresent, onDone, Modifier.fillMaxWidth().weight(1f))

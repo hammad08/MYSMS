@@ -293,6 +293,31 @@ class ScreensTest {
         picture("attendance-en")
     }
 
+    /** Every scanned child was late, or nobody was scanned: who has no card is absent all the same, and the screen says so. */
+    @Test fun afterScanningTheHintSaysWhoIsAbsent() {
+        val hint = "Not scanned means absent. Check them, then save."
+        val all = marking().rows
+        show("en") {
+            Mark(marking().copy(rows = all.mapIndexed { i, r -> if (i < 3) r.copy(child = r.child.copy(known = null), choice = LATE) else r.copy(choice = ABSENT, open = true) }))
+        }
+        compose.onNodeWithText(hint).assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    @Test fun markSideways() {
+        show("en") { Mark(marking()) }
+        for (name in children.take(4)) compose.onNodeWithText(name).assertIsDisplayed()
+        for (text in listOf("Everyone is present unless you mark them.", "Scan cards", "Not saved yet", "Save attendance")) compose.onNodeWithText(text).assertIsDisplayed()
+        picture("attendance-side-en")
+    }
+
+    @Config(qualifiers = "w640dp-h360dp-land-xhdpi", fontScale = 1.3f)
+    @Test fun markSidewaysSmallUrdu() {
+        show("ur") { Mark(marking()) }
+        compose.onNodeWithText("حاضری محفوظ کریں").assertIsDisplayed()
+        picture("attendance-side-small-ur")
+    }
+
     @Test fun markByHandUrdu() {
         show("ur") { Mark(marking().copy(save = SaveState.OnPhone("2026-12-21T03:12:00Z"), touched = false)) }
         compose.onNodeWithText("محفوظ").assertIsDisplayed()

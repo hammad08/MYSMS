@@ -4,23 +4,33 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -107,24 +117,27 @@ fun MarkScreen(
             },
         )
         when {
-            state.rows.isNotEmpty() -> {
-                Row(
-                    Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val scanned = state.rows.any { it.child.known?.status == AttendanceStatus.PRESENT || it.child.waiting?.token != null } && state.rows.any { it.open }
-                    Text(
-                        if (state.dayPassed) stringResource(R.string.att_day_passed, SchoolTime.shortDate(state.date, locale))
-                        else stringResource(if (state.dayOff) R.string.att_day_off else if (scanned) R.string.att_hint_scanned else R.string.att_hint),
-                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (state.canScan && !state.dayOff) SecondaryButton(stringResource(R.string.att_scan), { onScan(true) }, enabled = !state.busy)
+            state.rows.isNotEmpty() -> BoxWithConstraints(Modifier.weight(1f)) {
+                val save = { afterReason = {}; onSave(null) {} }
+                if (maxWidth > maxHeight * WIDE) Row(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+                    Children(state, onMark, Modifier.weight(1f).fillMaxHeight())
+                    VerticalDivider(color = RegisterColors.Rule)
+                    // The totals scroll when letters are large; the button always stays.
+                    Column(Modifier.width(280.dp).fillMaxHeight()) {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            Hint(state, onScan)
+                            Totals(state, perLine = 2, Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp))
+                        }
+                        Save(state, save)
+                    }
+                } else Column {
+                    Hint(state, onScan)
+                    HorizontalDivider(color = RegisterColors.Rule)
+                    Children(state, onMark, Modifier.weight(1f))
+                    HorizontalDivider(color = RegisterColors.Rule)
+                    Totals(state, perLine = 4, Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp))
+                    Save(state, save)
                 }
-                HorizontalDivider(color = RegisterColors.Rule)
-                LazyColumn(Modifier.weight(1f).marginLine(47.dp)) {
-                    items(state.rows, key = { it.child.studentId }) { ChildRow(it, !state.dayOff, onMark) }
-                }
-                Footer(state) { afterReason = {}; onSave(null) {} }
             }
             state.loading -> LoadingState(Modifier.weight(1f))
             state.empty != null -> EmptyState(stringResource(R.string.att_title), messageText(state.empty), Modifier.weight(1f))
@@ -143,6 +156,34 @@ fun MarkScreen(
     }
     if (state.askReasonFor > 0) ReasonPanel(state.askReasonFor, { onSave(it, afterReason) }, onCancelReason)
 }
+
+/** How much wider than high the space below the header must be for the totals to stand beside the list: a phone on its side. */
+private const val WIDE = 1.2f
+
+@Composable
+private fun Hint(state: MarkUiState, onScan: (Boolean) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    Row(
+        Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val text = when {
+            state.dayPassed -> stringResource(R.string.att_day_passed, SchoolTime.shortDate(state.date, locale))
+            state.dayOff -> stringResource(R.string.att_day_off)
+            // Nobody marked them, and still they are shown as absent: because cards were scanned.
+            state.rows.any { it.open && it.choice == AttendanceStatus.ABSENT } -> stringResource(R.string.att_hint_scanned)
+            else -> stringResource(R.string.att_hint)
+        }
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        if (state.canScan && !state.dayOff) SecondaryButton(stringResource(R.string.att_scan), { onScan(true) }, enabled = !state.busy)
+    }
+}
+
+@Composable
+private fun Children(state: MarkUiState, onMark: (String, AttendanceStatus) -> Unit, modifier: Modifier) =
+    LazyColumn(modifier.marginLine(47.dp)) {
+        items(state.rows, key = { it.child.studentId }) { ChildRow(it, !state.dayOff, onMark) }
+    }
 
 @Composable
 private fun ChildRow(row: MarkRow, enabled: Boolean, onMark: (String, AttendanceStatus) -> Unit) {
@@ -176,12 +217,10 @@ private fun ChildRow(row: MarkRow, enabled: Boolean, onMark: (String, Attendance
 }
 
 @Composable
-private fun Footer(state: MarkUiState, onSave: () -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
-    HorizontalDivider(color = RegisterColors.Rule)
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Totals(state: MarkUiState, perLine: Int, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
+    AttendanceStatus.entries.chunked(perLine).forEach { line ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            AttendanceStatus.entries.forEach { status ->
+            line.forEach { status ->
                 val look = look(status)
                 Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(state.rows.count { it.choice == status && !it.joinedLater }.toString(), Modifier.alignByBaseline(), color = look.color, style = MaterialTheme.typography.headlineMedium)
@@ -189,6 +228,13 @@ private fun Footer(state: MarkUiState, onSave: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Save(state: MarkUiState, onSave: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val saved = state.save !is SaveState.NotSaved
         val text = when (val s = state.save) {
             SaveState.NotSaved -> stringResource(state.message ?: R.string.att_not_saved)
