@@ -54,7 +54,7 @@ import com.school.sms.core.ui.page.Hint
 import com.school.sms.core.ui.page.Problem
 import com.school.sms.core.ui.theme.RegisterColors
 
-class StudentsActions(val search: (String) -> Unit, val choose: (Section?) -> Unit, val more: () -> Unit, val open: (String) -> Unit, val add: () -> Unit, val retry: () -> Unit)
+class StudentsActions(val search: (String) -> Unit, val choose: (Section?) -> Unit, val more: () -> Unit, val open: (String) -> Unit, val add: () -> Unit, val retry: () -> Unit, val fromExcel: () -> Unit = {})
 
 private val Section.label get() = sectionLabel(className, name)
 
@@ -102,7 +102,10 @@ fun StudentsScreen(state: StudentsState, admin: Boolean, act: StudentsActions, o
             }
             if (admin) {
                 HorizontalDivider(color = RegisterColors.Rule)
-                Column(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp)) { PrimaryButton(stringResource(R.string.student_add), act.add, Modifier.fillMaxWidth()) }
+                Row(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                    SecondaryButton(stringResource(R.string.import_short), act.fromExcel, Modifier.heightIn(min = 54.dp))
+                    PrimaryButton(stringResource(R.string.student_add), act.add, Modifier.weight(1f))
+                }
             }
         }
     }

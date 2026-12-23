@@ -78,6 +78,7 @@
     <string name="log_student_opt_in">واٹس ایپ کی اجازت بدلی</string>
     <string name="log_student_restore">طالب علم کو بحال کیا</string>
     <string name="log_student_update">طالب علم کی تفصیلات بدلیں</string>
+    <string name="log_students_import">ایکسل سے طلبہ شامل کیے</string>
     <string name="log_subject_create">مضمون شامل کیا</string>
     <string name="log_subject_delete">مضمون حذف کیا</string>
     <string name="log_subject_update">مضمون کا نام بدلا</string>
