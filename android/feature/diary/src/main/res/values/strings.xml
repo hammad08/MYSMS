@@ -24,6 +24,7 @@
     <string name="diary_remove_text_sent">It is taken out of this day’s diary. Parents who already have the diary keep the old one.</string>
     <string name="diary_unsaved_text">What you wrote for %1$s will be lost.</string>
     <string name="diary_theirs">Someone else saved this just now. Saving yours replaces it:</string>
+    <string name="diary_gone">Someone else removed this homework just now. Saving puts it back.</string>
     <string name="diary_changed_same">Someone else changed this homework just now. Look at it, then save again.</string>
     <string name="diary_changed">Someone else is changing this diary right now. Try again in a moment.</string>
     <string name="diary_only_line_sent">Parents already have this diary, so one homework must stay in it. Change the text instead.</string>

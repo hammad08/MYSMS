@@ -43,6 +43,8 @@ import com.school.sms.feature.diary.DiaryScreen
 import com.school.sms.feature.diary.DiaryState
 import com.school.sms.feature.diary.Draft
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -181,6 +183,23 @@ class DiaryScreensTest {
         assertEquals(emptyList<Any?>(), log)
         compose.onAllNodesWithText("Remove this homework").onLast().performClick()
         assertEquals(listOf<Any?>("remove"), log)
+    }
+
+    @Test fun `system back waits for the answer while sending`() {
+        show("en", written.copy(busy = true))
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertFalse(compose.activity.isFinishing)
+        state = state.copy(busy = false)
+        compose.waitForIdle()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        assertTrue(compose.activity.isFinishing)
+    }
+
+    @Test fun `homework removed by someone else is said to be gone`() {
+        show("en", written.copy(draft = Draft("Islamiat", "Islamiat", "Learn the dua.", from = DiaryLine("Islamiat", "Islamiat", "Learn", null, null))))
+        compose.onNodeWithText("Someone else removed this homework just now. Saving puts it back.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Remove this homework").assertDoesNotExist()
     }
 
     @Test fun `another day and another class`() {

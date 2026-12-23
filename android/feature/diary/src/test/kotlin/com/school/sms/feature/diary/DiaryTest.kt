@@ -119,7 +119,6 @@ class DiaryTest {
         coEvery { auth.getMe() } returns admin
         coEvery { sections.listSections(any(), any(), any()) } returns page(listOf(Section("5a", "5", "Class 5", "A", 3))).let { (d, p) -> SectionPage(d, p) }
         coEvery { diary.listDiary(any(), any(), any(), any(), any(), any()) } answers { listOfNotNull(stored).let { DiaryEntryPage(it, Pagination(1, 20, it.size, 1)) } }
-        coEvery { diary.getDiary("d") } answers { stored!! }
         coEvery { diary.createDiary(any()) } answers { if (stored != null) throw refusal(409, "conflict"); entry(1, null, *read(firstArg<DiaryCreate>().lines)).also { stored = it } }
         coEvery { diary.updateDiary("d", any()) } answers {
             val patch = secondArg<DiaryPatch>()
@@ -201,6 +200,21 @@ class DiaryTest {
         assertEquals("Mine", stored!!.lines.single().homework)
     }
 
+    @Test fun `homework that someone else removed is said to be gone, and put back only by a second save`() = runTest {
+        stored = entry(1, null, line("ma", "Old"), line("en", "Write"))
+        val model = opened()
+        model.write(line("ma", "Old").draft().copy(homework = "Mine"))
+        assertFalse(model.state.value.gone)
+        stored = entry(2, null, line("en", "Write"))
+        model.save()
+        advanceUntilIdle()
+        assertTrue(model.state.value.gone)
+        assertEquals(listOf("en"), stored!!.lines.map { it.subjectId })
+        model.save()
+        advanceUntilIdle()
+        assertEquals(setOf("en", "ma"), stored!!.lines.map { it.subjectId }.toSet())
+    }
+
     @Test fun `a save whose answer was lost is not done twice`() = runTest {
         val model = opened()
         coEvery { diary.createDiary(any()) } answers { stored = entry(1, null, *read(firstArg<DiaryCreate>().lines)); throw IOException() }
@@ -236,12 +250,12 @@ class DiaryTest {
 
     @Test fun `only the diary on the screen is sent`() = runTest {
         stored = entry(1, null, line("ma", "Old"))
-        coEvery { diary.sendDiary("d", DiarySendRequest()) } returns SendAccepted("b", 2, 1, 0)
+        coEvery { diary.sendDiary("d", any()) } answers { if (secondArg<DiarySendRequest>().version != stored!!.version) throw refusal(409, "conflict"); SendAccepted("b", 2, 1, 0) }
         val model = opened()
         stored = entry(2, null, line("ma", "New"))
         model.send()
         advanceUntilIdle()
-        coVerify(exactly = 0) { diary.sendDiary(any(), any()) }
+        assertNull(model.state.value.sent)
         assertEquals(R.string.diary_changed_before_send, model.state.value.message)
         assertEquals("New", model.state.value.entry!!.lines.single().homework)
         model.send()

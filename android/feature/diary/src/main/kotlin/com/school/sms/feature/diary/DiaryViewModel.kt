@@ -75,6 +75,9 @@ data class DiaryState(
 
     /** Somebody else saved the subject that is being written here. */
     val theirs: DiaryLine? get() = draft?.let { d -> entry.line(d.subjectId).takeIf { it != d.from } }
+
+    /** Somebody else took out the homework that is being changed here. */
+    val gone get() = draft?.from != null && entry.line(draft.subjectId) == null
 }
 
 internal fun DiaryEntry?.line(subjectId: String) = this?.lines?.find { it.subjectId == subjectId }
@@ -237,18 +240,13 @@ class DiaryViewModel @Inject constructor(
         val shown = _state.value.entry ?: return
         if (_state.value.draft != null) return
         act {
-            val r = apiCall {
-                val now = diary.getDiary(shown.id)
-                if (now.version != shown.version) now to null else now to diary.sendDiary(shown.id, DiarySendRequest())
-            }
-            _state.update {
-                when (r) {
-                    is ApiResult.Failure -> it.copy(message = whyNotSent(r.error))
-                    is ApiResult.Success -> {
-                        val (now, sent) = r.value
-                        if (sent == null) it.copy(entry = now, message = R.string.diary_changed_before_send)
-                        else it.copy(entry = if (sent.queued + sent.duplicates > 0) now.copy(lastSentVersion = now.version) else now, sent = sent)
-                    }
+            when (val r = apiCall { diary.sendDiary(shown.id, DiarySendRequest(version = shown.version)) }) {
+                is ApiResult.Success -> _state.update { it.copy(entry = if (r.value.queued + r.value.duplicates > 0) shown.copy(lastSentVersion = shown.version) else shown, sent = r.value) }
+                is ApiResult.Failure -> {
+                    val e = r.error
+                    // Changed or deleted by someone else: show what is there now.
+                    val now = if (e is ApiFailure.Refused && (e.status == 409 || e.status == 404)) apiCall { find(_state.value.section!!, _state.value.date) } else null
+                    _state.update { it.copy(entry = if (now is ApiResult.Success) now.value else it.entry, message = whyNotSent(e)) }
                 }
             }
         }

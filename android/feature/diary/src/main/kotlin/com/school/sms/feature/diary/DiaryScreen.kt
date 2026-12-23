@@ -100,7 +100,8 @@ fun DiaryScreen(state: DiaryState, act: DiaryActions, onBack: () -> Unit) {
     /** What the person wanted to do when asked about the homework that is not saved. */
     var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
     fun leave(next: () -> Unit) { if (state.busy) return else if (state.draft?.changed == true) leaving = next else next() }
-    BackHandler(state.draft != null) { leave { act.write(null) } }
+    // While something is saved or sent the screen stays, so that its answer is seen.
+    BackHandler(state.draft != null || state.busy) { leave { act.write(null) } }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         SchoolTopAppBar(
@@ -214,6 +215,9 @@ private fun Editor(state: DiaryState, d: Draft, act: DiaryActions, leave: (() ->
                 }
             }
         }
+        if (state.gone) Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = RegisterColors.LightAmber, contentColor = RegisterColors.Amber) {
+            Text(stringResource(R.string.diary_gone), Modifier.padding(12.dp), style = MaterialTheme.typography.titleSmall)
+        }
         ProvideTextStyle(LocalTextStyle.current.ownDirection()) {
             val words = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
             SchoolTextField(d.homework, { act.write(d.copy(homework = it.take(HOMEWORK))) }, stringResource(R.string.diary_homework), Modifier.focusRequester(focus), enabled = !state.busy, singleLine = false, keyboardOptions = words)
@@ -222,7 +226,7 @@ private fun Editor(state: DiaryState, d: Draft, act: DiaryActions, leave: (() ->
         SecondaryButton(d.deadline?.let { stringResource(R.string.diary_hand_in, SchoolTime.shortDate(it, locale)) } ?: stringResource(R.string.diary_hand_in_none), { picking = true }, Modifier.fillMaxWidth(), !state.busy)
         Problem(state.message)
         PrimaryButton(stringResource(R.string.diary_save, d.subject), act.save, Modifier.fillMaxWidth(), enabled = d.homework.isNotBlank() && d.changed, loading = state.busy)
-        if (d.from != null) DangerButton(stringResource(R.string.diary_remove), { removing = true }, Modifier.fillMaxWidth(), !state.busy)
+        if (d.from != null && !state.gone) DangerButton(stringResource(R.string.diary_remove), { removing = true }, Modifier.fillMaxWidth(), !state.busy)
         CancelButton { leave { act.write(null) } }
     }
     HorizontalDivider(color = RegisterColors.Rule)

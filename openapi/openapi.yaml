@@ -9822,8 +9822,12 @@ components:
           items:
             type: string
             format: uuid
+        version:
+          type: integer
+          minimum: 1
+          description: The version the sender has read; 409 and nothing is sent if the diary has changed since.
       additionalProperties: false
-      description: 'Omit for all eligible students of the section. Teacher: own sections only.'
+      description: 'Omit student_ids for all eligible students of the section. Teacher: own sections only.'
     ResultSendPreviewRequest:
       type: object
       properties:

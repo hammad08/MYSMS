@@ -31,7 +31,10 @@ export class DiarySendingService {
   /** The diary page names no child, so one file per language serves the whole section. It is drawn between two transactions, as for results. */
   async send(id: string, q: DiarySendDto) {
     const first = await this.tx.run(async (db) => {
-      const plan = await this.plan(db, await this.diary.load(db, id), q);
+      const read = await this.diary.load(db, id);
+      // Checked once: the second transaction below refuses any version but this one.
+      if (q.version !== undefined && q.version !== read.version) throw ApiError.conflict('The diary was changed since you read it. Nothing was sent. Read it and send again');
+      const plan = await this.plan(db, read, q);
       return { ...plan, lines: await this.diary.lines(db, plan.entry), sec: plan.people[0] };
     });
     const refs = new Map<Lang, string>(), date = fromDb(first.entry.date);
