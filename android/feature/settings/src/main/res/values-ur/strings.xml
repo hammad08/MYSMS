@@ -53,9 +53,9 @@
     <string name="log_other">کچھ تبدیل کیا</string>
     <string name="log_pass_mark">پاس نمبر بدلے</string>
     <string name="log_reason">وجہ: %1$s</string>
-    <string name="log_results_publish">نتائج جاری کیے</string>
+    <string name="log_results_publish">نمبر بند کیے</string>
     <string name="log_results_send">والدین کو نتائج بھیجے</string>
-    <string name="log_results_unpublish">نتائج واپس لیے</string>
+    <string name="log_results_unpublish">نمبر کھولے</string>
     <string name="log_safe">اس ریکارڈ کو کوئی بدل یا حذف نہیں کر سکتا۔</string>
     <string name="log_school_create">سکول بنایا</string>
     <string name="log_school_update">سکول کا نام یا زبان بدلی</string>
@@ -216,4 +216,5 @@
         <item quantity="one">%1$d استاد</item>
         <item quantity="other">%1$d اساتذہ</item>
     </plurals>
+    <string name="log_term">ٹرم %1$d</string>
 </resources>

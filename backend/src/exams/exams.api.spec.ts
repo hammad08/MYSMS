@@ -135,6 +135,7 @@ describe('marks entry', () => {
     await call.patch('admin', '/exams/marks', { ...body, entry: cell(2, FA.csMaths, '72') });
     const upd = (await auditRows('marks.update')).pop();
     expect(upd.before.obtained).toBe('71.25'); expect(upd.after.obtained).toBe('72.00'); expect(upd.entity_id).toBe(row1.id);
+    expect(upd.after).toMatchObject({ section_label: expect.stringMatching(/ A$/), subject_name: expect.any(String), term_no: 1 }); // names for the activity log
     expect((await liveMarks(1)).filter((m) => m.enrollment_id === FA.students[2].enrollmentId)).toHaveLength(1);
   });
 
@@ -265,7 +266,7 @@ describe('publish, lock and versions', () => {
     expect(g.status).toBe(409); expect(g.body.error.code).toBe('locked');
     expect((await call.get('admin', '/grading')).body.frozen).toBe(true);
     expect((await call.put('admin', '/grading', { pass_mark: 33, bands: (await call.get('admin', '/grading')).body.bands })).body.error.code).toBe('locked');
-    expect((await auditRows('results.publish'))).toHaveLength(1);
+    expect((await auditRows('results.publish'))).toEqual([expect.objectContaining({ after: expect.objectContaining({ section_label: expect.stringMatching(/ A$/) }) })]);
   });
 
   it('unpublish needs a reason, is audited, keeps the old version and opens a new one; the corrected result is version 2', async () => {

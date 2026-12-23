@@ -121,4 +121,8 @@
         <item quantity="one">آپ کے درج کیے باقی %1$d نمبر محفوظ ہیں۔</item>
         <item quantity="other">آپ کے درج کیے باقی %1$d نمبر محفوظ ہیں۔</item>
     </plurals>
+    <string name="grade_limits_above">کوئی گریڈ 100 سے اوپر شروع نہیں ہو سکتا۔</string>
+    <string name="grade_replace_title">اپنی گریڈ کی حدیں بدل دیں؟</string>
+    <string name="grade_replace_text">آپ کے اسکول کی اپنی حدیں %1$d%% پاس نمبر کے لیے ہیں۔ دوسرے پاس نمبر کے ساتھ معیاری حدیں لگ جائیں گی اور آپ کی حدیں باقی نہیں رہیں گی۔</string>
+    <string name="grade_replace_do">معیاری حدیں لگائیں</string>
 </resources>

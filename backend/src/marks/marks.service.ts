@@ -101,6 +101,8 @@ export class MarksService {
       const live = new Map(existing.map((m) => [cellKey(m.enrollmentId, m.classSubjectId), m]));
       const rejected: Rejected[] = [];
       let saved = 0;
+      const label = `${sec.className} ${sec.sectionName}`; // for the people who read the activity log; the child is not named there
+      const noted = (m: Parameters<typeof snap>[0]) => ({ ...snap(m), section_label: label, subject_name: subjectOf.get(m.classSubjectId)?.name });
       const reject = (e: MarkEntryDto, code: string, message: string) => rejected.push({ enrollment_id: e.enrollment_id, class_subject_id: e.class_subject_id, code, message });
 
       for (const e of entries) {
@@ -116,7 +118,7 @@ export class MarksService {
             if (stale) { reject(e, 'stale', stale); continue; }
             await db.mark.update({ where: { id: cur.id }, data: { deletedAt: new Date(), updatedBy: this.auth.userId, updatedByName: this.name() } });
             live.delete(key);
-            await this.audit.log('marks.clear', 'mark', cur.id, { before: snap(cur) });
+            await this.audit.log('marks.clear', 'mark', cur.id, { before: noted(cur) });
           }
           saved += 1; continue;
         }
@@ -141,12 +143,12 @@ export class MarksService {
           if (stale) { reject(e, 'stale', stale); continue; }
           const row = await db.mark.update({ where: { id: cur.id }, data: { obtained: f2(value), isAbsent: e.is_absent, updatedBy: this.auth.userId, updatedByName: this.name() } });
           live.set(key, row);
-          await this.audit.log('marks.update', 'mark', cur.id, { before: snap(cur), after: snap(row) });
+          await this.audit.log('marks.update', 'mark', cur.id, { before: noted(cur), after: noted(row) });
         } else {
           const row = await db.mark.create({ data: { schoolId: this.auth.schoolId!, enrollmentId: e.enrollment_id, classSubjectId: e.class_subject_id, termNo, obtained: f2(value), isAbsent: e.is_absent,
             enteredBy: this.auth.userId, enteredByName: this.name(), updatedBy: this.auth.userId, updatedByName: this.name() } });
           live.set(key, row);
-          await this.audit.log('marks.set', 'mark', row.id, { after: snap(row) });
+          await this.audit.log('marks.set', 'mark', row.id, { after: noted(row) });
         }
         saved += 1;
       }

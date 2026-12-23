@@ -184,7 +184,7 @@ private fun ClassTable(data: SectionResult, onStudent: (String) -> Unit, modifie
             val spoken = "${r.student.name} $result"
             TableLine(
                 scroll, Color.White, Modifier.clickable(onClick = open).clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick { open(); true } },
-                listOfNotNull(r.student.rollNo?.let { ltr("$it.") }, r.student.name).joinToString(" "),
+                r.student.name, r.student.rollNo,
             ) {
                 Value(result, wide, if (r.complete) tone(r.finalOutcome) else RegisterColors.Amber, true)
                 r.subjects.forEach { s -> Value(if (s.isAbsent) stringResource(R.string.marks_absent) else s.obtained?.let(::plain).orEmpty(), cell, if (s.passed == false) RegisterColors.Red else RegisterColors.Ink, s.passed == false) }
@@ -211,9 +211,12 @@ private fun Value(text: String, width: Dp, color: Color, bold: Boolean) =
 
 /** The name stays while the numbers move beside it; all lines share [scroll]. */
 @Composable
-private fun TableLine(scroll: ScrollState, ground: Color, modifier: Modifier, name: String, values: @Composable () -> Unit) {
+private fun TableLine(scroll: ScrollState, ground: Color, modifier: Modifier, name: String, roll: Int? = null, values: @Composable () -> Unit) {
     Row(modifier.fillMaxWidth().background(ground).height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(136.dp).heightIn(min = 48.dp).padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), Alignment.CenterStart) { Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium) }
+        Row(Modifier.width(136.dp).heightIn(min = 48.dp).padding(start = 12.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            if (roll != null) Text("$roll", color = RegisterColors.Quiet, style = MaterialTheme.typography.labelMedium)
+            Text(name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+        }
         Box(Modifier.width(1.5.dp).fillMaxHeight().background(RegisterColors.MarginLine))
         Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) { values() }
     }
@@ -286,7 +289,7 @@ private fun AllTermsTable(r: StudentResult) {
     if (out.none { it == null }) Hint(stringResource(R.string.result_terms_out_of, out[0]!!, out[1]!!, out[2]!!), Modifier.padding(16.dp))
 }
 
-/** Fills the width; with large letters or a small phone it can be moved sideways instead of breaking its numbers. */
+/** Fills the width; with large letters or a small phone the numbers move sideways beside the subject instead of breaking. */
 @Composable
 private fun Table(heads: List<String>, widths: List<Int>, rows: List<Entry>) = BoxWithConstraints(Modifier.fillMaxWidth()) {
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
@@ -295,14 +298,17 @@ private fun Table(heads: List<String>, widths: List<Int>, rows: List<Entry>) = B
     val spare = (maxWidth - needed).coerceAtLeast(0.dp)
     val name = 120.dp * scale + spare / 3
     val more = spare * 2 / 3 / widths.size
-    Column(Modifier.horizontalScroll(rememberScrollState())) {
+    val scroll = rememberScrollState()
+    Column {
         @Composable
         fun line(first: String, cells: List<String>, ground: Color, color: Color, bold: Boolean, height: Dp) {
-            Row(Modifier.background(ground).heightIn(min = height).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(ground).heightIn(min = height).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
                 Text(first, Modifier.width(name).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall)
-                cells.forEachIndexed { i, c -> Text(c, Modifier.width(values[i] + more), color = color, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium) }
+                Row(Modifier.weight(1f).horizontalScroll(scroll), verticalAlignment = Alignment.CenterVertically) {
+                    cells.forEachIndexed { i, c -> Text(c, Modifier.width(values[i] + more), color = color, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium) }
+                }
             }
-            HorizontalDivider(Modifier.width(name + values.fold(0.dp) { a, w -> a + w } + more * widths.size), color = RegisterColors.Rule)
+            HorizontalDivider(color = RegisterColors.Rule)
         }
         line(stringResource(R.string.result_subject), heads, RegisterColors.Ground, RegisterColors.Ink, true, 44.dp)
         rows.forEach { line(it.name, it.values, if (it.total) RegisterColors.LightBlue else Color.White, if (it.failed) RegisterColors.Red else RegisterColors.Ink, it.total, 52.dp) }
