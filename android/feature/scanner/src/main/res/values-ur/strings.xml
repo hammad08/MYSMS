@@ -1,0 +1,5 @@
+<resources>
+    <string name="camera_needed">کارڈ سکین کرنے کے لیے ایپ کو کیمرہ چاہیے۔</string>
+    <string name="camera_settings">فون کی سیٹنگز کھولیں</string>
+    <string name="camera_failed">کیمرہ نہیں چلا۔ کیمرہ استعمال کرنے والی دوسری ایپس بند کر کے یہ سکرین دوبارہ کھولیں۔</string>
+</resources>

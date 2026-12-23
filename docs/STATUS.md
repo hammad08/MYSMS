@@ -1,4 +1,4 @@
-# Project status (22 Dec 2026, 19:25 PKT)
+# Project status (23 Dec 2026)
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
@@ -18,11 +18,13 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
 | SN1 | Send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one. |
 | SN3 | Diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server. |
+| QA1 | Access tests (`backend/test/security/`): every route called by the wrong school, teacher, gate phone and platform owner |
+| QA3 | End-to-end test (`backend/test/e2e/`): one school from setup to 30 results, STOP reply and retry, against a fake Meta server |
+| AN1 | Android API client (`android/core/network/`), generated from the contract, and `npm run demo`: the real API with a made-up school, used in place of a mock server |
+| AN2 | Android foundation: sign-in, encrypted storage, roles, Urdu, theme, and the attendance queue that uploads when the internet returns. Checked on an emulator (Android 17). From AN3 also the home screen |
 
 ## In review
-- QA1 access tests (`backend/test/security/`) and QA3 end-to-end test (`backend/test/e2e/`): every route called by the wrong school, teacher, gate phone and platform owner; one school from setup to 30 results, STOP reply and retry.
-- AN1 Android API client (`android/core/network/`), generated from the contract, and `npm run demo`: the real API with a made-up school, used in place of a mock server. The client was run against it from sign-in to sent results.
-- AN2 sign-in, encrypted storage, roles, Urdu, theme and the offline attendance queue; from AN3 the home screen; from AN5 marking by hand, waiting entries and children marked twice. Attendance is kept on the phone and uploaded when the internet returns; changing an entry the school already has needs internet and a reason. Tests draw the screens and run the app against the demo server, also with the connection cut. Not run on a phone or an emulator yet, so the camera, the Android Keystore and the background upload are unproven. The Urdu wording needs a reader.
+- AN5 attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries and children marked twice. Changing an entry the school already has needs internet and a reason. Checked on an emulator (Android 17) with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. The attendance reports are still to be built. The Urdu wording needs a reader.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
@@ -32,20 +34,20 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 ## Waiting on something
 - NA1 notice approval (after the pilot)
 - QA2 security fixes: the old findings are about the first build; review the current server again
-- **Android, the rest of AN3-AN10.** Next: scanning cards, also offline. A check on an emulator or a phone comes first.
+- **Android, the rest of AN3-AN10.** Next: school setup, students, then attendance reports.
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.
 2. Urdu messages: the term and PASS/FAIL words are sent in Urdu by default (ٹرم 1, کامیاب, ناکام); owner has not confirmed.
 3. CNIC: admins see it masked only; no reveal-once endpoint. Teacher account creation allows temporary password or invite, but the invite email is not actually sent yet (needs a real call in `src/auth`).
 4. Settled: every answer of the server is compared with `openapi.yaml` in `npm test` (`backend/test/security/`), and the differences found were fixed in the contract.
-5. Gate accounts are refused `/me`, `/auth/logout` and `/qr/public-key`, so a gate phone cannot check a signature while offline; the server checks every card when it syncs. Decide in the Android gate task whether to open `/qr/public-key` to it.
+5. Settled for the pilot: a phone without internet reads the card but does not check its signature. The server checks every card when the scan arrives; a false or replaced card is then refused and the child shows as not scanned. In class only children on the list are taken. The gate account is still refused `/me`, `/auth/logout` and `/qr/public-key`.
 6. Publishing or sending Term 3 also locks Terms 1 and 2, and Term 3 must be unpublished before them.
 7. A WhatsApp send whose answer is lost is no longer repeated (migration 0011). It shows as failed with `DELIVERY_UNKNOWN` until Meta's webhook corrects it or an admin retries that one message. The app screens must explain this code.
 8. Bad-signature webhook with invalid JSON returns 400 instead of 401 (body parser runs first).
 9. `create-school` does not seed the grading scheme; it is created on first use.
 10. Migration number 0004 is reserved and missing for now; the test harness allows gaps.
-11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, the Android app on a device, true multi-connection concurrency.
+11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, the Android app on a real phone, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
 13. `GET /messages/...` is admin only, so a teacher who sends a diary or notice sees the counts of the send but not the progress of each message.
 14. Settled with 4: `/messages` and `/messages/batches` are described as the server answers them (`Message`, `MessageBatchSummary`).

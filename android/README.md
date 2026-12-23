@@ -29,3 +29,12 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
   signs in to the real app as a teacher, an admin and the gate phone, and marks attendance while the connection is cut (port 3001 is
   a cable in the test).
 - The camera, the Android Keystore and real network changes still need an emulator or a phone.
+- Tests run on desktop Java. Android's regex engine is stricter, for example about an unescaped `}`.
+
+## Attendance on the phone
+
+- `AttendanceStore` keeps what was marked or scanned until the server has answered. The server's rules decide (`backend/src/attendance/README.md`).
+- A scan is sent at once when there is internet. After four seconds without an answer it is kept under the same id and sent later.
+- Without internet the signature of a card is not checked on the phone; the server does it when the scan arrives.
+- Scans alone never save a day. "Save attendance" does, also when every child was scanned (`days_to_save`).
+- After changing a table, raise the version of `SchoolDatabase` and add a migration: phones may hold attendance that is not uploaded.

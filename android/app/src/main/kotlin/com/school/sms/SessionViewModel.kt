@@ -10,8 +10,8 @@ import com.school.sms.core.network.api.Role
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.distinctUntilChangedBy
-import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -25,7 +25,8 @@ class SessionViewModel @Inject constructor(private val session: SessionStore, pr
     val waiting: StateFlow<Int> = attendance.waiting.map { rows -> rows.count { it.problem == null } }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     init {
-        viewModelScope.launch { session.state.filterIsInstance<SessionState.SignedIn>().distinctUntilChangedBy { it.me.id }.collect { attendance.resume() } }
+        // Signing in again after the sign-in ended counts too: the upload in the background has stopped then.
+        viewModelScope.launch { session.state.map { (it as? SessionState.SignedIn)?.me?.id }.distinctUntilChanged().filterNotNull().collect { attendance.resume() } }
     }
 
     fun signOut() {

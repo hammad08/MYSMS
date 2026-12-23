@@ -1,0 +1,5 @@
+<resources>
+    <string name="camera_needed">The app needs the camera to scan cards.</string>
+    <string name="camera_settings">Open phone settings</string>
+    <string name="camera_failed">The camera did not start. Close other apps that use it and open this screen again.</string>
+</resources>

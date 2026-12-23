@@ -6,6 +6,7 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.ProviderException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -30,6 +31,8 @@ internal class KeystoreSecretStore(context: Context) : SecretStore {
             String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
         } catch (_: GeneralSecurityException) { // the phone lost the key, for example after a restore: sign in again
             null
+        } catch (_: ProviderException) { // the keystore of the phone is damaged
+            null
         } catch (_: IllegalArgumentException) { // not something this class wrote
             null
         }
@@ -40,9 +43,23 @@ internal class KeystoreSecretStore(context: Context) : SecretStore {
             prefs.edit().remove(FIELD).apply()
             return
         }
+        val stored = encrypt(value) ?: run {
+            // A damaged key would fail at every sign-in. What it protected is unreadable anyway, so make a new one.
+            try { KeyStore.getInstance(PROVIDER).apply { load(null) }.deleteEntry(ALIAS) } catch (_: GeneralSecurityException) { }
+            encrypt(value)
+        }
+        // Without a working keystore the sign-in lasts until the app closes; it is never written down unprotected.
+        prefs.edit().apply { if (stored == null) remove(FIELD) else putString(FIELD, stored) }.apply()
+    }
+
+    private fun encrypt(value: String): String? = try {
         val cipher = Cipher.getInstance(CIPHER)
         cipher.init(Cipher.ENCRYPT_MODE, key())
-        prefs.edit().putString(FIELD, Base64.encodeToString(cipher.iv + cipher.doFinal(value.toByteArray()), Base64.NO_WRAP)).apply()
+        Base64.encodeToString(cipher.iv + cipher.doFinal(value.toByteArray()), Base64.NO_WRAP)
+    } catch (_: GeneralSecurityException) {
+        null
+    } catch (_: ProviderException) {
+        null
     }
 
     private fun key(): SecretKey {

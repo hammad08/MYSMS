@@ -11,6 +11,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -18,6 +19,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
 import com.school.sms.core.ui.SchoolTime
+import com.school.sms.nav.camera
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -85,7 +87,7 @@ class DemoAppTest {
     @Test fun `each person signs in to their own screen and out again`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         cable = Cable(3001, 3000)
-        for ((who, landing) in listOf("teacher" to "Enter marks", "admin" to "Send reports", "gate" to "Scanner Mode")) {
+        for ((who, landing) in listOf("teacher" to "Enter marks", "admin" to "Send reports", "gate" to "All scans are uploaded.")) {
             signIn(who, landing)
             assertFalse("the token is stored as text", saved!!.contains("eyJhbGci")) // how every token begins; three letters alone turn up in ciphertext by chance
             when (who) {
@@ -129,7 +131,7 @@ class DemoAppTest {
 
         cable = Cable(3001, 3000)
         compose.onNodeWithText("Mark by hand").performClick()
-        see(hasText("Saved on this phone at", substring = true))
+        see(hasText("Saved on this phone at", substring = true) or hasText("Saved at", substring = true)) // the upload may be quicker
         compose.onNodeWithContentDescription("Back").performClick()
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED) // as when coming back to the app
         see(hasText("is marked", substring = true))
@@ -145,6 +147,63 @@ class DemoAppTest {
         compose.onNodeWithText("Save the change").performClick()
         see(hasText("Saved at", substring = true))
         assertTrue(""""late":1""" in call("/attendance/daily?sectionId=$section&date=${SchoolTime.today()}"))
+    }
+
+    @Test fun `cards scanned without internet, in class and at the gate, arrive later`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        assumeTrue("no attendance on the weekly holiday", SchoolTime.today().dayOfWeek != DayOfWeek.SUNDAY)
+        lateinit var show: (String) -> Unit
+        val real = camera
+        camera = { onCard, _ -> show = onCard }
+        try {
+            fun admin(path: String) = call(path, adminToken)
+            fun first(json: String, name: String) = Regex("\"$name\":\"([^\"]+)").find(json)!!.groupValues[1]
+            val cards = listOf("Omar", "Sana", "Usman", "Ali").associateWith { first(admin("/students/${first(admin("/students?q=$it"), "id")}/qr"), "token") }
+            val today = SchoolTime.today()
+
+            cable = Cable(3001, 3000)
+            signIn("gate", "All scans are uploaded.")
+            compose.runOnUiThread { show(cards.getValue("Omar")) }
+            see(hasText("Omar Farooq"))
+            cable!!.cut()
+            compose.runOnUiThread { show("https://example.com") }
+            see(hasText("This is not a student card of the school."))
+            compose.runOnUiThread { show(cards.getValue("Sana")) }
+            see(hasText("Card scanned"))
+            see(hasText("1 scan is kept on this phone", substring = true))
+            compose.onNodeWithText("Sign out").performClick()
+            see(hasText("Sign out now?"))
+            compose.onAllNodesWithText("Sign out").onLast().performClick()
+
+            cable = Cable(3001, 3000)
+            signIn("admin", "Send reports")
+            see(hasText("classes marked", substring = true) or hasText("1 of 2", substring = true))
+            compose.onNodeWithText("Scan cards").performClick()
+            see(hasText("Choose class"))
+            compose.onNodeWithText("Class\u00A04\u00A0A", substring = true).performClick()
+            compose.onNodeWithText("Open", substring = true).performClick()
+            see(hasText("2 not scanned yet")) // Omar was scanned at the gate; the gate phone still keeps Sana
+            compose.runOnUiThread { show(cards.getValue("Ali")) }
+            see(hasText("This student is in", substring = true))
+            cable!!.cut()
+            compose.runOnUiThread { show(cards.getValue("Sana")); show(cards.getValue("Usman")) }
+            see(hasText("0 not scanned yet"))
+            see(hasText("Kept on this phone at", substring = true))
+            compose.onNodeWithText("Next: check and save").performClick()
+            see(hasText("Not saved yet"))
+            compose.onNodeWithText("Save attendance").performClick()
+            see(hasText("Saved on this phone at", substring = true))
+
+            cable = Cable(3001, 3000)
+            compose.onNodeWithContentDescription("Back").performClick()
+            see(hasText("Scan cards"))
+            compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED)
+            see(hasText("1 of 2 classes marked", substring = true) or hasText("All classes are marked")) // the other test may have marked Class 5
+            val day = admin("/attendance/review?sectionId=$classFour&date=$today")
+            assertTrue(day, """"saved":true""" in day && """"unscanned":[]""" in day && Regex(""""source":"qr"""").findAll(day).count() == 3)
+        } finally {
+            camera = real
+        }
     }
 
     private var cable: Cable? = null
@@ -166,12 +225,15 @@ class DemoAppTest {
 
     /** What the server itself says, asked directly as the teacher. */
     private val http = OkHttpClient()
-    private val token by lazy {
-        val body = """{"email":"teacher@demo.test","password":"demo-password"}""".toRequestBody("application/json".toMediaType())
-        http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!! + "auth/login").post(body).build()).execute().use { Regex("\"access_token\":\"([^\"]+)").find(it.body!!.string())!!.groupValues[1] }
+    private val token by lazy { signInDirectly("teacher") }
+    private val adminToken by lazy { signInDirectly("admin") }
+    private fun signInDirectly(who: String): String {
+        val body = """{"email":"$who@demo.test","password":"demo-password"}""".toRequestBody("application/json".toMediaType())
+        return http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!! + "auth/login").post(body).build()).execute().use { Regex("\"access_token\":\"([^\"]+)").find(it.body!!.string())!!.groupValues[1] }
     }
-    private fun call(path: String) = http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!!.trimEnd('/') + path).header("Authorization", "Bearer $token").build()).execute().use { it.body!!.string() }
+    private fun call(path: String, token: String = this.token) = http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!!.trimEnd('/') + path).header("Authorization", "Bearer $token").build()).execute().use { it.body!!.string() }
     private fun status() = call("/attendance/status")
+    private val classFour by lazy { Regex("\"section_id\":\"([^\"]+)\",\"class_name\":\"Class 4\"").find(call("/attendance/status", adminToken))!!.groupValues[1] }
     private val section by lazy { Regex("\"section_id\":\"([^\"]+)").find(status())!!.groupValues[1] }
 
     companion object {

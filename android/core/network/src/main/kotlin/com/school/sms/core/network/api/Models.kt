@@ -94,6 +94,8 @@ data class AttendanceEntry(
     @SerialName("marked_by_name") val markedByName: String?,
     @SerialName("client_uuid") val clientUuid: String?,
     val corrected: Boolean,
+    /** When the entry was last corrected. */
+    @SerialName("corrected_at") val correctedAt: String?,
     @SerialName("correction_reason") val correctionReason: String?,
 )
 
@@ -758,6 +760,8 @@ data class Me(
     @SerialName("preferred_language") val preferredLanguage: Language,
     val permissions: List<String>,
     val assignments: List<TeacherAssignment>,
+    /** A card scanned after this time (Asia/Karachi) means late. Lets a phone without internet show it; the server decides. Absent for super_admin. */
+    @SerialName("late_cutoff") val lateCutoff: String? = null,
 )
 
 @Serializable

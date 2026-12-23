@@ -36,11 +36,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SectionDayStatus
+import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.HeaderButton
 import com.school.sms.core.ui.components.LanguageSwitch
@@ -67,15 +70,18 @@ fun HomeScreen(
     date: LocalDate = SchoolTime.today(),
 ) {
     val admin = me.role == Role.ADMIN
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // Small phone or large letters: the green panel gives its room to attendance.
+    val compact = LocalConfiguration.current.run { screenHeightDp / fontScale } < 700
+    // The strip behind the clock and the battery stays blue, and nothing scrolls into it.
+    Column(Modifier.fillMaxSize().background(RegisterColors.Blue).statusBarsPadding().background(MaterialTheme.colorScheme.background)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Column(Modifier.fillMaxWidth().background(RegisterColors.Blue).statusBarsPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                TopLine(me, date, admin, onOpen, onSignOut, onLanguage)
+            Column(Modifier.fillMaxWidth().background(RegisterColors.Blue).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                TopLine(me, date, admin, compact, onOpen, onSignOut, onLanguage)
                 AttendanceToday(today, onOpen, onRetry)
                 Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HeaderButton({ onOpen(Route.Scanner) }, Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), filled = true) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Icon(painterResource(UiR.drawable.ic_scan), contentDescription = null, Modifier.size(22.dp))
+                            if (!compact) Icon(painterResource(UiR.drawable.ic_scan), contentDescription = null, Modifier.size(22.dp))
                             Text(stringResource(R.string.home_scan), style = MaterialTheme.typography.labelLarge)
                         }
                     }
@@ -88,7 +94,7 @@ fun HomeScreen(
             if (phone.toCheck > 0) PhoneStrip(pluralStringResource(R.plurals.home_to_check, phone.toCheck, phone.toCheck), RegisterColors.LightAmber, RegisterColors.Amber) { onOpen(Route.AttendanceWaiting) }
             Column(Modifier.marginLine(64.dp)) { if (admin) AdminRows(onOpen) else TeacherRows(me, onOpen) }
         }
-        if (admin) SendPanel { AdminSending(onOpen) } else if ("diary.send_scoped" in me.permissions) SendPanel { TeacherSending(onOpen) }
+        if (admin) SendPanel { AdminSending(compact, onOpen) } else if ("diary.send_scoped" in me.permissions) SendPanel { TeacherSending(onOpen) }
     }
 }
 
@@ -102,13 +108,13 @@ private fun PhoneStrip(text: String, ground: Color, color: Color, onClick: () ->
 }
 
 @Composable
-private fun TopLine(me: Me, date: LocalDate, admin: Boolean, onOpen: (Route) -> Unit, onSignOut: () -> Unit, onLanguage: (String) -> Unit) {
+private fun TopLine(me: Me, date: LocalDate, admin: Boolean, compact: Boolean, onOpen: (Route) -> Unit, onSignOut: () -> Unit, onLanguage: (String) -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     val comma = if (locale.language == "ur") "،" else ","
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(date.format(DateTimeFormatter.ofPattern("EEEE'$comma' d MMMM", locale)), Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-            Text(if (admin) me.schoolName.orEmpty() else stringResource(R.string.home_teacher, me.name), color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            Text(if (admin) me.schoolName.orEmpty() else stringResource(R.string.home_teacher, me.name), color = Color.White, maxLines = if (compact) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
         }
         LanguageSwitch(onLanguage)
         // An admin signs out in Settings.
@@ -129,7 +135,7 @@ private fun AttendanceToday(today: TodayState, onOpen: (Route) -> Unit, onRetry:
         when (today) {
             TodayState.Loading -> Line(stringResource(R.string.home_loading))
             is TodayState.Failed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Line(stringResource(if (today.offline) UiR.string.ui_offline else UiR.string.ui_unexpected), Modifier.weight(1f))
+                Line(messageText(if (today.offline) UiR.string.ui_offline else UiR.string.ui_unexpected), Modifier.weight(1f))
                 HeaderButton(onRetry) { Text(stringResource(UiR.string.ui_try_again), style = MaterialTheme.typography.bodyMedium) }
             }
             is TodayState.Loaded -> Marked(today.status)
@@ -195,17 +201,19 @@ private fun SendPanel(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun AdminSending(onOpen: (Route) -> Unit) {
+private fun AdminSending(compact: Boolean, onOpen: (Route) -> Unit) {
     Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SendCard(UiR.drawable.ic_report, R.string.home_send_reports, R.string.home_send_reports_detail, Modifier.weight(1f)) { onOpen(Route.SendReportsWizard) }
-        SendCard(UiR.drawable.ic_notice, R.string.home_send_notice, R.string.home_send_notice_detail, Modifier.weight(1f)) { onOpen(Route.SendNoticeCompose) }
+        SendCard(UiR.drawable.ic_report, R.string.home_send_reports, R.string.home_send_reports_detail, compact, Modifier.weight(1f)) { onOpen(Route.SendReportsWizard) }
+        SendCard(UiR.drawable.ic_notice, R.string.home_send_notice, R.string.home_send_notice_detail, compact, Modifier.weight(1f)) { onOpen(Route.SendNoticeCompose) }
     }
 }
 
 @Composable
-private fun SendCard(icon: Int, title: Int, detail: Int, modifier: Modifier, onClick: () -> Unit) {
+private fun SendCard(icon: Int, title: Int, detail: Int, compact: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick, modifier.fillMaxHeight(), shape = MaterialTheme.shapes.small, color = Color.White, contentColor = RegisterColors.Ink) {
-        Column(Modifier.padding(14.dp)) {
+        if (compact) Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(title), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
+        } else Column(Modifier.padding(14.dp)) {
             Icon(painterResource(icon), contentDescription = null, Modifier.size(30.dp), tint = RegisterColors.Green)
             Spacer(Modifier.height(12.dp))
             Text(stringResource(title), style = MaterialTheme.typography.titleLarge)

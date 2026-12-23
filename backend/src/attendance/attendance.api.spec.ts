@@ -169,7 +169,7 @@ describe('offline sync', () => {
     for (let i = 0; i < 2; i++) expect((await sync([other])).body.conflict).toEqual([expect.objectContaining({ client_uuid: other.client_uuid, submitted_status: 'absent', reason: 'different_status', existing: expect.objectContaining({ status: 'present' }) })]);
     expect(await sql(`SELECT 1 FROM attendance_conflicts`)).toHaveLength(1);
     const [{ id }] = await sql(`SELECT id FROM attendance`);
-    expect((await as('admin', 'patch', `/attendance/${id}`, { status: 'absent', reason: 'Parent called' })).body).toMatchObject({ status: 'absent', corrected: true, correction_reason: 'Parent called' });
+    expect((await as('admin', 'patch', `/attendance/${id}`, { status: 'absent', reason: 'Parent called' })).body).toMatchObject({ status: 'absent', corrected: true, corrected_at: expect.stringMatching(/^\d{4}-.*Z$/), correction_reason: 'Parent called' });
     expect((await as('admin', 'get', '/attendance/conflicts?resolved=false')).body.pagination.total).toBe(0);
     expect((await sync([item(0)])).body.conflict[0].existing.status).toBe('absent'); // the admin's edit wins over a late upload
   });

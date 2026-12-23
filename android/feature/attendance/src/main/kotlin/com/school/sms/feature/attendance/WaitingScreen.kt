@@ -37,13 +37,20 @@ import com.school.sms.core.ui.components.marginLine
 import com.school.sms.core.ui.theme.RegisterColors
 import java.time.LocalDate
 
-/** Why the server refused an entry, in words for the person who saved it. */
-private fun why(reason: String) = when (reason) {
-    "future_date" -> R.string.why_future
+/** Why an entry or a card was refused, in words for the person who holds the phone. */
+internal fun why(reason: String) = when (reason) {
+    "future_date", "future" -> R.string.why_future
     "weekly_off" -> R.string.why_day_off
     "outside_session" -> R.string.why_session
     "not_assigned" -> R.string.why_not_assigned
-    "not_enrolled", "other_section" -> R.string.why_moved
+    "other_section" -> R.string.why_moved
+    "not_enrolled", "student_removed", "unknown_student" -> R.string.why_not_enrolled
+    "not_a_card" -> R.string.why_not_a_card
+    "wrong_school" -> R.string.why_wrong_school
+    "old_version" -> R.string.why_old_card
+    "bad_signature" -> R.string.why_false_card
+    "not_in_list" -> R.string.why_not_in_list
+    "signed_out" -> R.string.why_signed_out
     else -> R.string.why_other
 }
 

@@ -64,4 +64,50 @@
     <string name="why_not_assigned">This class is no longer yours.</string>
     <string name="why_moved">The student is no longer in this class.</string>
     <string name="why_other">The school’s server could not use this entry. Mark it again.</string>
+    <string name="att_hint_scanned">Not scanned means absent. Check them, then save.</string>
+    <string name="att_scan">Scan cards</string>
+    <string name="scan_title">Scan QR cards</string>
+    <string name="scan_count">%1$d of %2$d</string>
+    <plurals name="scan_left">
+        <item quantity="one">%1$d not scanned yet</item>
+        <item quantity="other">%1$d not scanned yet</item>
+    </plurals>
+    <string name="scan_forgot">Forgot the card? Mark the student present here.</string>
+    <plurals name="scan_next">
+        <item quantity="one">Next: check %1$d absent</item>
+        <item quantity="other">Next: check %1$d absent</item>
+    </plurals>
+    <string name="scan_next_save">Next: check and save</string>
+    <string name="scan_roll_present">Roll %1$d, present at %2$s</string>
+    <string name="scan_roll_late">Roll %1$d, late at %2$s</string>
+    <string name="scan_present">Present at %1$s</string>
+    <string name="scan_late">Late at %1$s</string>
+    <string name="scan_kept">Card scanned</string>
+    <string name="scan_on_phone">Kept on this phone at %1$s</string>
+    <string name="scan_again">Scanned before</string>
+    <string name="scan_on_phone_late">Late. Kept on this phone at %1$s</string>
+    <string name="scan_already">Already marked %1$s at %2$s</string>
+    <string name="scan_refused">Card not accepted</string>
+    <string name="scan_other_class">This student is in %1$s</string>
+    <string name="gate_sign_out">Sign out</string>
+    <string name="gate_all_sent">All scans are uploaded.</string>
+    <plurals name="gate_waiting">
+        <item quantity="one">%1$d scan is kept on this phone. It uploads when you are online.</item>
+        <item quantity="other">%1$d scans are kept on this phone. They upload when you are online.</item>
+    </plurals>
+    <plurals name="gate_problems">
+        <item quantity="one">%1$d scan was not accepted by the school. The teacher sees the student as not scanned.</item>
+        <item quantity="other">%1$d scans were not accepted by the school. The teacher sees these students as not scanned.</item>
+    </plurals>
+    <string name="gate_ok">OK</string>
+    <string name="why_not_enrolled">This student is not in the school this year.</string>
+    <string name="why_not_a_card">This is not a student card of the school.</string>
+    <string name="why_wrong_school">This card is from another school.</string>
+    <string name="why_old_card">This card was replaced. Use the new card.</string>
+    <string name="why_false_card">This card is not genuine. Tell the admin.</string>
+    <string name="why_not_in_list">This student is not in the class list on this phone.</string>
+    <string name="why_signed_out">Sign in again to scan.</string>
+    <string name="scan_hint">Hold the card inside the frame.</string>
+    <string name="att_day_passed">These marks are for %1$s, not for today. Save them first.</string>
+    <string name="att_joined_later">Joined the class later</string>
 </resources>

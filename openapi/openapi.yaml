@@ -7154,6 +7154,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeacherAssignment'
+        late_cutoff:
+          type: string
+          pattern: ^([01]\d|2[0-3]):[0-5]\d$
+          examples:
+          - 08:30
+          description: A card scanned after this time (Asia/Karachi) means late. Lets a phone without internet show it; the server decides. Absent for super_admin.
       additionalProperties: false
       required:
       - id
@@ -9071,6 +9077,12 @@ components:
           format: uuid
         corrected:
           type: boolean
+        corrected_at:
+          description: When the entry was last corrected.
+          type:
+          - string
+          - 'null'
+          format: date-time
         correction_reason:
           type:
           - string
@@ -9090,6 +9102,7 @@ components:
       - marked_by_name
       - client_uuid
       - corrected
+      - corrected_at
       - correction_reason
     ScanRequest:
       type: object

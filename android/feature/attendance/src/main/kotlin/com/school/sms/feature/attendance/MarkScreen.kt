@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.database.SectionRow
 import com.school.sms.core.network.api.AttendanceStatus
+import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.EmptyState
@@ -83,7 +84,16 @@ fun MarkScreen(
     onChoose: (Boolean) -> Unit,
     onOpen: (SectionRow, LocalDate) -> Unit,
     onBack: () -> Unit,
+    camera: CardCamera,
+    onScan: (Boolean) -> Unit,
+    onCard: (String) -> Unit,
+    onPresent: (String) -> Unit,
 ) {
+    if (state.scanning && state.section != null) {
+        BackHandler { onScan(false) }
+        ScanScreen(state, camera, onCard, onPresent) { onScan(false) }
+        return
+    }
     val locale = LocalConfiguration.current.locales[0]
     /** What the person wanted to do when asked to save first. */
     var leaving by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -103,11 +113,18 @@ fun MarkScreen(
         )
         when {
             state.rows.isNotEmpty() -> {
-                Text(
-                    stringResource(if (state.dayOff) R.string.att_day_off else R.string.att_hint),
-                    Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(16.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Row(
+                    Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val scanned = state.rows.any { it.child.known?.status == AttendanceStatus.PRESENT || it.child.waiting?.token != null } && state.rows.any { it.open }
+                    Text(
+                        if (state.dayPassed) stringResource(R.string.att_day_passed, SchoolTime.shortDate(state.date, locale))
+                        else stringResource(if (state.dayOff) R.string.att_day_off else if (scanned) R.string.att_hint_scanned else R.string.att_hint),
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (state.canScan && !state.dayOff) SecondaryButton(stringResource(R.string.att_scan), { onScan(true) }, enabled = !state.busy)
+                }
                 HorizontalDivider(color = RegisterColors.Rule)
                 LazyColumn(Modifier.weight(1f).marginLine(47.dp)) {
                     items(state.rows, key = { it.child.studentId }) { ChildRow(it, !state.dayOff, onMark) }
@@ -115,7 +132,7 @@ fun MarkScreen(
                 Footer(state) { afterReason = {}; onSave(null) {} }
             }
             state.loading -> LoadingState(Modifier.weight(1f))
-            state.empty != null -> EmptyState(stringResource(R.string.att_title), stringResource(state.empty), Modifier.weight(1f))
+            state.empty != null -> EmptyState(stringResource(R.string.att_title), messageText(state.empty), Modifier.weight(1f))
             else -> Spacer(Modifier.weight(1f))
         }
     }
@@ -137,7 +154,10 @@ private fun ChildRow(row: MarkRow, enabled: Boolean, onMark: (String, Attendance
     Column {
         Row(Modifier.heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(row.child.rollNo?.toString().orEmpty(), Modifier.width(47.dp), color = RegisterColors.Quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
-            Text(row.child.name, Modifier.weight(1f).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), style = MaterialTheme.typography.titleMedium)
+            Column(Modifier.weight(1f).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)) {
+                Text(row.child.name, style = MaterialTheme.typography.titleMedium)
+                if (row.joinedLater) Text(stringResource(R.string.att_joined_later), color = RegisterColors.Quiet, style = MaterialTheme.typography.bodySmall)
+            }
             Row(Modifier.padding(end = 10.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 listOf(AttendanceStatus.ABSENT, AttendanceStatus.LATE, AttendanceStatus.LEAVE).forEach { status ->
                     val on = row.choice == status
@@ -169,7 +189,7 @@ private fun Footer(state: MarkUiState, onSave: () -> Unit) {
             AttendanceStatus.entries.forEach { status ->
                 val look = look(status)
                 Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(state.rows.count { it.choice == status }.toString(), Modifier.alignByBaseline(), color = look.color, style = MaterialTheme.typography.headlineMedium)
+                    Text(state.rows.count { it.choice == status && !it.joinedLater }.toString(), Modifier.alignByBaseline(), color = look.color, style = MaterialTheme.typography.headlineMedium)
                     Text(stringResource(look.label), Modifier.alignByBaseline(), color = look.color, style = MaterialTheme.typography.labelMedium)
                 }
             }

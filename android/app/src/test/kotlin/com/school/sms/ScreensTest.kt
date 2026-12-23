@@ -4,6 +4,10 @@ package com.school.sms
 
 import android.content.Context
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowCompat
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
@@ -22,6 +26,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.school.sms.core.database.Child
+import com.school.sms.core.database.ScanAnswer
 import com.school.sms.core.database.SectionRow
 import com.school.sms.core.database.WaitingEntry
 import com.school.sms.core.network.api.AttendanceConflict
@@ -42,6 +47,8 @@ import com.school.sms.core.ui.AppLanguage
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.theme.SchoolTheme
+import com.school.sms.feature.attendance.CardCamera
+import com.school.sms.feature.attendance.GateScreen
 import com.school.sms.feature.attendance.MarkRow
 import com.school.sms.feature.attendance.MarkScreen
 import com.school.sms.feature.attendance.MarkUiState
@@ -49,11 +56,13 @@ import com.school.sms.feature.attendance.SaveState
 import com.school.sms.feature.attendance.WaitingScreen
 import com.school.sms.feature.attendance.WaitingUiState
 import com.school.sms.feature.auth.LoginScreen
+import com.school.sms.feature.scanner.Frame
 import com.school.sms.feature.auth.LoginUiState
 import com.school.sms.feature.home.HomeScreen
 import com.school.sms.feature.home.PhoneState
 import com.school.sms.feature.home.TodayState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -126,6 +135,21 @@ class ScreensTest {
         picture("home-admin-ur")
     }
 
+    /** 720 x 1280 with large letters: attendance can be started without scrolling. */
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun adminHomeSmallPhone() {
+        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), phone = PhoneState(waiting = 2, toCheck = 1)) }
+        for (text in listOf("Scan cards", "Mark by hand", "Send reports", "Send notice")) compose.onNodeWithText(text).assertIsDisplayed()
+        picture("home-small-en")
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun adminHomeSmallPhoneUrdu() {
+        show("ur") { Home(me(Role.ADMIN), day(2)) }
+        picture("home-small-ur")
+        for (text in listOf("کارڈ سکین کریں", "رپورٹ بھیجیں")) compose.onNodeWithText(text).assertIsDisplayed()
+    }
+
     @Test fun teacherHome() {
         show("en") { Home(me(Role.TEACHER, listOf("diary.send_scoped"), listOf("Class 5 A")), day(1, 0), phone = PhoneState(3, 1)) }
         compose.onNodeWithText("${sectionLabel("Class 1", "A")} is not marked yet").assertIsDisplayed()
@@ -145,12 +169,44 @@ class ScreensTest {
     private val children = listOf("Ayesha Khan", "Bilal Raza", "Fatima Noor", "Hamza Ali", "Zainab Ali", "Usman Tariq", "Sana Malik", "Ali Hassan", "Muhammad Abdullah Siddiqui")
     private fun marking() = MarkUiState(
         sections = (1..8).flatMap { c -> listOf("A", "B").map { SectionRow("u", "$c$it", 0, "Class $c", it) } },
-        section = SectionRow("u", "5A", 0, "Class 5", "A"), date = LocalDate.of(2026, 12, 21), today = LocalDate.of(2026, 12, 21), loading = false, touched = true,
+        section = SectionRow("u", "5A", 0, "Class 5", "A"), date = LocalDate.of(2026, 12, 21), today = LocalDate.of(2026, 12, 21), loading = false, touched = true, canScan = true,
         rows = children.mapIndexed { i, n -> MarkRow(Child("$i", i + 1, n, null, null), listOf(PRESENT, PRESENT, ABSENT, LATE, PRESENT, LEAVE)[i % 6]) },
     )
 
+    private val camera: CardCamera = { _, modifier -> Box(modifier, contentAlignment = Alignment.Center) { Frame() } }
+    private fun scanning(last: ScanAnswer) = marking().let { m ->
+        m.copy(scanning = true, canScan = true, lastScan = last, rows = m.rows.mapIndexed { i, r -> r.copy(open = i % 3 == 2 || i > 5) })
+    }
+    private val at = "2026-12-21T03:05:00Z"
+
+    @Test fun scanInClass() {
+        val present = mutableListOf<String>()
+        show("en") { Mark(scanning(ScanAnswer.Marked("Ayesha Khan", 1, PRESENT, at, onPhone = false)), onPresent = { present += it }) }
+        compose.onNodeWithText("5 not scanned yet").assertIsDisplayed()
+        compose.onAllNodesWithText("Present")[0].performClick()
+        assertEquals(listOf("2"), present)
+        picture("scan-en")
+    }
+
+    @Test fun scanUrdu() {
+        show("ur") { Mark(scanning(ScanAnswer.Already("Hamza Ali", LATE, at))) }
+        picture("scan-ur")
+    }
+
+    @Test fun gate() {
+        show("en") { GateScreen(ScanAnswer.Refused("old_version", "Bilal Raza"), listOf(), camera, {}, {}, {}, {}) }
+        compose.onNodeWithText("This card was replaced. Use the new card.").assertIsDisplayed()
+        picture("gate-en")
+    }
+
+    @Test fun gateUrduWithoutInternet() {
+        fun row(n: Int, problem: String? = null) = WaitingEntry("$n", "u", "$n", "2026-12-21", "", PRESENT, at, null, "", problem)
+        show("ur") { GateScreen(ScanAnswer.Marked(null, null, PRESENT, at, onPhone = true), listOf(row(1), row(2), row(3, "old_version")), camera, {}, {}, {}, {}) }
+        picture("gate-ur")
+    }
+
     @Composable
-    private fun Mark(state: MarkUiState, onSave: (String?, () -> Unit) -> Unit = { _, _ -> }, onBack: () -> Unit = {}) = MarkScreen(state, { _, _ -> }, onSave, {}, {}, { _, _ -> }, onBack)
+    private fun Mark(state: MarkUiState, onSave: (String?, () -> Unit) -> Unit = { _, _ -> }, onBack: () -> Unit = {}, onPresent: (String) -> Unit = {}) = MarkScreen(state, { _, _ -> }, onSave, {}, {}, { _, _ -> }, onBack, camera, {}, {}, onPresent)
 
     @Test fun markByHand() {
         show("en") { Mark(marking()) }
@@ -178,6 +234,8 @@ class ScreensTest {
     @Test fun askForAReason() {
         show("en") { Mark(marking().copy(askReasonFor = 2)) }
         screen("attendance-reason-en")
+        val sheet = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!
+        assertFalse("dark icons on the blue header", WindowCompat.getInsetsController(sheet, sheet.decorView).isAppearanceLightStatusBars)
         compose.onNodeWithText("Save the change").performClick()
         compose.onNodeWithText("Reason").assertIsDisplayed() // too short: the question stays
     }
@@ -201,7 +259,7 @@ class ScreensTest {
 
     private fun waiting(language: String): List<AttendanceStatus> {
         fun row(n: Int, name: String, status: AttendanceStatus, problem: String? = null) = WaitingEntry("$n", "u", "$n", "2026-12-21", "5A", status, "2026-12-21T03:1$n:00Z", n, name, problem)
-        val kept = AttendanceEntry("e", "n", "2", "Bilal Raza", 2, "2026-12-19", PRESENT, AttendanceSource.QR, "2026-12-19T03:01:00Z", "x", "Ms. Nadia", null, false, null)
+        val kept = AttendanceEntry("e", "n", "2", "Bilal Raza", 2, "2026-12-19", PRESENT, AttendanceSource.QR, "2026-12-19T03:01:00Z", "x", "Ms. Nadia", null, false, null, null)
         val settled = mutableListOf<AttendanceStatus>()
         show(language) {
             WaitingScreen(
