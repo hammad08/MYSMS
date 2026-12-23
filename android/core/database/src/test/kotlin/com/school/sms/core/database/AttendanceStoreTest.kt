@@ -281,6 +281,52 @@ class AttendanceStoreTest {
         assertEquals(2, requests.size)
     }
 
+    private fun refusal(status: Int): suspend () -> Unit = {
+        throw HttpException(Response.error<Any>(status, """{"error":{"code":"forbidden","message":"m","details":[],"request_id":"r"}}""".toResponseBody()))
+    }
+
+    @Test fun `a saved day waits when the server has too many requests, and goes when the class is no longer theirs`() = runBlocking {
+        roster(ALI)
+        scan(card(ALI))
+        store.save(SECTION, DAY, emptyMap(), Instant.parse("2026-12-22T03:12:00Z"))
+        for (status in listOf(429, 409, 503)) {
+            before = refusal(status)
+            assertEquals(UploadOutcome.OFFLINE, store.upload())
+            assertEquals("after $status", "2026-12-22T03:12:00Z", store.day(SECTION, DAY)!!.saving)
+        }
+        before = refusal(403)
+        assertEquals(UploadOutcome.DONE, store.upload())
+        assertNull(store.day(SECTION, DAY)!!.saving)
+    }
+
+    @Test fun `signed out while the server answers - the day still waits and no names are kept`() = runBlocking {
+        roster(ALI)
+        scan(card(ALI))
+        store.save(SECTION, DAY, emptyMap(), Instant.parse("2026-12-22T03:12:00Z"))
+        before = {
+            session.signOut()
+            store.forgetLists("nadia")
+        }
+        assertEquals(UploadOutcome.SIGNED_OUT, store.upload())
+        before = {}
+        signIn(session, "nadia")
+        assertNull("names stayed on the phone", store.day(SECTION, DAY))
+        assertEquals(UploadOutcome.DONE, store.upload())
+        assertTrue(store.day(SECTION, DAY)!!.saved)
+    }
+
+    @Test fun `the day is saved although the server refuses the only entry made by hand`() = runBlocking {
+        roster(ALI, SANA)
+        scan(card(ALI))
+        refuse = mapOf(SANA to "not_enrolled")
+        save(SANA to ABSENT)
+        assertEquals(UploadOutcome.DONE, store.upload())
+        val day = store.day(SECTION, DAY)!!
+        assertTrue(day.saved)
+        assertNull(day.saving)
+        assertEquals(LATE, stored[ALI]!!.status)
+    }
+
     @Test fun `a scan whose answer is lost is sent again under the same id`() = runBlocking {
         roster(ALI)
         after = { throw IOException() }

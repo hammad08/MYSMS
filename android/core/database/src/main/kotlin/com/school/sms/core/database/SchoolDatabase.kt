@@ -145,7 +145,10 @@ abstract class AttendanceDao {
     @Transaction
     open suspend fun settle(known: List<KnownEntry>, days: Set<SavedDay>, done: List<String>, problems: Map<String, String>) {
         putKnown(known)
-        days.forEach { putSavedDay(it) }
+        days.forEach {
+            putSavedDay(it)
+            clearDayToSave(it.userId, it.sectionId, it.date)
+        }
         done.forEach { removeWaiting(it) }
         problems.forEach { (id, reason) -> setProblem(id, reason) }
     }

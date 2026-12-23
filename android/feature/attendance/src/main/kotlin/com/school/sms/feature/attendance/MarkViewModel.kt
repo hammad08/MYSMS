@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.school.sms.core.database.AttendanceStore
+import com.school.sms.core.database.Card
 import com.school.sms.core.database.Child
 import com.school.sms.core.database.ClassDay
 import com.school.sms.core.database.ScanAnswer
@@ -94,6 +95,8 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
     val state: StateFlow<MarkUiState> = _state.asStateFlow()
     private var day: ClassDay? = null
     private var loading: Job? = null
+    /** What the phone knows of the class is not on the screen yet. */
+    private var opening = false
 
     /** What the person tapped and has not saved. Kept when Android closes the app in the background. */
     private var marks: Map<String, AttendanceStatus>
@@ -129,16 +132,22 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
 
     /** A phone may lie overnight with the class open. The next morning must not go into yesterday. */
     fun resumed() {
+        if (!opening) checkDay() // else it is checked as soon as the class is shown
+    }
+
+    /** True when the class was opened again for the new day. */
+    private fun checkDay(): Boolean {
         val s = _state.value
         val today = SchoolTime.today()
         val openedOn = saved.get<String>(OPENED_ON)
-        if (s.section == null || openedOn == null || openedOn == today.toString()) return
-        if (s.touched || s.busy || s.date.toString() != openedOn) {
+        if (s.section == null || openedOn == null || openedOn == today.toString()) return false
+        if (s.touched || marks.isNotEmpty() || s.busy || s.date.toString() != openedOn) {
             scanning = false
             _state.update { it.copy(scanning = false, canScan = s.date == today, dayPassed = s.date.toString() == openedOn) }
-        } else {
-            open(s.section, today)
+            return false
         }
+        open(s.section, today)
+        return true
     }
 
     fun choose(show: Boolean) = _state.update { it.copy(choosing = show) }
@@ -147,19 +156,23 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
 
     private fun open(section: SectionRow, date: LocalDate, keepMarks: Boolean) {
         val today = date == SchoolTime.today()
-        if (!today) scanning = false
         if (!keepMarks) {
+            if (!today) scanning = false
             marks = emptyMap()
             scanned = scanning
         }
         saved[SECTION] = section.sectionId
         saved[DATE] = date.toString()
-        saved[OPENED_ON] = SchoolTime.today().toString()
+        // Android may have closed the app overnight: the day on which the person opened the class still counts.
+        if (!keepMarks || saved.get<String>(OPENED_ON) == null) saved[OPENED_ON] = SchoolTime.today().toString()
         day = null
-        _state.update { MarkUiState(sections = it.sections, section = section, date = date, scanning = scanning, canScan = today) }
+        opening = true
+        _state.update { MarkUiState(sections = it.sections, section = section, date = date, scanning = scanning && today, canScan = today) }
         loading?.cancel()
         loading = viewModelScope.launch {
             show(section, date) // what the phone knows comes at once
+            opening = false
+            if (checkDay()) return@launch
             val failure = store.refreshDay(section.sectionId, date.toString())
             val status = if (failure == null) store.loadDayStatus(date.toString()) else null
             show(section, date)
@@ -213,6 +226,9 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
         viewModelScope.launch {
             cards.withLock {
                 val answer = store.scan(text, section.sectionId, _state.value.date.toString(), Instant.now())
+                // The card counts, not what was tapped before it and not saved: the child is here.
+                val here = answer is ScanAnswer.Marked || (answer is ScanAnswer.Already && (answer.status == AttendanceStatus.PRESENT || answer.status == AttendanceStatus.LATE))
+                if (here && _state.value.section == section) Card.read(text)?.let { marks = marks - it.studentId }
                 show(section, _state.value.date)
                 if (_state.value.section == section) _state.update { it.copy(lastScan = answer) }
             }
@@ -242,6 +258,13 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
         val s = _state.value
         val section = s.section ?: return
         if (s.busy || s.dayOff || s.rows.isEmpty()) return
+        if (cards.isLocked) { // a card is still being read, and the child on it must not be saved as absent
+            viewModelScope.launch {
+                cards.withLock { }
+                save(reason, then)
+            }
+            return
+        }
         val changes = s.rows.filter { !isKept(it) && it.child.known != null && it.child.known!!.status != it.choice }
         if (changes.isNotEmpty() && reason == null) {
             _state.update { it.copy(askReasonFor = changes.size) }
@@ -251,10 +274,12 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
         viewModelScope.launch {
             val date = s.date.toString()
             // Back to what the school already has: the other entry on this phone is no longer wanted.
-            s.rows.filter { !isKept(it) && it.child.known?.status == it.choice }.forEach { r -> r.child.waiting?.let { store.dismiss(it) } }
-            val fresh = s.rows.filter { it.child.known == null && !isKept(it) }
-            store.save(section.sectionId, date, fresh.associate { it.child to it.choice }, Instant.now())
-            marks = marks.filterKeys { id -> changes.any { it.child.studentId == id } }
+            cards.withLock {
+                s.rows.filter { !isKept(it) && it.child.known?.status == it.choice }.forEach { r -> r.child.waiting?.let { store.dismiss(it) } }
+                val fresh = s.rows.filter { it.child.known == null && !isKept(it) }
+                store.save(section.sectionId, date, fresh.associate { it.child to it.choice }, Instant.now())
+                marks = marks.filterKeys { id -> changes.any { it.child.studentId == id } }
+            }
 
             var failure: ApiFailure? = null
             for (c in changes) {

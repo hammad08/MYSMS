@@ -76,4 +76,35 @@ class OvernightTest {
         assertEquals(monday.minusDays(3), model.state.value.date)
         assertFalse(model.state.value.dayPassed)
     }
+
+    @Test fun `closed by Android overnight, the class opens on the new day`() {
+        val saved = SavedStateHandle()
+        MarkViewModel(store, saved)
+        every { SchoolTime.today(any()) } returns tuesday
+        val model = MarkViewModel(store, saved)
+        model.resumed()
+        assertEquals(tuesday, model.state.value.date)
+        assertTrue(model.state.value.canScan)
+    }
+
+    @Test fun `closed by Android overnight with marks that were not saved, they stay with their day`() {
+        val saved = SavedStateHandle()
+        MarkViewModel(store, saved).mark("ali", AttendanceStatus.ABSENT)
+        every { SchoolTime.today(any()) } returns tuesday
+        val model = MarkViewModel(store, saved)
+        model.resumed()
+        val s = model.state.value
+        assertEquals(monday to AttendanceStatus.ABSENT, s.date to s.rows.single().choice)
+        assertTrue(s.dayPassed)
+        assertFalse(s.canScan)
+    }
+
+    @Test fun `closed by Android overnight, an older day that was chosen on purpose stays`() {
+        val saved = SavedStateHandle()
+        MarkViewModel(store, saved).run { open(state.value.section!!, monday.minusDays(3)) }
+        every { SchoolTime.today(any()) } returns tuesday
+        val model = MarkViewModel(store, saved)
+        assertEquals(monday.minusDays(3), model.state.value.date)
+        assertFalse(model.state.value.dayPassed)
+    }
 }

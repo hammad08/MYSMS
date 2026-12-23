@@ -10,6 +10,7 @@ import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.AttendanceSource
 import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.network.api.CorrectionRequest
+import com.school.sms.core.network.api.ErrorCode
 import com.school.sms.core.network.api.ScanRequest
 import com.school.sms.core.network.api.ScanResultResult
 import com.school.sms.core.network.api.SyncItem
@@ -105,7 +106,13 @@ class AttendanceStore @Inject constructor(
 
     /** Asks the server and keeps the answer. Returns why it failed, or null. */
     suspend fun refreshDay(section: String, date: String): ApiFailure? {
-        val user = session.userId ?: return null
+        val user = session.userId ?: return signedOut
+        return refreshDay(user, section, date)
+    }
+
+    /** For [user] only: nothing is asked or kept once someone else, or nobody, is signed in. */
+    private suspend fun refreshDay(user: String, section: String, date: String): ApiFailure? {
+        if (session.userId != user) return signedOut
         val review = when (val r = apiCall { api.getAttendanceReview(section, date) }) {
             is ApiResult.Failure -> return r.error
             is ApiResult.Success -> r.value
@@ -115,9 +122,17 @@ class AttendanceStore @Inject constructor(
         val roster = children.sortedWith(compareBy({ it.second ?: Int.MAX_VALUE }, { it.third }))
             .mapIndexed { i, (id, roll, name) -> RosterRow(user, section, id, i, roll, name) }
         val known = review.scanned.map { KnownEntry(user, it.studentId, date, section, it.id, it.status, it.markedAt, it.correctedAt) }
+        if (session.userId != user) return signedOut
         dao.replaceDay(user, section, date, roster, known, review.saved, review.unscanned.map { WithoutEntry(user, it.student.id, date, section, it.proposedStatus?.let { p -> AttendanceStatus.entries.first { s -> s.value == p.value } }) })
+        // Signed out while this was being written: the names must not stay.
+        if (session.userId != user) {
+            dao.forgetLists(user)
+            return signedOut
+        }
         return null
     }
+
+    private val signedOut = ApiFailure.Refused(401, ErrorCode.UNAUTHENTICATED, "Signed out")
 
     /**
      * "Save attendance": keeps [entries] on the phone and has them uploaded. An entry saved before with the same status keeps its id,
@@ -131,9 +146,9 @@ class AttendanceStore @Inject constructor(
             val same = before[child.studentId]?.takeIf { it.status == status }
             same ?: WaitingEntry(UUID.randomUUID().toString(), user, child.studentId, date, section, status, at.toString(), child.rollNo, child.name)
         }
-        // An entry made by hand tells the server that the day is saved; scans do not.
-        val tells = (before + rows.associateBy { it.studentId }).values.any { it.source == AttendanceSource.MANUAL }
-        dao.save(rows, if (tells || dao.isSaved(user, section, date)) null else DayToSave(user, section, date, at.toString()))
+        // An entry made by hand tells the server that the day is saved; scans do not. The server may refuse that entry, so the day is
+        // kept as well until the server counts it.
+        dao.save(rows, if (dao.isSaved(user, section, date)) null else DayToSave(user, section, date, at.toString()))
         scheduler.schedule()
     }
 
@@ -196,7 +211,7 @@ class AttendanceStore @Inject constructor(
 
     /** Changes an entry that the server has. Needs internet and a reason. */
     suspend fun correct(entryId: String, status: AttendanceStatus, reason: String): ApiFailure? {
-        val user = session.userId ?: return null
+        val user = session.userId ?: return signedOut
         return when (val r = apiCall { api.correctAttendance(entryId, CorrectionRequest(status, reason)) }) {
             is ApiResult.Failure -> r.error
             is ApiResult.Success -> {
@@ -241,12 +256,12 @@ class AttendanceStore @Inject constructor(
     }
 
     /**
-     * Tells the server about days whose children were all scanned. One child's entry is sent again exactly as the server has it:
+     * Tells the server about saved days that it does not count yet: all children were scanned, or it refused what was marked by hand. One child's entry is sent again exactly as the server has it:
      * that changes nothing, and because it comes from "Save attendance" the server counts the day.
      */
     private suspend fun saveDays(user: String): UploadOutcome {
         for (day in dao.daysToSave(user)) {
-            when (val failure = refreshDay(day.sectionId, day.date)) {
+            when (val failure = refreshDay(user, day.sectionId, day.date)) {
                 null -> {
                     val entry = dao.known(user, day.sectionId, day.date).firstOrNull()
                     if (entry != null && !dao.isSaved(user, day.sectionId, day.date)) {
@@ -257,7 +272,11 @@ class AttendanceStore @Inject constructor(
                         }
                     }
                 }
-                is ApiFailure.Refused -> if (failure.status == 401) return UploadOutcome.SIGNED_OUT else if (failure.status >= 500) return UploadOutcome.OFFLINE // else the class is gone or no longer theirs
+                is ApiFailure.Refused -> when (failure.status) {
+                    401 -> return UploadOutcome.SIGNED_OUT
+                    403, 404, 422 -> Unit // the class is gone or no longer theirs
+                    else -> return UploadOutcome.OFFLINE // too many requests or a fault of the server: the day waits
+                }
                 else -> return UploadOutcome.OFFLINE
             }
             dao.clearDayToSave(user, day.sectionId, day.date)
@@ -278,7 +297,7 @@ class AttendanceStore @Inject constructor(
         val byHand = known.filter { k -> batch.any { it.studentId == k.studentId && it.date == k.date && it.source == AttendanceSource.MANUAL } }
         dao.settle(known.filter { it.sectionId.isNotEmpty() }, byHand.map { SavedDay(user, it.sectionId, it.date) }.toSet(), answered - problems.keys, problems + unanswered)
         // The school may have changed its cut-off since this phone last heard of it: the server says who was late.
-        batch.filter { it.source == AttendanceSource.QR && it.sectionId.isNotEmpty() }.map { it.sectionId to it.date }.distinct().forEach { (section, date) -> refreshDay(section, date) }
+        batch.filter { it.source == AttendanceSource.QR && it.sectionId.isNotEmpty() }.map { it.sectionId to it.date }.distinct().forEach { (section, date) -> refreshDay(user, section, date) }
     }
 
     /** Something may be waiting from last time. */
