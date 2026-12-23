@@ -151,17 +151,21 @@ export interface CumulativeCalc {
   /** Σ O / Σ T over every subject and the three terms; null while incomplete. */
   percentage: string | null;
   outcome: 'PASS' | 'FAIL' | null;
+  /** Only for a pass. */
+  grade: string | null;
 }
 
 export function calculateCumulative(subjects: CumulativeSubjectInput[], scheme: CalcScheme): CumulativeCalc {
   const calcs = subjects.map((s) => calculateCumulativeSubject(s, scheme));
   const complete = calcs.length > 0 && calcs.every((c) => c.complete);
-  const out: CumulativeCalc = { subjects: calcs, complete, percentage: null, outcome: null };
+  const out: CumulativeCalc = { subjects: calcs, complete, percentage: null, outcome: null, grade: null };
   if (!complete) return out;
   const o = calcs.reduce((a, c) => a.plus(c.obtained_total!), new D(0));
   const m = calcs.reduce((a, c) => a.plus(c.max_total!), new D(0));
-  out.percentage = percentOf(o, m).toFixed(2);
+  const pct = percentOf(o, m);
+  out.percentage = pct.toFixed(2);
   out.outcome = calcs.every((c) => c.passed === true) ? 'PASS' : 'FAIL';
+  if (out.outcome === 'PASS') out.grade = findBand(scheme.bands, pct).grade;
   return out;
 }
 

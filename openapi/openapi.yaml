@@ -8671,8 +8671,12 @@ components:
         remaining:
           type: integer
           description: Cells not yet entered.
+        pass_mark:
+          type: integer
+          description: Percentage needed to pass a subject, from the grading scheme that counts for this term. Teachers cannot read the scheme itself.
       additionalProperties: false
       required:
+      - pass_mark
       - section_id
       - term_no
       - locked
@@ -8983,6 +8987,11 @@ components:
           oneOf:
           - $ref: '#/components/schemas/Decimal'
           - type: 'null'
+        cumulative_grade:
+          type:
+          - string
+          - 'null'
+          description: Grade of all three terms together. Only for a pass, and only when term_no is 3.
         cumulative_outcome:
           type:
           - string
@@ -9013,6 +9022,7 @@ components:
       - rank
       - cumulative
       - cumulative_percentage
+      - cumulative_grade
       - cumulative_outcome
       - complete
       - missing_subjects

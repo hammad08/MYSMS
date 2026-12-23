@@ -85,7 +85,7 @@ Copy `backend/.env.example` to `infra/.env` and fill it in. **Never commit the r
 | `CORS_ORIGINS` | Browser origins allowed, comma separated, no `*`. The Android app needs none: leave empty | No |
 | `TRUST_PROXY` | Set `1` behind Caddy so rate limits see the real visitor address. Keep `false` if the API is exposed directly | No |
 | `SHUTDOWN_GRACE_MS` | Time allowed to finish requests on stop, default 10000 | No |
-| `THROTTLE_*` (`DEFAULT_LIMIT`, `DEFAULT_TTL_S`, `LOGIN_IP_LIMIT`, `LOGIN_ACCOUNT_LIMIT`, `REFRESH_IP_LIMIT`, `REFRESH_ACCOUNT_LIMIT`, `WEBHOOK_LIMIT`) | Rate limits, defaults are sensible | No |
+| `THROTTLE_*` (`DEFAULT_LIMIT` per person, `ADDRESS_LIMIT` for everyone behind one internet connection, `DEFAULT_TTL_S`, `LOGIN_IP_LIMIT`, `LOGIN_ACCOUNT_LIMIT`, `REFRESH_IP_LIMIT`, `REFRESH_ACCOUNT_LIMIT`, `WEBHOOK_LIMIT`) | Rate limits, defaults are sensible | No |
 
 Generate the encryption keys (run once, store the output in a password manager as well as in `infra/.env`; losing `FIELD_ENC_KEY` means encrypted values cannot be read again):
 

@@ -26,7 +26,7 @@ export interface CumulativeSubjectView { subject: string; max_total: string | nu
 export interface StudentResultView {
   student: StudentSummaryView; term_no: TermNo; session_name: string; publication: PublicationStatusView;
   subjects: SubjectResultView[]; total_max: string; total_obtained: string; percentage: string | null; outcome: 'PASS' | 'FAIL' | null; overall_grade: string | null;
-  rank: number | null; cumulative: CumulativeSubjectView[] | null; cumulative_percentage: string | null; cumulative_outcome: 'PASS' | 'FAIL' | null;
+  rank: number | null; cumulative: CumulativeSubjectView[] | null; cumulative_percentage: string | null; cumulative_grade: string | null; cumulative_outcome: 'PASS' | 'FAIL' | null;
   complete: boolean; missing_subjects: string[];
 }
 /** What later tasks (send, PDF) may use: only ever built for a complete result. */
@@ -89,7 +89,7 @@ export class ResultsService {
       subjects: t.subjects.map((s) => ({ subject: s.subject_name, max: s.max, obtained: s.obtained, is_absent: s.is_absent, percentage: s.percentage, grade: s.grade, passed: s.passed, display: s.display })),
       total_max: t.total_max, total_obtained: t.total_obtained, percentage: t.percentage, outcome: t.outcome, overall_grade: t.overall_grade, rank,
       cumulative: cum ? cum.subjects.map((c) => ({ subject: c.subject, max_total: c.max_total, obtained_total: c.obtained_total, percentage: c.percentage, grade: c.grade, passed: c.passed, term_max: c.term_max, term_obtained: c.term_obtained })) : null,
-      cumulative_percentage: cum?.percentage ?? null, cumulative_outcome: cum?.outcome ?? null,
+      cumulative_percentage: cum?.percentage ?? null, cumulative_grade: cum?.grade ?? null, cumulative_outcome: cum?.outcome ?? null,
       complete: t.complete && cumulativeComplete,
       missing_subjects: [...new Set([...t.missing_subjects.map((m) => m.subject_name), ...(cum ? cum.subjects.filter((c) => !c.complete).map((c) => c.subject) : [])])],
     };

@@ -705,6 +705,8 @@ data class MarksSheet(
     val entries: List<MarkEntryView>,
     /** Cells not yet entered. */
     val remaining: Int,
+    /** Percentage needed to pass a subject, from the grading scheme that counts for this term. Teachers cannot read the scheme itself. */
+    @SerialName("pass_mark") val passMark: Int,
 )
 
 @Serializable
@@ -1669,6 +1671,8 @@ data class StudentResult(
     /** Present only when term_no is 3. */
     val cumulative: List<CumulativeSubject>?,
     @SerialName("cumulative_percentage") val cumulativePercentage: String?,
+    /** Grade of all three terms together. Only for a pass, and only when term_no is 3. */
+    @SerialName("cumulative_grade") val cumulativeGrade: String?,
     @SerialName("cumulative_outcome") val cumulativeOutcome: Outcome?,
     val complete: Boolean,
     /** Names of the subjects without a mark. While there are any, percentage, outcome, grade and rank are null. */
