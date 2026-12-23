@@ -913,7 +913,7 @@ class ScreensTest {
         assertEquals(listOf<Any?>(7, "absent", "next", ".", 1), log)
     }
     @Test fun enterMarksUrdu() { show("ur") { MarksScreen(marksState.copy(note = Note(MarksR.string.marks_most, "50")), marksActions()) }; picture("marks-ur") }
-    @Test fun enterMarksRefused() { show("en") { MarksScreen(marksState.copy(refused = Note(MarksR.string.marks_stale, names[1])), marksActions()) }; picture("marks-refused-en") }
+    @Test fun enterMarksRefused() { show("en") { MarksScreen(marksState.copy(refused = Note(MarksR.string.marks_stale, lines = marksState.lines!!.subList(1, 3))), marksActions()) }; picture("marks-refused-en") }
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
     @Test fun enterMarksSmallPhoneUrdu() { show("ur") { MarksScreen(marksState, marksActions()) }; picture("marks-small-ur"); compose.onNodeWithContentDescription(names[4], substring = true).assertIsDisplayed() }
     @Config(qualifiers = "w914dp-h411dp-land-xhdpi")

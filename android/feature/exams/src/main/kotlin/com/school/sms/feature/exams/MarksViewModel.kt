@@ -32,8 +32,10 @@ data class Mark(val value: String?, val absent: Boolean = false)
 /** [waiting]: the school does not have [mark] yet. */
 data class MarkLine(val id: String, val name: String, val roll: Int?, val mark: Mark? = null, val waiting: Boolean = false)
 
-/** [text] with [about] in it: a name or a number. */
-data class Note(@StringRes val text: Int, val about: String)
+/** [text] with [about] in it, or with the names and marks of [lines]. */
+data class Note(@StringRes val text: Int, val about: String = "", val lines: List<MarkLine> = emptyList())
+
+private fun entered(typed: String) = Mark(typed.trimEnd('.').ifEmpty { null }?.let(::plain))
 
 data class MarksState(
     val room: String? = null,
@@ -59,6 +61,12 @@ data class MarksState(
     @StringRes val failure: Int? = null,
 ) {
     val waiting get() = lines.orEmpty().filter { it.waiting }
+
+    /** Everything the school does not have yet, also what is typed in the open box. */
+    val unsaved get() = lines.orEmpty().mapIndexedNotNull { i, l ->
+        val open = typed?.takeIf { i == current }?.let(::entered)
+        if (open != null && open != (l.mark ?: Mark(null))) l.copy(mark = open.takeIf { it.value != null }) else l.takeIf { it.waiting }
+    }
     val done get() = lines.orEmpty().count { it.mark != null }
     val open get() = !locked && max != null && !lines.isNullOrEmpty()
 }
@@ -77,9 +85,15 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
 
     private val waiting = LinkedHashMap<String, Mark>()
 
-    /** When the marks shown were last changed. The server refuses a mark that somebody else changed after that. */
+    /**
+     * When the marks were last changed, as the person saw them. The server refuses a mark that somebody else changed after that, so
+     * the time of a mark that is typed or waits here stays as it was, whatever is loaded meanwhile.
+     */
     private var seen = emptyMap<String, String>()
     private var sent = 0
+
+    /** A mark was refused and what the school has instead is not known yet. */
+    private var behind = false
     private var loading: Job? = null
     private var sending: Job? = null
     private var leave: (() -> Unit)? = null
@@ -95,10 +109,12 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
     fun retry() {
         if (_state.value.trying) return
         _state.update { it.copy(trying = true, failure = null) }
-        if (waiting.isNotEmpty()) send() else loading = viewModelScope.launch { load() }
+        commit()
+        if (waiting.isNotEmpty() || behind) send() else loading = viewModelScope.launch { load() }
     }
 
-    private suspend fun load(refused: Note? = null) {
+    /** Whether the marks shown are now the school's. After a mark was [refused] they have to be, before anything else is entered. */
+    private suspend fun load(refused: Note? = null): Boolean {
         while (true) {
             val before = sent
             val answer = apiCall { (_state.value.room ?: sections.getSection(section).let { sectionLabel(it.className, it.name) }) to exams.getMarks(section, term) }
@@ -107,20 +123,24 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
                 is ApiResult.Success -> show(answer.value.first, answer.value.second, refused)
                 is ApiResult.Failure -> _state.update {
                     when {
-                        cutOff(answer.error) && (it.lines == null || refused != null || it.cutOff) -> it.copy(cutOff = true, trying = false, refused = refused)
+                        behind || cutOff(answer.error) && (it.lines == null || it.cutOff) -> it.copy(cutOff = true, trying = false, refused = refused ?: it.refused)
                         it.lines == null -> it.copy(failure = UiR.string.ui_unexpected, trying = false)
-                        else -> it.copy(trying = false, refused = refused ?: it.refused)
+                        else -> it.copy(trying = false)
                     }
                 }
             }
-            return
+            return answer is ApiResult.Success
         }
     }
 
     private fun show(room: String, sheet: MarksSheet, refused: Note?) {
         val info = sheet.subjects.find { it.classSubjectId == subject }
         val entries = sheet.entries.filter { it.classSubjectId == subject }.associateBy { it.enrollmentId }
-        seen = entries.mapValues { it.value.updatedAt }
+        val now = _state.value
+        val mine = waiting.keys + setOfNotNull(now.current?.takeIf { now.typed != null }?.let { now.lines!![it].id })
+        seen = entries.filterKeys { it !in mine }.mapValues { it.value.updatedAt } + seen.filterKeys { it in mine }
+        behind = false
+        val lost = if (sheet.locked) now.unsaved else emptyList()
         if (sheet.locked) waiting.clear()
         _state.update { s ->
             val lines = sheet.students.map { c ->
@@ -130,7 +150,8 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
             }
             val next = s.copy(
                 room = room, subject = info?.name, max = info?.maxMarks?.let(::plain), passMark = sheet.passMark, locked = sheet.locked, lines = lines,
-                cutOff = false, trying = false, failure = null, refused = refused ?: s.refused,
+                cutOff = false, trying = false, failure = null,
+                refused = if (lost.isNotEmpty()) Note(R.string.marks_locked_meanwhile, lines = lost) else refused ?: s.refused,
             )
             // The first box without a mark is ready to be filled. Later the person's own place is kept.
             val at = if (s.lines == null) lines.indexOfFirst { it.mark == null }.takeIf { it >= 0 } else s.current?.let { i -> lines.indexOfFirst { it.id == s.lines.getOrNull(i)?.id }.takeIf { it >= 0 } }
@@ -216,7 +237,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
         val s = _state.value
         val at = s.current ?: return
         val typed = s.typed ?: return
-        put(at, Mark(typed.trimEnd('.').ifEmpty { null }?.let(::plain)))
+        put(at, entered(typed))
     }
 
     private fun put(at: Int, mark: Mark) {
@@ -230,6 +251,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
     private fun send() {
         if (sending?.isActive == true) return
         sending = viewModelScope.launch {
+            if (behind && !load()) return@launch stopped()
             while (waiting.isNotEmpty()) {
                 val (id, mark) = waiting.entries.first().toPair()
                 var answer = save(id, mark)
@@ -240,9 +262,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
                 }
                 val error = (answer as? ApiResult.Failure)?.error
                 if (error != null && cutOff(error)) {
-                    leave = null
-                    _state.update { it.copy(cutOff = true, trying = false, saving = false) }
-                    return@launch
+                    return@launch stopped()
                 }
                 sent++
                 val refusal = (answer as? ApiResult.Success)?.value?.rejected?.firstOrNull()?.code
@@ -252,20 +272,34 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
                 }
                 // The school did not take it. Show what the school has, and say whose mark is missing.
                 leave = null
-                waiting.remove(id)
-                val text = when {
-                    refusal == "stale" -> R.string.marks_stale
-                    (error as? ApiFailure.Refused)?.code == ErrorCode.LOCKED -> R.string.marks_locked_meanwhile
-                    else -> R.string.marks_refused
+                behind = true
+                if ((error as? ApiFailure.Refused)?.code == ErrorCode.LOCKED) {
+                    // Then none of them is taken. Loading finds the lock and names them all.
+                    if (!load()) return@launch stopped()
+                    if (id !in waiting) continue
                 }
-                val name = _state.value.lines.orEmpty().find { it.id == id }?.name.orEmpty()
+                waiting.remove(id)
+                val line = _state.value.lines.orEmpty().filter { it.id == id }
                 _state.update { s -> if (s.current?.let { s.lines!![it].id } == id) s.copy(typed = null) else s }
-                load(Note(text, name))
+                behind = true
+                if (!load(refusal(if (refusal == "stale") R.string.marks_stale else R.string.marks_refused, line))) return@launch stopped()
             }
             _state.update { it.copy(saving = false, cutOff = false, trying = false) }
             leave?.invoke()
             leave = null
         }
+    }
+
+    /** Several can be refused in a row; none of the names may get lost. */
+    private fun refusal(@StringRes text: Int, line: List<MarkLine>): Note {
+        val before = _state.value.refused ?: return Note(text, lines = line)
+        val all = before.lines.filter { b -> line.none { it.id == b.id } } + line
+        return Note(if (before.text == text) text else R.string.marks_refused, lines = all)
+    }
+
+    private fun stopped() {
+        leave = null
+        _state.update { it.copy(cutOff = true, trying = false, saving = false) }
     }
 
     private fun arrived(id: String) {

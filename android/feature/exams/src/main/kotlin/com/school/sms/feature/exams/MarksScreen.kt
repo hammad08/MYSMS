@@ -86,7 +86,7 @@ class MarksActions(
 fun MarksScreen(state: MarksState, act: MarksActions) {
     /** Where to go although marks would be lost. */
     var asking by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val lost = state.waiting
+    val lost = state.unsaved
     fun leaving(to: () -> Unit) = if (state.cutOff && lost.isNotEmpty()) asking = to else to()
     BackHandler { leaving(act.leave) }
     val sideways = LocalConfiguration.current.run { screenWidthDp > screenHeightDp }
@@ -130,6 +130,17 @@ private fun names(lines: List<MarkLine>): String {
     return lines.joinToString(stringResource(R.string.exams_separator)) { l -> l.name + (l.mark?.let { " " + if (it.absent) absent else ltr(it.value!!) } ?: "") }
 }
 
+/** The marks themselves only where the person has to write them down. */
+@Composable
+private fun words(note: Note): String = stringResource(
+    note.text,
+    when {
+        note.lines.isEmpty() -> note.about
+        note.text == R.string.marks_locked_meanwhile -> names(note.lines)
+        else -> note.lines.joinToString(stringResource(R.string.exams_separator)) { it.name }
+    },
+)
+
 @Composable
 private fun StatusLine(state: MarksState) {
     Row(Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -143,7 +154,7 @@ private fun StatusLine(state: MarksState) {
         Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (state.note != null) RegisterColors.Red else RegisterColors.Quiet, style = MaterialTheme.typography.titleSmall)
     }
     HorizontalDivider(color = RegisterColors.Rule)
-    if (state.refused != null) Band(stringResource(state.refused.text, state.refused.about), RegisterColors.LightRed, RegisterColors.Red, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+    if (state.refused != null) Band(words(state.refused), RegisterColors.LightRed, RegisterColors.Red, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     when {
         state.locked -> Band(stringResource(R.string.marks_locked))
         state.max == null -> Band(stringResource(R.string.marks_admin_sets), RegisterColors.LightAmber, RegisterColors.Amber)
@@ -255,12 +266,12 @@ private fun Key(modifier: Modifier, onClick: () -> Unit, ground: Color = Color.W
 @Composable
 private fun CutOff(state: MarksState, onRetry: () -> Unit, onAttendance: () -> Unit) {
     val server = hasNetwork(LocalContext.current)
-    val lost = state.waiting
-    val kept = state.done - lost.count { it.mark != null }
+    val lost = state.unsaved
+    val kept = state.lines.orEmpty().count { l -> l.mark != null && lost.none { it.id == l.id } && state.refused?.lines.orEmpty().none { it.id == l.id } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).navigationBarsPadding(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
         Icon(painterResource(UiR.drawable.ic_upload), contentDescription = null, Modifier.size(56.dp), tint = RegisterColors.Amber)
         Text(stringResource(if (server) R.string.marks_server else R.string.marks_offline), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
-        if (state.refused != null) Text(stringResource(state.refused.text, state.refused.about), color = RegisterColors.Red, style = MaterialTheme.typography.bodyLarge)
+        if (state.refused != null) Text(words(state.refused.copy(text = if (state.refused.text == R.string.marks_stale) R.string.marks_refused else state.refused.text)), color = RegisterColors.Red, style = MaterialTheme.typography.bodyLarge)
         if (lost.isNotEmpty()) Text(stringResource(R.string.marks_not_there, names(lost)), color = RegisterColors.Red, style = MaterialTheme.typography.bodyLarge)
         if (kept > 0) Text(pluralStringResource(R.plurals.marks_kept, kept, kept), style = MaterialTheme.typography.bodyLarge)
         Text(stringResource(if (server) R.string.marks_server_do else R.string.marks_offline_do), style = MaterialTheme.typography.bodyLarge)

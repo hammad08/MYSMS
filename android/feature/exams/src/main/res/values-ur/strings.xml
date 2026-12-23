@@ -51,12 +51,12 @@
     <string name="marks_for">%1$s کے نمبر</string>
     <string name="marks_leave">ان نمبروں کے بغیر جائیں</string>
     <string name="marks_locked">یہ نمبر بند ہیں۔ ایڈمن انہیں کلاس کے نتائج میں کھول سکتا ہے۔</string>
-    <string name="marks_locked_meanwhile">نمبر ابھی بند کیے گئے۔ %1$s کے آخری نمبر محفوظ نہیں ہوئے۔</string>
+    <string name="marks_locked_meanwhile">نمبر ابھی بند کیے گئے۔ محفوظ نہیں ہوئے: %1$s۔</string>
     <string name="marks_lost_title">محفوظ کیے بغیر جائیں؟</string>
     <string name="marks_lost">ابھی محفوظ نہیں ہوئے: %1$s۔ لکھ لیں، یا یہیں رہ کر دوبارہ کوشش کریں۔</string>
     <string name="marks_most">زیادہ سے زیادہ %1$s</string>
     <string name="marks_next">اگلا</string>
-    <string name="marks_not_there">ابھی محفوظ نہیں ہوئے: %1$s۔ انٹرنیٹ آنے پر دوبارہ کوشش کریں تو محفوظ ہو جائیں گے۔</string>
+    <string name="marks_not_there">ابھی محفوظ نہیں ہوئے: %1$s۔ ایپ کھلی رکھیں، اور انٹرنیٹ آنے پر دوبارہ کوشش کریں۔</string>
     <string name="marks_offline">نمبر درج کرنے کے لیے انٹرنیٹ چاہیے</string>
     <string name="marks_offline_do">وائی فائی یا موبائل ڈیٹا چلائیں، پھر جاری رکھیں۔</string>
     <string name="marks_point">اعشاریہ</string>

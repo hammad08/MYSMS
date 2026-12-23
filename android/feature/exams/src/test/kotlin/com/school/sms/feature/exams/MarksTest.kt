@@ -27,6 +27,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
+import retrofit2.HttpException
+import retrofit2.Response
 import java.io.IOException
 
 /** Four children; the first already has 40. */
@@ -39,6 +43,8 @@ class MarksTest {
     private var online = true
     private val sent = mutableListOf<MarkAutosave>()
     private var answer: (MarkAutosave) -> MarksSaveResult = { MarksSaveResult(1, emptyList(), 0) }
+
+    private val refusedAsLocked = HttpException(Response.error<Any>(409, """{"error":{"code":"locked","message":"locked","details":[],"request_id":"r"}}""".toResponseBody("application/json".toMediaType())))
 
     private val exams = mockk<ExamsApi> {
         coEvery { getMarks("5a", 1) } answers {
@@ -143,8 +149,105 @@ class MarksTest {
         advanceUntilIdle()
         assertEquals("1970-01-01T00:00:00Z", sent.single().clientUpdatedAt)
         assertEquals("35", m.now.lines!![1].mark!!.value)
-        assertEquals(Note(R.string.marks_stale, "Sana"), m.now.refused)
+        assertEquals(R.string.marks_stale to listOf("Sana"), m.now.refused!!.let { it.text to it.lines.map(MarkLine::name) })
         assertEquals(2, m.now.current) // the person's own place
+    }
+
+    /** Refuses as the server does: somebody else changed the mark after the time that is sent along. */
+    private fun likeTheServer() {
+        answer = { a ->
+            val stale = entries[a.entry.enrollmentId]?.let { it.updatedByName != "me" && it.updatedAt > a.clientUpdatedAt!! } == true
+            if (stale) MarksSaveResult(0, listOf(MarksSaveResultRejected(a.entry.enrollmentId, "m", "stale", "")), 0)
+            else MarksSaveResult(1, emptyList(), 0).also { entries[a.entry.enrollmentId] = MarkEntryView(a.entry.enrollmentId, "m", a.entry.obtained, false, "me", "2026-12-23T10:00:00Z") }
+        }
+    }
+    private fun nadia(child: String, mark: String) { entries[child] = MarkEntryView(child, "m", mark, false, "Nadia", "2026-12-23T08:00:00Z") }
+
+    @Test fun `of several waiting marks none replaces what somebody else entered meanwhile`() = marks { m ->
+        likeTheServer()
+        online = false
+        m.type("42")
+        m.type("43")
+        m.type("44")
+        advanceUntilIdle()
+        assertEquals(3, m.now.waiting.size)
+        nadia("e1", "35.00")
+        nadia("e2", "36.00")
+        online = true
+        m.retry()
+        advanceUntilIdle()
+        assertEquals(listOf("40", "35", "36", "44"), m.now.lines!!.map { it.mark!!.value })
+        assertEquals("36.00", entries["e2"]!!.obtained)
+        assertEquals(listOf("Sana", "Omar"), m.now.refused!!.lines.map { it.name })
+        assertFalse(m.now.cutOff)
+    }
+
+    @Test fun `coming back to the screen while a mark is typed does not hide that somebody else entered one`() = marks { m ->
+        likeTheServer()
+        m.type("5")
+        nadia("e1", "35.00")
+        m.refresh()
+        advanceUntilIdle()
+        m.next()
+        advanceUntilIdle()
+        assertEquals("35", m.now.lines!![1].mark!!.value)
+        assertEquals(listOf("Sana"), m.now.refused!!.lines.map { it.name })
+        // Now that the person has seen it, they may correct it.
+        m.select(1)
+        m.type("5")
+        m.next()
+        advanceUntilIdle()
+        assertEquals("5", entries["e1"]!!.obtained)
+    }
+
+    @Test fun `a lock names every mark that did not arrive`() = marks { m ->
+        online = false
+        m.type("42")
+        m.type("43")
+        m.type("4")
+        advanceUntilIdle()
+        assertTrue(m.now.cutOff)
+        assertEquals(listOf("42", "43", "4"), m.now.unsaved.map { it.mark!!.value })
+        locked = true
+        answer = { throw refusedAsLocked }
+        online = true
+        m.retry()
+        advanceUntilIdle()
+        val note = m.now.refused!!
+        assertEquals(R.string.marks_locked_meanwhile, note.text)
+        assertEquals(listOf("Sana" to "42", "Omar" to "43", "Hira" to "4"), note.lines.map { it.name to it.mark!!.value })
+        assertTrue(m.now.locked)
+        assertFalse(m.now.cutOff)
+        assertFalse(m.now.saving)
+        assertEquals(1, m.now.done)
+    }
+
+    @Test fun `a lock that is gone again when asked does not go round in circles`() = marks { m ->
+        answer = { throw refusedAsLocked }
+        m.type("42")
+        advanceUntilIdle()
+        assertEquals(listOf("Sana"), m.now.refused!!.lines.map { it.name })
+        assertEquals(1, sent.size)
+    }
+
+    @Test fun `a refused mark is not shown as saved when the school's own cannot be loaded`() = marks { m ->
+        nadia("e1", "35.00")
+        answer = { online = false; MarksSaveResult(0, listOf(MarksSaveResultRejected(it.entry.enrollmentId, "m", "stale", "")), 0) }
+        m.type("42")
+        advanceUntilIdle()
+        assertTrue(m.now.cutOff)
+        assertFalse(m.now.saving)
+        m.retry()
+        advanceUntilIdle()
+        assertTrue(m.now.cutOff)
+        assertFalse(m.now.trying)
+        online = true
+        m.retry()
+        advanceUntilIdle()
+        assertFalse(m.now.cutOff)
+        assertEquals("35", m.now.lines!![1].mark!!.value)
+        assertEquals(listOf("Sana"), m.now.refused!!.lines.map { it.name })
+        assertEquals(1, sent.size)
     }
 
     @Test fun `leaving waits until the last mark has arrived`() = marks { m ->
