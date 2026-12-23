@@ -217,12 +217,6 @@ enum class BatchStatus(val value: String) {
 }
 
 @Serializable
-data class CancelResult(
-    val id: String,
-    val status: MessageStatus,
-)
-
-@Serializable
 data class ClassPatch(
     val name: String? = null,
     @SerialName("display_order") val displayOrder: Int? = null,
@@ -878,6 +872,12 @@ enum class MessageKind(val value: String) {
 data class MessagePage(
     val data: List<Message>,
     val pagination: Pagination,
+)
+
+@Serializable
+data class MessageState(
+    val id: String,
+    val status: MessageStatus,
 )
 
 /** pending, sent, delivered, read, failed, skipped (no consent / invalid number / STOP), cancelled. Status only moves forward except failed -> pending on retry. */

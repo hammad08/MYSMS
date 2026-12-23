@@ -88,4 +88,5 @@
         <item quantity="one">%1$d parent can\'t get messages</item>
         <item quantity="other">%1$d parents can\'t get messages</item>
     </plurals>
+    <string name="student_agrees_again">This is a new number. Ask this parent, then tick. Until then nothing is sent.</string>
 </resources>

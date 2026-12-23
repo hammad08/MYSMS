@@ -59,6 +59,8 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     data object StudentBulkCards : Route("students/cards", "Bulk card sheet", Access.ADMIN_ONLY)
     data object StudentProfile : Route("students/profile/{studentId}", "Student profile", Access.STAFF)
     data object StudentEdit : Route("students/profile/{studentId}/edit", "Edit student", Access.ADMIN_ONLY)
+    /** The same form, opened at the parent's number. */
+    data object StudentContact : Route("students/profile/{studentId}/contact", "Parent's number", Access.ADMIN_ONLY)
     data object StudentGuardians : Route("students/profile/{studentId}/guardians", "Guardians", Access.STAFF)
     data object StudentQrCard : Route("students/profile/{studentId}/card", "QR card", Access.ADMIN_ONLY)
 
@@ -120,7 +122,7 @@ object RouteCatalog {
     val all: List<Route> = listOf(
         Route.Splash, Route.Login, Route.Scanner, Route.Home,
         Route.StudentList, Route.StudentAdd, Route.StudentImportCsv, Route.StudentBulkCards,
-        Route.StudentProfile, Route.StudentEdit, Route.StudentGuardians, Route.StudentQrCard,
+        Route.StudentProfile, Route.StudentEdit, Route.StudentContact, Route.StudentGuardians, Route.StudentQrCard,
         Route.ExamsTermPicker, Route.ExamsMarksEntry, Route.ExamsResults,
         Route.ExamsStudentReport, Route.ExamsConfig, Route.ExamsGrading, Route.ExamsGradeLimits,
         Route.AttendanceHome, Route.AttendanceTake, Route.AttendanceWaiting, Route.AttendanceReviewUnscanned,

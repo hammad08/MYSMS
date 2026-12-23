@@ -6,7 +6,7 @@ import type { Tx } from '../tenancy/prisma-client';
 import { TeacherScopeService } from '../tenancy/teacher-scope.service';
 import type { AudienceType } from './notices.dto';
 
-export interface Audience { type: AudienceType; ref: string | null; /** For the history, such as "Class 5" or "5-A". */ label: string }
+export interface Audience { type: AudienceType; ref: string | null; /** For the history, such as "Class 5" or "Class 5 A". */ label: string }
 
 const need = (code: string, message: string) => ApiError.validation([{ field: 'audience_ref', code, message }]);
 
@@ -35,7 +35,7 @@ export class AudienceService {
       if (!s) throw ApiError.notFound('Section not found');
       await this.scope.assertSection(ref);
       if (s.class.academicYearId !== year) throw need('old_session', 'This section belongs to another session');
-      return { type, ref, label: `${s.class.name}-${s.name}` };
+      return { type, ref, label: `${s.class.name} ${s.name}` };
     }
     const c = await db.class.findFirst({ where: { id: ref, deletedAt: null }, include: { sections: { where: { deletedAt: null }, select: { id: true } } } });
     if (!c) throw ApiError.notFound('Class not found');

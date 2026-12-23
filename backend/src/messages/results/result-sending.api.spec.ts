@@ -212,7 +212,7 @@ describe('sending results', () => {
     expect(p.recipients[6]).toMatchObject({ language: 'ur', percentage: '37.33', outcome: 'PASS' }); expect(p.counts).toMatchObject({ en: N - 1, ur: 1 });
     expect((await send({ term_no: 3, student_ids: [kid(6)] })).body.queued).toBe(1);
     await worker.tick({ limit: 500 });
-    expect(fake.sentMessages()).toMatchObject([{ language: 'ur', params: ['Alpha', 'ٹرم 3', 'Student 7', 'Class of Alpha', 'A', 'کامیاب', '37.33%'] }]);
+    expect(fake.sentMessages()).toMatchObject([{ language: 'ur', params: ['Alpha', 'ٹرم 3', 'Student 7', 'Class of Alpha', 'A', 'پاس', '37.33%'] }]);
   });
 
   it('when storage is down nothing is published or queued; a lost PDF is made again by sending again', async () => {

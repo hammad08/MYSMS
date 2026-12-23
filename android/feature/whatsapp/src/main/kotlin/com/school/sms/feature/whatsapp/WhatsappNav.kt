@@ -28,7 +28,7 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
     val status = { batch: String -> onHome(Route.SendReportsStatus.path(batch)) }
     fun fix(fix: Fix, student: String, message: String?, retry: (String) -> Unit, anew: () -> Unit) = when (fix) {
         Fix.MARKS -> onOpen(Route.ExamsTermPicker.pattern)
-        Fix.ADD_NUMBER, Fix.CHANGE_NUMBER, Fix.CONSENT -> onOpen(Route.StudentEdit.path(student))
+        Fix.ADD_NUMBER, Fix.CHANGE_NUMBER, Fix.CONSENT -> onOpen(Route.StudentContact.path(student))
         Fix.RETRY, Fix.RETRY_ANYWAY -> message?.let(retry) ?: Unit
         Fix.SEND_ANEW -> anew()
     }

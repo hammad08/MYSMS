@@ -21,8 +21,8 @@ Variables are shown as {{n}}; do not translate or move them without telling the 
 | 11 | daily_diary | آج کا ہوم ورک اور اسائنمنٹس منسلک پی ڈی ایف میں موجود ہیں۔ | Today's homework and assignments are in the attached PDF. | [ ] | [ ] |
 | 12 | daily_diary | براہ کرم اپنے بچے کے ساتھ اسے دیکھ لیں۔ شکریہ۔ | Please go through it with your child. Thank you. | [ ] | [ ] |
 | 13 | all four (footer) | پیغامات بند کرنے کے لیے STOP لکھ کر بھیجیں۔ | To stop these messages, reply with the word STOP. (Should STOP stay in English letters, or also accept an Urdu word? Tell the developer.) | [ ] | [ ] |
-| 14 | result_report (value) | کامیاب | PASS (outcome value) | [ ] | [ ] |
-| 15 | result_report (value) | ناکام | FAIL (outcome value) | [ ] | [ ] |
+| 14 | result_report (value) | پاس | PASS (outcome value) | [ ] | [ ] |
+| 15 | result_report (value) | فیل | FAIL (outcome value) | [ ] | [ ] |
 | 16 | result_report (value) | ٹرم 1 / ٹرم 2 / ٹرم 3 | Term 1 / Term 2 / Term 3 (is another form preferred, e.g. پہلا ٹرم?) | [ ] | [ ] |
 | 17 | sample | گرین ویلی پبلک اسکول | Sample school name | [ ] | [ ] |
 | 18 | sample | عائشہ خان | Sample student name | [ ] | [ ] |

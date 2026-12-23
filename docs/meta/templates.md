@@ -80,7 +80,7 @@ Buttons: none.
 | {{3}} | Student name | عائشہ خان |
 | {{4}} | Class | 5 |
 | {{5}} | Section | A |
-| {{6}} | Outcome | کامیاب |
+| {{6}} | Outcome | پاس |
 | {{7}} | Overall percentage | 78.50% |
 
 Note: the percentage in an Urdu sentence mixes digits and a percent sign; confirm it displays in the right order on a phone (right-to-left rendering of "78.50%" can flip). Check this in the first test send.

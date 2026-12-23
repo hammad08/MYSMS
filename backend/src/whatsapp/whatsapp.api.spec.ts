@@ -204,7 +204,7 @@ describe('worker', () => {
     const sent = fake.sentMessages();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ to: s.number.replace('+', ''), template: 'result_report', language: 'ur', params: vars, documentFilename: 'result.pdf' });
-    expect(sent[0].params[1]).toBe('ٹرم 1'); expect(sent[0].params[5]).toBe('کامیاب');
+    expect(sent[0].params[1]).toBe('ٹرم 1'); expect(sent[0].params[5]).toBe('پاس');
     expect(fake.uploads()).toHaveLength(1);
     expect(fake.requests.every((r) => r.headers.authorization === `Bearer ${TOKEN}`)).toBe(true);
     const row = (await rows())[0];

@@ -114,8 +114,10 @@ const CASES: Record<string, Case> = {
   'GET /results/student/:id/pdf': { roles: ['admin'], path: byId('/results/student', kid, '/pdf?term=1') }, 'GET /results/section/:id/pdf': { roles: ['admin'], path: byId('/results/section', () => A.sectionA, '/pdf?term=1') },
   'POST /messages/results/preview': { roles: AT, body: res }, 'POST /messages/results/send': { roles: AT, body: () => ({ ...res(), confirm_lock: true }) },
   'GET /messages': { roles: AT, path: () => `/messages?batchId=${x.batch}` }, 'GET /messages/batches': { roles: ['admin'] }, 'GET /messages/batches/:id': { roles: AT, path: byId('/messages/batches', () => x.batch) },
+  'POST /messages/:id/cancel': { roles: ['admin'], path: byId('/messages', () => x.pending, '/cancel') },
+  'POST /messages/:id/retry': { roles: AT, path: byId('/messages', () => x.failed, '/retry') },
   'POST /messages/batches/:id/retry-failed': { roles: AT, path: byId('/messages/batches', () => x.batch, '/retry-failed') },
-  'POST /messages/:id/retry': { roles: AT, path: byId('/messages', () => x.failed, '/retry') }, 'POST /messages/:id/cancel': { roles: ['admin'], path: byId('/messages', () => x.pending, '/cancel') },
+  
   'POST /messages/batches/:id/cancel': { roles: ['admin'], path: byId('/messages/batches', () => x.batch, '/cancel') },
   'POST /exams/unpublish': { roles: ['admin'], body: () => ({ ...term(1), reason: 'Wrong marks' }) }, 'POST /exams/publish': { roles: ['admin'], body: () => term(1) },
 
@@ -279,7 +281,7 @@ it('answers a teacher as openapi.yaml says too: they are shown less, and the app
 });
 
 it('accepts the same requests from the right person, and answers as openapi.yaml says', async () => {
-  const bad: string[] = [], contract: string[] = [], late = ['POST /class-subjects', 'POST /students', 'POST /students/import/commit']; // a new subject or child makes the results incomplete
+  const bad: string[] = [], contract: string[] = [], busy: string[] = [], late = ['POST /class-subjects', 'POST /students', 'POST /students/import/commit']; // a new subject or child makes the results incomplete
   const keys = Object.keys(CASES).filter((k) => !late.includes(k)); keys.splice(keys.indexOf('POST /students/:id/qr/regenerate'), 0, ...late);
   for (const key of keys) {
     const c = CASES[key];
@@ -289,8 +291,11 @@ it('accepts the same requests from the right person, and answers as openapi.yaml
     if (key.startsWith('POST /platform') || key.startsWith('PATCH /platform')) continue; // only the platform's own templates
     const r = await run(c.roles.includes('admin') ? 'admin' : 'platform', key);
     const [method, path] = key.split(' '), wrong = [...requestProblems(method, path, c.path?.() ?? path, c.body?.()), ...contractProblems(method, path, r)]; if (wrong.length && key !== 'GET /auth/me') contract.push(`${key} (${r.status}): ${wrong.join('; ')}`);
-    if (r.status >= 300 && r.status !== 409) bad.push(`${key}: ${r.status} ${r.text}`); // 409: allowed in, but for example the section still has children
+    if (r.status === 409) busy.push(key); // allowed in, but for example the section still has children
+    else if (r.status >= 300) bad.push(`${key}: ${r.status} ${r.text}`);
   }
   expect(bad).toEqual([]);
   expect(contract).toEqual([]);
+  // The other school's admin has taken the teacher's email already when the whole file runs. The rest is refused because of what the other requests left behind, so their answers are not compared here: nothing may join them unnoticed.
+  expect(busy.filter((k) => k !== 'POST /teachers').sort()).toEqual(['DELETE /classes/:id', 'DELETE /sections/:id', 'DELETE /sessions/:id', 'POST /grading/apply-preset', 'POST /students/import/commit', 'PUT /grading']);
 });

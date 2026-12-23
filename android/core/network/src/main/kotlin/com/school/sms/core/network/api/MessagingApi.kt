@@ -42,11 +42,11 @@ interface MessagingApi {
 
     /** Retry one failed message. Roles: admin, teacher. */
     @POST("messages/{id}/retry")
-    suspend fun retryMessage(@Path("id") id: String): Message
+    suspend fun retryMessage(@Path("id") id: String): MessageState
 
     /** Cancel a pending message. Roles: admin. */
     @POST("messages/{id}/cancel")
-    suspend fun cancelMessage(@Path("id") id: String): CancelResult
+    suspend fun cancelMessage(@Path("id") id: String): MessageState
 
     /** Retry every failed message in a batch. Roles: admin, teacher. */
     @POST("messages/batches/{id}/retry-failed")

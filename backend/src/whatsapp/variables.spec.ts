@@ -5,13 +5,13 @@ describe('language-aware variables', () => {
   it('sends Urdu words for term and outcome in ur, English in en', () => {
     expect(termLabel(1, 'ur')).toBe('ٹرم 1');
     expect(termLabel(3, 'en')).toBe('Term 3');
-    expect(outcomeLabel('PASS', 'ur')).toBe('کامیاب');
-    expect(outcomeLabel('FAIL', 'ur')).toBe('ناکام');
+    expect(outcomeLabel('PASS', 'ur')).toBe('پاس');
+    expect(outcomeLabel('FAIL', 'ur')).toBe('فیل');
     expect(outcomeLabel('FAIL', 'en')).toBe('FAIL');
   });
   it('builds the seven result variables in design order', () => {
     const v = resultVariables({ school: 'GVPS', term: 2, student: 'Ayesha Khan', className: '5', section: 'A', outcome: 'PASS', percentage: '78.5', language: 'ur' });
-    expect(v).toEqual(['GVPS', 'ٹرم 2', 'Ayesha Khan', '5', 'A', 'کامیاب', '78.50%']);
+    expect(v).toEqual(['GVPS', 'ٹرم 2', 'Ayesha Khan', '5', 'A', 'پاس', '78.50%']);
     expect(v).toHaveLength(TEMPLATES.result_report.variableCount);
   });
   it('flattens line breaks and rejects empty values', () => {

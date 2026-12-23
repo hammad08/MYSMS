@@ -149,7 +149,7 @@ class SendingTest {
         model.check(true)
         model.send { throw AssertionError("not known to be sent") }; advanceUntilIdle()
         val s = model.state.value
-        assertEquals(R.string.wa_no_answer, s.message)
+        assertEquals(R.string.wa_all_have_it, s.message)
         assertFalse(s.checking)
         assertEquals(0 to 1, s.chosen.size to s.alreadySent.size)
 
@@ -159,6 +159,30 @@ class SendingTest {
         model.check(true)
         model.send { throw AssertionError("refused") }; advanceUntilIdle()
         assertEquals(R.string.wa_results_changed, model.state.value.message)
+    }
+
+    @Test fun `while the server cannot be reached after a lost answer nothing can be sent, and the list comes back by itself`() = runTest(dispatcher) {
+        var there = true
+        var arrived = false
+        coEvery { messages.previewResultMessages(any()) } answers { if (!there) throw IOException() else if (arrived) preview(recipient("a", ResultRecipientBlocker.ALREADY_SENT), recipient("b")) else preview(recipient("a"), recipient("b")) }
+        coEvery { messages.sendResultMessages(any()) } answers { there = false; throw IOException() }
+        val model = reports()
+        model.refresh(); advanceUntilIdle()
+        model.choose(); advanceUntilIdle()
+        model.toggle("b")
+        model.check(true)
+        model.send { throw AssertionError("not known to be sent") }; dispatcher.scheduler.advanceTimeBy(10_000)
+        assertEquals(R.string.wa_no_answer_wait, model.state.value.message)
+        model.check(true)
+        model.send { throw AssertionError("sent from an old list") }; dispatcher.scheduler.advanceTimeBy(10_000)
+        coVerify(exactly = 1) { messages.sendResultMessages(any()) }
+
+        there = true; arrived = true
+        advanceUntilIdle()
+        val s = model.state.value
+        assertEquals(R.string.wa_all_have_it, s.message)
+        assertNull(s.failure); assertNull(s.unsure)
+        assertEquals(listOf("b") to listOf("a"), s.ready.map { it.student.id } to s.alreadySent.map { it.student.id })
     }
 
     @Test fun `opened from the results of a class, that class and term are chosen`() = runTest(dispatcher) {
@@ -295,5 +319,28 @@ class SendingTest {
         coEvery { api.sendNotice("n", any()) } throws refusal(409)
         admin.send { throw AssertionError("refused") }; advanceUntilIdle()
         assertEquals(R.string.wa_notice_changed, admin.state.value.message)
+    }
+
+    @Test fun `a notice whose answer was lost is not offered again until the list was read`() = runTest(dispatcher) {
+        var there = true
+        var arrived = false
+        val api = mockk<NoticesApi> {
+            coEvery { getNotice("n") } answers { if (there) notice(Language.EN, null) else throw IOException() }
+            coEvery { previewNoticeAudience("n", any()) } answers {
+                if (!there) throw IOException()
+                NoticePreview("n", NoticePreviewTemplateName.SCHOOL_NOTICE, if (arrived) NoticePreviewCounts(3, 0, 3, 0, 0, 0, 0, 0) else NoticePreviewCounts(3, 3, 0, 0, 0, 0, 3, 0), emptyList())
+            }
+            coEvery { sendNotice("n", any()) } answers { there = false; throw IOException() }
+        }
+        val model = SendNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to "n")), api, messages, sessions, classes, sections, mockk(), session(Role.ADMIN))
+        model.refresh(); advanceUntilIdle()
+        model.kind(AudienceType.ALL); advanceUntilIdle()
+        repeat(2) { model.send { throw AssertionError("not known to be sent") }; dispatcher.scheduler.advanceTimeBy(10_000) }
+        coVerify(exactly = 1) { api.sendNotice(any(), any()) }
+        assertEquals(R.string.wa_no_answer_wait, model.state.value.message)
+        there = true; arrived = true
+        advanceUntilIdle()
+        assertEquals(R.string.wa_all_have_notice, model.state.value.message)
+        assertFalse(model.state.value.unsure)
     }
 }

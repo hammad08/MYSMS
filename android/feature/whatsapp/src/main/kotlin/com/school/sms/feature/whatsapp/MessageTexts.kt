@@ -34,7 +34,7 @@ internal object MessageTexts {
         val urdu = language == Language.UR
         return fill(
             if (urdu) RESULT_UR else RESULT_EN, school, if (urdu) "ٹرم $term" else "Term $term", student, className.replace(CLASS_WORD, ""), section,
-            if (urdu) (if (passed) "کامیاب" else "ناکام") else if (passed) "PASS" else "FAIL", "$percentage%",
+            if (urdu) (if (passed) "پاس" else "فیل") else if (passed) "PASS" else "FAIL", "$percentage%",
         )
     }
 

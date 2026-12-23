@@ -45,7 +45,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.
-2. Urdu messages: the term and PASS/FAIL words are sent in Urdu by default (ٹرم 1, کامیاب, ناکام); owner has not confirmed.
+2. Urdu messages: the term and PASS/FAIL words are sent in Urdu by default (ٹرم 1, and پاس, فیل as on the result card); owner has not confirmed.
 3. CNIC: admins see it masked only; no reveal-once endpoint. Teacher account creation allows temporary password or invite, but the invite email is not actually sent yet (needs a real call in `src/auth`).
 4. Settled: every answer of the server is compared with `openapi.yaml` in `npm test` (`backend/test/security/`), and the differences found were fixed in the contract.
 5. Settled for the pilot: a phone without internet reads the card but does not check its signature. The server checks every card when the scan arrives; a false or replaced card is then refused and the child shows as not scanned. In class only children on the list are taken. The gate account is still refused `/me`, `/auth/logout` and `/qr/public-key`.

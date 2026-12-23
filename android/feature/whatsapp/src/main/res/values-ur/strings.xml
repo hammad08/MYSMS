@@ -33,7 +33,7 @@
     <string name="wa_edit_notice">یہ نوٹس تبدیل کریں</string>
     <string name="wa_english">انگریزی</string>
     <string name="wa_everyone_else">باقی سب</string>
-    <string name="wa_fail">ناکام، %1$s</string>
+    <string name="wa_fail">فیل، %1$s</string>
     <string name="wa_failed">ناکام</string>
     <string name="wa_file_gone">پی ڈی ایف اب موجود نہیں</string>
     <string name="wa_fix_add_number">نمبر درج کریں</string>
@@ -184,4 +184,8 @@
         <item quantity="other">ہاں، %1$d والدین کو بھیجیں</item>
     </plurals>
     <string name="wa_ask_admin">نمبر درست کروانے یا والدین کی اجازت درج کروانے کے لیے ایڈمن سے کہیں۔</string>
+    <string name="wa_no_answer_wait">واضح جواب نہیں ملا، ہو سکتا ہے پیغام چلا گیا ہو۔ سرور کا جواب آتے ہی فہرست دوبارہ دیکھی جائے گی۔ دوبارہ بھیجنے سے پہلے اس کا انتظار کریں۔</string>
+    <string name="wa_all_have_it">یہ رپورٹیں بھیجی جا چکی ہیں یا جا رہی ہیں۔ کچھ دو بار نہیں جائے گا۔</string>
+    <string name="wa_all_have_notice">یہ نوٹس بھیجا جا چکا ہے یا جا رہا ہے۔ کچھ دو بار نہیں جائے گا۔</string>
+    <string name="wa_show_all">سب %1$d دیکھیں</string>
 </resources>

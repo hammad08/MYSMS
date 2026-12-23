@@ -10,6 +10,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -279,9 +281,11 @@ class SendingScreensTest {
     @Test fun sendNotice() {
         show("en") { SendNoticeScreen(send(), school, true, sendActions) {} }
         picture("notice-send")
+        compose.onNodeWithText("2 get no message").assertIsDisplayed() // without scrolling
         compose.onNodeWithText("Send to 5 parents").performClick()
         assertEquals(emptyList<String>(), done) // the second tap sends
         compose.onNodeWithText("Send to 5 parents?").assertIsDisplayed()
+        compose.onAllNodesWithText("2 get no message").assertCountEquals(2)
         screen("notice-send-sure")
         compose.onNodeWithText("Yes, send to 5 parents").performClick()
         assertEquals(listOf("send"), done)
