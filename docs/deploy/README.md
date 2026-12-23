@@ -2,6 +2,8 @@
 
 Written for a school owner who is not a developer. Follow the parts in order. Anything marked **UNVERIFIED** was written from general knowledge or from code that is not finished yet, and must be checked before you rely on it. Supabase and Meta change their screens often: where this guide names a screen, **check the current Supabase dashboard** for the exact wording.
 
+Only want to try the app on a few phones first? See [a test server on Render's free plan](render.md), which needs no commands.
+
 You will need a computer with a terminal, `psql` and `pg_dump` (PostgreSQL client tools, version 15 or newer), Docker, and a small server (see part 9).
 
 ## 1. Create the Supabase project

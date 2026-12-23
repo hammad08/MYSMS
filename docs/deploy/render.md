@@ -1,0 +1,55 @@
+# A test server on Render's free plan
+
+For trying the app on real phones: an online server with no commands to type. Written on 23 December 2026; Render and Supabase change their screens, so a button may be named a little differently.
+
+**Not for the real school.** Render's free server sleeps after 15 minutes without use, and the next person waits about a minute ([Render](https://render.com/docs/free)). While it sleeps no WhatsApp messages go out and Meta's reports are lost. A free Supabase project pauses after about a week with almost no use. Use made-up students and parents. For the real school, follow [the main guide](README.md), part 9.
+
+## 1. In Supabase
+
+1. **Authentication**, sign-in settings: switch off that new users can sign up. The admin makes all accounts.
+2. **Project Settings, Data API**: switch it off. The app does not use it.
+3. Have these ready. They go straight into Render, never into a chat or email:
+
+| What | Where in Supabase | Name in Render |
+|---|---|---|
+| Project URL, `https://….supabase.co` | Project Settings, Data API, or the **Connect** button at the top | `SUPABASE_URL` |
+| Publishable key, `sb_publishable_…` | Project Settings, API Keys | `SUPABASE_ANON_KEY` |
+| Secret key, `sb_secret_…` | Same page | `SUPABASE_SERVICE_KEY` |
+| Session pooler link (the whole line may be pasted; only its host is used) | **Connect**, Session pooler | `SUPABASE_DB_HOST` |
+| Database password, chosen when the project was made | Not shown again. Lost? Database settings, reset password | `SETUP_DB_PASSWORD` |
+
+## 2. In Render
+
+1. **New**, **Blueprint**. Connect GitHub if asked and allow the repository `MYSMS`.
+2. Choose the repository and the branch `main`. Render finds `render.yaml`.
+3. Fill in the five values above and these four:
+   - `SETUP_SCHOOL_NAME`: the school's name, as shown in the app
+   - `SETUP_ADMIN_NAME`, `SETUP_ADMIN_EMAIL`: you
+   - `SETUP_ADMIN_PASSWORD`: a new password for the app, at least 10 characters
+4. **Deploy Blueprint**. The first time takes several minutes. In the service's **Logs**, wait for `[setup] First school and its admin made. You can sign in to the app.`
+5. The address is at the top of the service's page, like `https://school-sms-test.onrender.com`. With `/health` behind it, it must answer `"status":"ok"`.
+6. **Environment**: delete `SETUP_DB_PASSWORD` and `SETUP_ADMIN_PASSWORD` and save. The server does not need them any more, and without them a break-in reaches less.
+
+`APP_DB_PASSWORD`, `FIELD_ENC_KEY` and `FIELD_HASH_KEY` are made by Render. Do not change them, and copy the last two into your password manager: without them the stored CNIC numbers cannot be read again.
+
+**If the log says `[setup] STOPPED`**, the line names the variable to correct under **Environment**. Nothing is made twice when it starts again.
+
+## 3. The app
+
+The address is built into the app: `./gradlew assembleDemo -PschoolApiUrl=https://YOUR-NAME.onrender.com/api/v1/`. The APK can be shared as a file or link; the phone asks to allow installing from there.
+
+## Later
+
+- **A gate phone account:** add `SETUP_DB_PASSWORD` and `SETUP_ADMIN_PASSWORD` again with `SETUP_GATE_EMAIL` and `SETUP_GATE_PASSWORD` (10 characters or more). `SETUP_SCHOOL_NAME` must still be the school's name. Delete the passwords afterwards. The admin's password in the app does not change.
+- **A new version** is deployed by itself when it is merged and its checks are green. If it needs a newer database, the log asks for `SETUP_DB_PASSWORD` once more; until then Render keeps the old version running.
+- **Visitor addresses.** `TRUST_PROXY=3` rests on [one user's measurement](https://community.render.com/t/what-number-of-proxies-sit-in-front-of-an-express-app-deployed-on-render/35981), not on Render's documentation. If it is too low, all phones share one limit for sign-ins ("too many requests"); if too high, that limit can be dodged, and only the one per account remains. Check it once the server is online.
+
+## A database that was set up by hand
+
+The setup keeps a list of the migration files that ran in the table `schema_migrations`. A database made with part 2 of the main guide has no such list, so the setup stops rather than guess. Leave `SETUP_DB_PASSWORD` out there and go on by hand.
+
+## How it works, and what was tried
+
+`backend/src/start-hosted.ts` runs before the API. It works out the missing variables, and while the owner's password is there it makes the private storage bucket, runs the new migration files, gives `app_api` its password and makes the first school. The API itself connects as `app_api`, over an encrypted connection whose certificate is checked against Supabase's root certificate (`backend/db/certs`, valid until April 2031, downloaded from Supabase).
+
+Tried on 23 December 2026 with a real PostgreSQL 16 over TLS, an owner with the rights of Supabase's `postgres` and a stand-in for Supabase: an empty database to a sign-in as admin, starting again, adding a gate phone, starting without the setup passwords, and a wrong password. The server used about 180 MB of memory; Render's free plan has 512. **Not tried yet:** Render, and a real Supabase project with its pooler.

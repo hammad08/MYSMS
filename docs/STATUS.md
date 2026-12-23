@@ -33,6 +33,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN8 | Daily diary on Android: writing, editing and sending the diary of a class. Checked with pictures and against the demo server; not yet on an emulator. |
 
 ## In review
+- Test server on Render's free plan (`render.yaml`, `backend/src/start-hosted.ts`, `docs/deploy/render.md`): sets up database, storage, first school and admin by itself. Tried on a real PostgreSQL with a stand-in for Supabase, not yet on Render.
 - AN10 release build for Android 16, release guide and Play Store checklist (`docs/deploy/android-release.md`). Open: running the shrunk build and the pilot flows on an emulator.
 
 ## Ready to start (all dependencies done)
