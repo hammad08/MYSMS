@@ -589,6 +589,8 @@ data class ImportRowError(
     val column: String,
     val code: String,
     val message: String,
+    /** What the message names, to say it in another language: the other rows ("5, 12"), a class or section, an admission number or a student. Null when there is nothing to name */
+    val detail: String?,
 )
 
 @Serializable

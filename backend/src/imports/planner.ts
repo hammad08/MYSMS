@@ -54,11 +54,14 @@ export async function planRows(db: Tx, raw: RawRow[], mode: OnExisting, tools: P
     const c = checkRow(r, sections);
     return { ...c, cnicHash: c.dto.father_cnic ? tools.cnicHash(c.dto.father_cnic) : null, section: byId.get(c.dto.section_id) };
   });
-  const fail = (r: PlannedRow, f: Field, code: string, message: string) => {
+  const fail = (r: PlannedRow, f: Field, code: string, message: string, detail: string | null = null) => {
     const column = COLUMN[f].title;
-    if (!r.errors.some((e) => e.column === column)) r.errors.push({ row: r.raw.row, column, code, message });
+    if (!r.errors.some((e) => e.column === column)) r.errors.push({ row: r.raw.row, column, code, message, detail });
   };
-  const others = (all: PlannedRow[], self: PlannedRow) => { const n = all.filter((x) => x !== self).map((x) => x.raw.row); return `row ${n.slice(0, 3).join(', ')}${n.length > 3 ? ' and more' : ''}`; };
+  const others = (all: PlannedRow[], self: PlannedRow) => {
+    const n = all.filter((x) => x !== self).map((x) => x.raw.row), first = n.slice(0, 3).join(', ');
+    return { text: `row ${first}${n.length > 3 ? ' and more' : ''}`, rows: `${first}${n.length > 3 ? ' …' : ''}` };
+  };
 
   // ---- which rows are about a student the school already has
   const hashes = [...new Set(rows.flatMap((r) => r.cnicHash ?? []))], numbers = [...new Set(rows.flatMap((r) => r.dto.admission_no ?? []))];
@@ -71,7 +74,7 @@ export async function planRows(db: Tx, raw: RawRow[], mode: OnExisting, tools: P
   for (const r of rows) {
     const id = identityOf(r), same = id ? byIdentity.get(id) : undefined, holder = r.dto.admission_no ? byNumber.get(r.dto.admission_no) : undefined;
     if (!holder) {
-      if (same && r.dto.admission_no) fail(r, 'admission_no', 'student_exists', `This student is already in the list, with admission number ${same.admissionNo}`);
+      if (same && r.dto.admission_no) fail(r, 'admission_no', 'student_exists', `This student is already in the list, with admission number ${same.admissionNo}`, same.admissionNo);
       else r.existing = same;
       continue;
     }
@@ -79,16 +82,16 @@ export async function planRows(db: Tx, raw: RawRow[], mode: OnExisting, tools: P
     if (!id) continue; // the row has other errors, which come first
     // One of the three may have been corrected in the file. With less in common it is somebody else, who must not be overwritten.
     const alike = [nameKey(holder.name) === nameKey(r.dto.name), day(holder.dateOfBirth) === r.dto.date_of_birth, holder.fatherCnicHash === r.cnicHash].filter(Boolean).length;
-    if (alike < 2) fail(r, 'admission_no', 'number_taken', `This admission number belongs to another student, ${holder.name}`);
-    else if (same && same.id !== holder.id) fail(r, 'name', 'student_exists', `This student is already in the list, with admission number ${same.admissionNo}`);
+    if (alike < 2) fail(r, 'admission_no', 'number_taken', `This admission number belongs to another student, ${holder.name}`, holder.name);
+    else if (same && same.id !== holder.id) fail(r, 'name', 'student_exists', `This student is already in the list, with admission number ${same.admissionNo}`, same.admissionNo);
     else r.existing = holder;
   }
 
   // ---- rows against each other
-  for (const all of groups(rows, identityOf).values()) for (const r of all.slice(1)) fail(r, 'name', 'twice_in_file', `The same student is also in row ${all[0].raw.row}`);
-  for (const all of groups(rows, (r) => r.existing?.id).values()) for (const r of all.slice(1)) fail(r, 'name', 'twice_in_file', `The same student is also in row ${all[0].raw.row}`);
-  for (const all of groups(rows, (r) => r.dto.admission_no).values()) if (all.length > 1) for (const r of all) fail(r, 'admission_no', 'twice_in_file', `This admission number is also in ${others(all, r)}`);
-  for (const all of groups(rows, (r) => (r.section && r.dto.roll_no ? place(r.section.id, r.dto.roll_no) : null)).values()) if (all.length > 1) for (const r of all) fail(r, 'roll_no', 'twice_in_file', `This roll number is also in ${others(all, r)}, in the same section`);
+  for (const all of groups(rows, identityOf).values()) for (const r of all.slice(1)) fail(r, 'name', 'twice_in_file', `The same student is also in row ${all[0].raw.row}`, `${all[0].raw.row}`);
+  for (const all of groups(rows, (r) => r.existing?.id).values()) for (const r of all.slice(1)) fail(r, 'name', 'twice_in_file', `The same student is also in row ${all[0].raw.row}`, `${all[0].raw.row}`);
+  for (const all of groups(rows, (r) => r.dto.admission_no).values()) if (all.length > 1) for (const r of all) { const o = others(all, r); fail(r, 'admission_no', 'twice_in_file', `This admission number is also in ${o.text}`, o.rows); }
+  for (const all of groups(rows, (r) => (r.section && r.dto.roll_no ? place(r.section.id, r.dto.roll_no) : null)).values()) if (all.length > 1) for (const r of all) { const o = others(all, r); fail(r, 'roll_no', 'twice_in_file', `This roll number is also in ${o.text}, in the same section`, o.rows); }
 
   // ---- permission
   const stopped = await tools.stopped(db, [...new Set(rows.flatMap((r) => (r.dto.whatsapp_opt_in ? r.dto.whatsapp_number ?? [] : [])))]);

@@ -91,7 +91,7 @@ export class ImportsService {
         const changed = rows.filter((r, i) => kept.verdicts[i] !== 'error' && verdict(r) !== kept.verdicts[i]);
         if (changed.length) {
           throw ApiError.conflict('Some rows no longer fit the students in the app, so nothing was imported. Upload the file again',
-            changed.flatMap((r) => (r.errors.length ? r.errors : [{ row: r.raw.row, column: 'Student Name', code: 'changed', message: 'This student was added or removed after the preview' }]).map(detail)));
+            changed.flatMap((r) => (r.errors.length ? r.errors : [{ row: r.raw.row, column: 'Student Name', code: 'changed', message: 'This student was added or removed after the preview', detail: null }]).map(detail)));
         }
 
         const existing = wanted.filter((r) => r.existing), fresh = wanted.filter((r) => !r.existing);

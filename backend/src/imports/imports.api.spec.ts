@@ -105,6 +105,7 @@ it('reports every problem with its row and column, and never repeats a CNIC or n
     [9, 'WhatsApp Permission', 'opted_out'], [11, 'Admission No', 'twice_in_file'], [12, 'Admission No', 'twice_in_file'],
     [13, 'Roll No', 'twice_in_file'], [14, 'Roll No', 'twice_in_file'], [16, 'Roll No', 'roll_no_taken'], [18, 'Student Name', 'twice_in_file'],
   ]);
+  expect(p.errors.filter((e: any) => e.detail !== null).map((e: any) => [e.row, e.detail])).toEqual([[3, 'Nine'], [4, 'Z'], [11, '12'], [12, '11'], [13, '14'], [14, '13'], [18, '17']]);
   expect(p).toMatchObject({ total_rows: 17, error_rows: 14, ready_rows: 3 });
   expect(JSON.stringify(p)).not.toMatch(/98765|7770001|5555555/);
 
@@ -136,6 +137,7 @@ it('knows students the school already has: skips or updates them, and never writ
     child({ 'Admission No': bilal.admission_no }), child({ 'Admission No': 'G-1' }),
   ]);
   expect(problems(p)).toEqual([[4, 'Admission No', 'student_exists'], [4, 'Student Name', 'twice_in_file'], [5, 'Admission No', 'number_taken'], [6, 'Admission No', 'number_reserved']]);
+  expect(p.errors.map((e: any) => e.detail)).toEqual([bilal.admission_no, '2', 'Bilal', null]);
   expect(p).toMatchObject({ existing_rows: 2, ready_rows: 0, error_rows: 3 });
   expect(p.existing.map((e: any) => [e.row, e.admission_no, e.existing_student_id])).toEqual([[2, bilal.admission_no, bilal.id], [3, fatima.admission_no, fatima.id]]);
   expect(p.errors[0].message).toContain(bilal.admission_no);
@@ -213,6 +215,8 @@ it('refuses an old preview, another session, other schools, teachers, and files 
 
   const no = await upload(Buffer.from('a,b'));
   expect([no.status, no.body.error.details[0]]).toEqual([422, { field: 'file', code: 'not_xlsx', message: 'This is not an Excel file (.xlsx)' }]);
+  const heading = await upload(excel([[...child(), 'Red', '4']], [...ALL, 'Colour', 'Bus']));
+  expect([heading.status, heading.body.error.details.map((d: any) => [d.field, d.code])]).toEqual([422, [['Colour', 'unknown_column'], ['Bus', 'unknown_column']]]);
   expect((await upload(Buffer.alloc(5 * 1024 * 1024 + 1))).status).toBe(413);
   expect((await post('/students/import/preview', {})).status).toBe(422);
   expect((await upload(excel([child()], ALL), A, 'طلبہ.xlsx')).body.file_name).toBe('طلبہ.xlsx');

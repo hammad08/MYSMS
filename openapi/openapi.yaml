@@ -8244,12 +8244,18 @@ components:
           type: string
         message:
           type: string
+        detail:
+          type:
+          - string
+          - 'null'
+          description: 'What the message names, to say it in another language: the other rows ("5, 12"), a class or section, an admission number or a student. Null when there is nothing to name'
       additionalProperties: false
       required:
       - row
       - column
       - code
       - message
+      - detail
     ImportRowPreview:
       type: object
       properties:

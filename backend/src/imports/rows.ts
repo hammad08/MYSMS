@@ -9,10 +9,12 @@ import { readXlsx, XlsxError, XlsxRow } from './xlsx-reader';
 
 /** One row of the file as text, before any check. This is what is kept (encrypted) between preview and import. */
 export interface RawRow { row: number; cells: Partial<Record<Field, string>>; bad?: Field[] }
-export interface RowError { row: number; column: string; code: string; message: string }
+/** `detail` is what the message names (another row, a class, an admission number), so that the app can say it in Urdu too. */
+export interface RowError { row: number; column: string; code: string; message: string; detail: string | null }
 export interface SectionOption { id: string; name: string; className: string }
 
-const refuse = (code: string, message: string) => ApiError.validation([{ field: 'file', code, message }], message);
+/** `columns`: the ones it is about, when it is about some. */
+const refuse = (code: string, message: string, columns: string[] = []) => ApiError.validation((columns.length ? columns : ['file']).map((field) => ({ field, code, message })), message);
 const list = (xs: string[]) => xs.map((x) => `"${x}"`).join(', ');
 /** Without the invisible marks that come along when text is copied from WhatsApp or a web page, and with single spaces. */
 const clean = (s: string) => s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim();
@@ -36,10 +38,10 @@ export function readRows(data: Uint8Array): RawRow[] {
     else columns.set(i, f);
   }
   const missing = COLUMNS.filter((c) => c.required && ![...columns.values()].includes(c.field)).map((c) => c.title);
-  if (missing.length) throw refuse('missing_column', `The file has no column ${list(missing)}`);
-  if (twice.length) throw refuse('column_twice', `The file has the column ${list(twice)} more than once`);
+  if (missing.length) throw refuse('missing_column', `The file has no column ${list(missing)}`, missing);
+  if (twice.length) throw refuse('column_twice', `The file has the column ${list(twice)} more than once`, twice);
   // Not ignored: a mistyped "WhatsApp Permision" would otherwise lose every parent's answer without a word.
-  if (unknown.length) throw refuse('unknown_column', `The column ${list(unknown)} is not known. Remove it, or use the name from the template`);
+  if (unknown.length) throw refuse('unknown_column', `The column ${list(unknown)} is not known. Remove it, or use the name from the template`, unknown);
 
   const out: RawRow[] = [];
   for (const r of rows.slice(at + 1)) {
@@ -97,7 +99,7 @@ export interface CheckedRow { raw: RawRow; dto: StudentCreateDto; errors: RowErr
 /** Checks one row by itself with the rules of the student form (StudentCreateDto). Nothing of the CNIC or number is repeated in a message. */
 export function checkRow(raw: RawRow, sections: SectionOption[]): CheckedRow {
   const errors: RowError[] = [], failed = new Set<Field>(raw.bad);
-  const fail = (f: Field, code: string, message: string) => { failed.add(f); errors.push({ row: raw.row, column: COLUMN[f].title, code, message }); };
+  const fail = (f: Field, code: string, message: string, detail: string | null = null) => { failed.add(f); errors.push({ row: raw.row, column: COLUMN[f].title, code, message, detail }); };
   const problem = (f: Field) => { const [code, message] = PROBLEM[f] ?? ['invalid', 'This value cannot be used']; fail(f, code, message); };
   for (const f of raw.bad ?? []) fail(f, 'cell_error', 'Excel shows an error in this cell');
 
@@ -121,11 +123,11 @@ export function checkRow(raw: RawRow, sections: SectionOption[]): CheckedRow {
   const cls = raw.cells.class, sec = raw.cells.section;
   if (cls && !failed.has('class')) {
     const inClass = pick(sections, (s) => s.className, cls, classKey), names = new Set(inClass.map((s) => s.className));
-    if (!names.size) fail('class', 'class_not_found', `There is no class "${cls}" with sections in the current session`);
-    else if (names.size > 1) fail('class', 'class_unclear', `"${cls}" can mean ${list([...names])}. Write the full name`);
+    if (!names.size) fail('class', 'class_not_found', `There is no class "${cls}" with sections in the current session`, cls);
+    else if (names.size > 1) fail('class', 'class_unclear', `"${cls}" can mean ${list([...names])}. Write the full name`, [...names].join(', '));
     else if (sec && !failed.has('section')) {
       const found = pick(inClass, (s) => s.name, sec, sectionKey);
-      if (found.length !== 1) fail('section', 'section_not_found', `${[...names][0]} has no section "${sec}"`);
+      if (found.length !== 1) fail('section', 'section_not_found', `${[...names][0]} has no section "${sec}"`, sec);
       else body.section_id = found[0].id;
     }
   }
