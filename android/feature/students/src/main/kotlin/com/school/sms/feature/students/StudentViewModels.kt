@@ -171,7 +171,7 @@ class StudentFormViewModel @Inject constructor(
     fun remove(then: () -> Unit) = change(then = then) { api.deleteStudent(state.value.data!!.student!!.id) }
 
     private fun whyRefused(r: ApiFailure.Refused): Int = when (r.code) {
-        ErrorCode.DUPLICATE -> R.string.student_number_taken
+        ErrorCode.DUPLICATE -> if (r.fields.any { it.field == "name" }) R.string.student_exists else R.string.student_number_taken
         ErrorCode.CONFLICT -> R.string.student_stopped
         else -> when (r.fields.firstOrNull()?.field) {
             "whatsapp_number" -> R.string.student_phone_wrong

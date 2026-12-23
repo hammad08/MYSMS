@@ -33,7 +33,7 @@ enum class AuditWhen(@StringRes val label: Int, val days: Long?) {
 /** [entity]: the server's words for what was changed. */
 enum class AuditWhat(@StringRes val label: Int, val entity: String?) {
     ALL(R.string.log_everything, null), SENT(R.string.log_what_sent, "message_batch,message"), MARKS(R.string.log_what_marks, "mark,subject_term_max"), RESULTS(R.string.log_what_results, "result_publication"),
-    ATTENDANCE(R.string.log_what_attendance, "attendance"), STUDENTS(R.string.log_what_students, "student"), DIARY(R.string.log_what_diary, "diary"), NOTICES(R.string.log_what_notices, "notice"),
+    ATTENDANCE(R.string.log_what_attendance, "attendance,attendance_day"), STUDENTS(R.string.log_what_students, "student"), DIARY(R.string.log_what_diary, "diary"), NOTICES(R.string.log_what_notices, "notice"),
     STAFF(R.string.log_what_staff, "staff,teacher_assignment"), SETTINGS(R.string.log_what_settings, "school,school_settings,session,class,section,subject,class_subject,grading_scheme"),
 }
 

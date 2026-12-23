@@ -4,7 +4,7 @@ import { maskPhone } from '../common/http/mask';
 import { TenantTx } from '../tenancy/tenant-tx';
 import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
-import { asConsent, ConsentState, nextConsent, NO_CONSENT, OptInSource, OptOutSource } from './consent';
+import { asConsent, ConsentState, nextConsent, NO_CONSENT, OptInSource } from './consent';
 import { GuardianReplaceDto } from './students.dto';
 import { StudentAccessService } from './student-access.service';
 import { guardianView } from './student.view';
@@ -144,15 +144,10 @@ export class GuardiansService {
     });
   }
 
-  /** number -> STOP consent state, for numbers that opted out with a STOP reply anywhere in this school. */
+  /** number -> STOP consent state, for numbers that ever replied STOP to this school, also when no guardian has them now. */
   private async stoppedNumbers(db: Tx, numbers: string[]): Promise<Map<string, ConsentState>> {
-    const rows = await db.guardian.findMany({
-      where: { whatsappNumber: { in: numbers }, optOutSource: 'stop_reply', whatsappOptIn: false, deletedAt: null },
-      orderBy: { optedOutAt: 'desc' },
-    });
-    const out = new Map<string, ConsentState>();
-    for (const r of rows) if (!out.has(r.whatsappNumber)) out.set(r.whatsappNumber, { ...NO_CONSENT, optedOutAt: r.optedOutAt, optOutSource: 'stop_reply' });
-    return out;
+    const rows = await db.whatsappStop.findMany({ where: { whatsappNumber: { in: numbers } } });
+    return new Map(rows.map((r) => [r.whatsappNumber, { ...NO_CONSENT, optedOutAt: r.stoppedAt, optOutSource: 'stop_reply' }]));
   }
 
   // ------------------------------------------------------------------ for other tasks (messaging, attendance)
@@ -204,15 +199,24 @@ export class GuardiansService {
   }
 
   /**
-   * STOP handling hook (for the WhatsApp webhook task, run in a SystemTx): opts a number out on every guardian and student row
-   * that carries it, across schools unless `schoolId` is given. Returns how many guardians changed. Does not log the number.
+   * STOP handling hook (for the WhatsApp webhook task, run in a SystemTx): remembers the number for every school that has or had
+   * it or wrote to it, and opts it out on every guardian and student row that carries it, deleted ones too because they can be
+   * restored. Returns how many guardians changed. Does not log the number.
    */
-  async recordOptOutByNumber(db: Tx, e164: string, source: OptOutSource = 'stop_reply', opts: { schoolId?: string } = {}): Promise<number> {
+  async recordOptOutByNumber(db: Tx, e164: string): Promise<number> {
     const now = new Date();
-    const where = { whatsappNumber: e164, deletedAt: null, ...(opts.schoolId ? { schoolId: opts.schoolId } : {}) };
-    const changes = { whatsappOptIn: false, optedOutAt: now, optOutSource: source };
-    const g = await db.guardian.updateMany({ where: { ...where, OR: [{ whatsappOptIn: true }, { optOutSource: null }] }, data: changes });
-    await db.student.updateMany({ where: { ...where, OR: [{ whatsappOptIn: true }, { optOutSource: null }] }, data: changes });
+    await db.$executeRaw`
+      INSERT INTO whatsapp_stops (school_id, whatsapp_number, stopped_at)
+      SELECT school_id, ${e164}, ${now} FROM (
+        SELECT school_id FROM guardians WHERE whatsapp_number = ${e164}
+        UNION SELECT school_id FROM students WHERE whatsapp_number = ${e164}
+        UNION SELECT school_id FROM messages WHERE recipient_e164 = ${e164}) s
+      ON CONFLICT DO NOTHING`;
+    // An opt-out by the admin becomes a STOP, which staff cannot take back.
+    const where = { whatsappNumber: e164, OR: [{ optOutSource: null }, { optOutSource: { not: 'stop_reply' } }] };
+    const changes = { whatsappOptIn: false, optedOutAt: now, optOutSource: 'stop_reply' };
+    const g = await db.guardian.updateMany({ where, data: changes });
+    await db.student.updateMany({ where, data: changes });
     return g.count;
   }
 }

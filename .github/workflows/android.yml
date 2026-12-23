@@ -27,6 +27,12 @@ jobs:
         with:
           gradle-version: "8.9"
           build-root-directory: android
+      # The tests download the Android runtime themselves, outside Gradle's cache. Without this, a hiccup of the server fails all of them.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: robolectric-
       - name: Assemble debug
         run: gradle assembleDebug --stacktrace
       - name: Unit tests

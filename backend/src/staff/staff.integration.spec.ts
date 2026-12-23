@@ -82,6 +82,7 @@ describe('staff, assignments and can_send (PGlite)', () => {
       const r = await as('admin', env.A, 'patch', `/teachers/${t}`, { temporary_password: 'Second-pass-678' });
       expect(r.status).toBe(200); expect(JSON.stringify(r.body)).not.toMatch(/Second-pass/);
       expect((await as('admin', env.A, 'patch', `/teachers/${t}`, { temporary_password: 'short' })).status).toBe(422);
+      expect((await as('admin', env.A, 'patch', `/teachers/${t}`, { temporary_password: null })).status).toBe(422);
       expect((await as('admin', env.B, 'patch', `/teachers/${t}`, { temporary_password: 'Hijack-pass-678' })).status).toBe(404);
       expect([await login('First-pass-345'), await login('Second-pass-678')]).toEqual([401, 200]);
       const logs = (await env.t.db.admin.query<any>(`SELECT * FROM audit_logs WHERE school_id = $1 AND action = 'staff.password_reset'`, [env.A.schoolId])).rows;

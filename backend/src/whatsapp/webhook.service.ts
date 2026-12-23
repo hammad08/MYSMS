@@ -90,7 +90,7 @@ export class WebhookService {
     const e164 = `+${digits}`;
     if (!/^\+[1-9][0-9]{7,14}$/.test(e164)) return;
     await this.system.run(async (db) => {
-      const changed = await this.guardians.recordOptOutByNumber(db, e164, 'stop_reply');
+      const changed = await this.guardians.recordOptOutByNumber(db, e164);
       const cancelled = await db.$executeRawUnsafe(
         `UPDATE messages SET status = 'cancelled', error_code = 'OPTED_OUT' WHERE recipient_e164 = $1 AND status = 'pending'`, e164);
       this.log.log(`STOP from ${maskPhone(e164)}: ${changed} guardian(s) opted out, ${cancelled} queued message(s) cancelled`);

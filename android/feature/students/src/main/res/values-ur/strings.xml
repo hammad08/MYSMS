@@ -49,6 +49,7 @@
     <string name="student_no_number">واٹس ایپ نمبر نہیں</string>
     <string name="student_not_agreed">والدین نے اجازت نہیں دی</string>
     <string name="student_number">نمبر</string>
+    <string name="student_exists">یہ طالب علم پہلے سے فہرست میں ہے، اسی نام، تاریخ پیدائش اور والد کے شناختی کارڈ کے ساتھ۔</string>
     <string name="student_number_taken">یہ داخلہ نمبر یا رول نمبر پہلے سے کسی کا ہے۔</string>
     <string name="student_parent">والدین واٹس ایپ پر</string>
     <string name="student_phone_hint">مثلاً ⁦0300 1234567⁩</string>

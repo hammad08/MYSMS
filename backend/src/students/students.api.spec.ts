@@ -50,6 +50,8 @@ beforeAll(async () => {
 });
 afterAll(async () => { spies.forEach((s) => s.mockRestore()); await t.close(); });
 
+const stop = (number: string) => t.app.get(SystemTx).run((db) => t.app.get(GuardiansService).recordOptOutByNumber(db, number));
+
 describe('create, read, update', () => {
   it('creates a student with a generated admission number, normalised phone, consent off and masked CNIC', async () => {
     const r = await api.post(A, 'admin', '/students', { name: 'Ayesha Khan', gender: 'F', date_of_birth: '2015-03-04', section_id: A.sectionA, roll_no: 1,
@@ -121,8 +123,7 @@ describe('create, read, update', () => {
 
   it('opted-out-by-STOP numbers cannot be switched on by staff', async () => {
     const s = await create(A, { whatsapp_number: '03007770001', whatsapp_opt_in: true });
-    await t.db.db.query(`UPDATE guardians SET whatsapp_opt_in=false, opted_out_at=now(), opt_out_source='stop_reply' WHERE student_id=$1`, [s.id]);
-    await t.db.db.query(`UPDATE students SET whatsapp_opt_in=false, opted_out_at=now(), opt_out_source='stop_reply' WHERE id=$1`, [s.id]);
+    await stop('+923007770001');
     expect((await api.get(A, 'admin', `/students/${s.id}`)).body.opted_out_by_stop).toBe(true);
     const r = await api.patch(A, 'admin', `/students/${s.id}`, { whatsapp_opt_in: true });
     expect(r.status).toBe(409);
@@ -131,6 +132,27 @@ describe('create, read, update', () => {
     expect(sib.status).toBe(409);
     const sib2 = await create(A, { whatsapp_number: '03007770001' });
     expect(sib2).toMatchObject({ whatsapp_opt_in: false, opted_out_by_stop: true });
+  });
+
+  it('a STOP stays with the number when the parent gets another one and the old one comes back', async () => {
+    const s = await create(A, { whatsapp_number: '03007770003', whatsapp_opt_in: true });
+    await stop('+923007770003');
+    const patch = (b: object) => api.patch(A, 'admin', `/students/${s.id}`, b);
+    expect((await patch({ whatsapp_number: '03007770004', whatsapp_opt_in: true })).body).toMatchObject({ whatsapp_opt_in: true, opted_out_by_stop: false });
+    expect((await patch({ whatsapp_number: '03007770003', whatsapp_opt_in: true })).status).toBe(409);
+    expect((await patch({ whatsapp_number: '03007770003' })).body).toMatchObject({ whatsapp_opt_in: false, opted_out_by_stop: true });
+
+    // The same through the list of guardians: left out once, then entered again.
+    const put = (number: string, agreed: boolean) => api.put(A, 'admin', `/students/${s.id}/guardians`, { guardians: [{ relation: 'father', name: 'F', whatsapp_number: number, is_primary: true, whatsapp_opt_in: agreed }] });
+    expect((await put('03007770005', true)).status).toBe(200);
+    expect((await put('03007770003', true)).status).toBe(409);
+  });
+
+  it('a STOP after the admin already switched messages off cannot be taken back by the admin', async () => {
+    const s = await create(A, { whatsapp_number: '03007770006', whatsapp_opt_in: true });
+    await api.patch(A, 'admin', `/students/${s.id}`, { whatsapp_opt_in: false });
+    await stop('+923007770006');
+    expect((await api.patch(A, 'admin', `/students/${s.id}`, { whatsapp_opt_in: true })).status).toBe(409);
   });
 
   it('recordOptOutByNumber (hook for the webhook task) opts the number out on guardians and students', async () => {
@@ -153,6 +175,18 @@ describe('duplicate and conflict handling', () => {
     expect(typed.admission_no).toBe('2026-0500');
     const next = await create(A);
     expect(next.admission_no).toBe('2026-0501');
+  });
+
+  it('the same child is added only once, also when the request is sent twice at the same moment', async () => {
+    const child = body(A, { name: 'Zoya Malik' });
+    const both = await Promise.all([api.post(A, 'admin', '/students', child), api.post(A, 'admin', '/students', child)]);
+    expect(both.map((r) => r.status).sort()).toEqual([201, 409]);
+    const again = await api.post(A, 'admin', '/students', { ...child, name: 'zoya malik', roll_no: 88 });
+    expect(again.body.error).toMatchObject({ code: 'duplicate', details: [{ field: 'name', code: 'student_exists' }] });
+    expect((await api.post(A, 'admin', '/students', { ...child, name: 'Zara Malik' })).status).toBe(201); // a twin
+    const id = both.find((r) => r.status === 201)!.body.id;
+    await api.del(A, 'admin', `/students/${id}`);
+    expect((await api.post(A, 'admin', '/students', child)).status).toBe(201); // the first one was removed
   });
 
   it('a duplicate roll number in a section is a 409; PATCH may move a student to another section', async () => {

@@ -141,6 +141,8 @@ describe('Save attendance', () => {
     expect((await daily()).counts).toEqual({ present: 1, absent: 3, late: 0, leave: 0, unmarked: 0 });
     await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
     expect((await daily()).counts.unmarked).toBe(1);
+    const log = (await as('admin', 'get', '/audit-logs?entity=attendance,attendance_day')).body.data;
+    expect(log.map((l: any) => l.action)).toContain('attendance.save');
   });
 
   it('manual save keeps earlier entries and reports a different status as a conflict', async () => {
@@ -254,6 +256,14 @@ describe('reports', () => {
     expect(csv.headers['content-type']).toContain('text/csv'); expect(csv.text.trim().split('\r\n')).toHaveLength(5);
     expect((await as('admin', 'get', `/attendance/monthly.csv?sectionId=${A.sectionA}&month=2026-12`)).text).toContain('1,Alpha-1,Student 1,2026-12,4,1,1,1,1,0,66.67,Present,Late,Absent,Leave');
     expect((await as('admin', 'get', `/attendance/daily.csv?sectionId=${A.sectionA}&date=2026-12-02`)).text).toContain('1,Alpha-1,Student 1,2026-12-02,Late,Manual,');
+  });
+  it('an entry from before the child joined does not make up for a day missed since', async () => {
+    await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
+    const entry = (child: number, date: string) => item(child, { date, status: 'present', recorded_at: `${date}T03:00:00Z` });
+    await sync([entry(0, '2026-12-01'), entry(0, '2026-12-15'), entry(1, '2026-12-01')]);
+    await sql(`UPDATE enrollments SET created_at = '2026-12-10T05:00:00Z' WHERE id = $1`, [kid(1).enrollmentId]);
+    expect((await as('teacher', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-12`)).body.rows[1].unmarked).toBe(1);
+    await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
   });
   it('a teacher sees only their sections and a school only its own', async () => {
     expect((await as('teacher', 'get', `/attendance/daily?sectionId=${A.sectionB}&date=2026-12-22`)).status).toBe(403);

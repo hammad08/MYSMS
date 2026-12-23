@@ -111,7 +111,7 @@ export class AttendanceService {
     await this.markSaved(db, [{ sectionId, date }]);
     const saved = placed.filter((p) => p.kind === 'accepted').length;
     const kept = placed.flatMap((p) => (p.kind === 'duplicate' || p.kind === 'conflict' ? [p.row] : []));
-    await this.audit.log('attendance.save', 'section', sectionId, { after: { date, saved, already_marked: kept.length } });
+    await this.audit.log('attendance.save', 'attendance_day', sectionId, { after: { date, saved, already_marked: kept.length } });
     const views = await entryViews(db, kept);
     // Children left without any entry. Reports cannot count them, so the app shows this number.
     const unmarked = roster.size - (await db.attendance.count({ where: { enrollmentId: { in: [...roster.values()] }, date: toDb(date) } }));

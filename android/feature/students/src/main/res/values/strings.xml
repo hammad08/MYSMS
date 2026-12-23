@@ -49,6 +49,7 @@
     <string name="student_no_number">No WhatsApp number</string>
     <string name="student_not_agreed">Parent has not agreed</string>
     <string name="student_number">Number</string>
+    <string name="student_exists">This student is already in the list, with the same name, date of birth and father’s CNIC.</string>
     <string name="student_number_taken">This admission number or roll number is already taken.</string>
     <string name="student_parent">Parent on WhatsApp</string>
     <string name="student_phone_hint">For example 0300 1234567</string>

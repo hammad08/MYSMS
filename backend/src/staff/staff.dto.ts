@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { PaginationQuery } from '../common/http/pagination';
 import { IsPkMobile, lowered, trimmed } from './dto.helpers';
 
@@ -23,8 +23,8 @@ export class TeacherUpdateDto {
   @IsOptional() @IsPkMobile() phone?: string;
   @IsOptional() @IsIn(LANGS) preferred_language?: 'en' | 'ur';
   @IsOptional() @IsBoolean() is_active?: boolean;
-  /** A new password from the admin, for a teacher who forgot theirs. */
-  @IsOptional() @IsString() @MinLength(10) @MaxLength(72) temporary_password?: string;
+  /** A new password from the admin, for a teacher who forgot theirs. Null is not one. */
+  @ValidateIf((o) => o.temporary_password !== undefined) @IsString() @MinLength(10) @MaxLength(72) temporary_password?: string;
   @IsOptional() @IsBoolean() can_send?: boolean;
 }
 

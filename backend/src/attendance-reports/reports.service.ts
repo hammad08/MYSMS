@@ -82,7 +82,7 @@ export class AttendanceReportsService {
         for (const o of others) if (fromDb(o.date) >= joined.get(o.enrollmentId)!) elsewhere.set(o.enrollmentId, (elsewhere.get(o.enrollmentId) ?? 0) + 1);
       }
       // Saved days since the child joined that have no entry for them. They are not in the percentage, so they are shown.
-      const unmarked = (id: string) => (joined.has(id) ? Math.max(0, days.filter((d) => fromDb(d) >= joined.get(id)!).length - (byChild.get(id)?.length ?? 0) - (elsewhere.get(id) ?? 0)) : 0);
+      const unmarked = (id: string) => (joined.has(id) ? Math.max(0, days.filter((d) => fromDb(d) >= joined.get(id)!).length - (byChild.get(id) ?? []).filter((r) => fromDb(r.date) >= joined.get(id)!).length - (elsewhere.get(id) ?? 0)) : 0);
       const list = [...rolls].map(([id, s]) => {
         const mine = byChild.get(id) ?? [], c = countOf(mine), on = new Map(mine.map((r) => [fromDb(r.date), r.status]));
         return { student_id: s.studentId, name: s.name, roll_no: s.roll, ...c, unmarked: unmarked(id), marks: dates.map((d) => on.get(d) ?? null), percentage: percentage(c) };
