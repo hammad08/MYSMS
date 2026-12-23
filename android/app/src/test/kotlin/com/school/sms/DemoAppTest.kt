@@ -378,6 +378,89 @@ class DemoAppTest {
         see(hasText("Absent") and hasText(absent)) // read together
     }
 
+    /** Class 5 A lacks the Maths marks of five children in Term 1. */
+    @Test fun `a teacher enters marks, also after a break in the connection, and the admin locks and unlocks them`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        fun back() = compose.onNodeWithContentDescription("Back").performClick()
+        fun type(keys: String) = keys.forEach { if (it == '.') compose.onNodeWithContentDescription("Decimal point").performClick() else compose.onAllNodesWithText("$it").onLast().performClick() }
+        fun marks() = call("/exams/marks?sectionId=$section&term=1")
+        val maths = Regex("\"class_subject_id\":\"([^\"]+)\",\"name\":\"Maths\"").find(marks())!!.groupValues[1]
+        fun saved(what: String) = Regex("\\{[^{}]*$maths[^{}]*\\}").findAll(marks()).count { what in it.value }
+        cable = Cable(3001, 3000)
+        signIn("teacher", "Enter marks")
+        compose.onNodeWithText("Enter marks").performClick()
+        see(hasText("5 marks left before results are ready."))
+        compose.onNodeWithText("Maths").performClick()
+        see(hasText("2 of 7 done"))
+        type("42")
+        type("55")
+        see(hasText("The most is", substring = true))
+        compose.onNodeWithText("Next").performClick() // stays, and saves nothing
+        repeat(2) { compose.onNodeWithContentDescription("Delete last digit").performClick() }
+        type("38.5")
+        compose.onNodeWithText("Next").performClick()
+        see(hasText("Saved"))
+        assertEquals(1, saved("\"obtained\":\"38.50\""))
+        cable!!.cut()
+        type("15")
+        compose.waitUntil(WAIT) { // it tries once more by itself, after a pause that passes only here
+            ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
+            compose.onAllNodesWithText("Not saved yet:", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        see(hasText("does not answer", substring = true) or hasText("You need internet", substring = true))
+        see(hasText("Not saved yet:", substring = true) and hasText("15", substring = true))
+        cable = Cable(3001, 3000)
+        compose.onNodeWithText("Try again").performClick()
+        see(hasText("5 of 7 done"))
+        see(hasText("Saved"))
+        assertEquals(1, saved("\"obtained\":\"15.00\""))
+        compose.onNodeWithText("Absent").performClick()
+        see(hasText("6 of 7 done"))
+        type("5")
+        back() // the mark in the open box still goes along
+        see(hasText("All marks are in. The results are ready."))
+        assertEquals(1, saved("\"is_absent\":true"))
+        assertEquals(1, saved("\"obtained\":\"5.00\""))
+        compose.onNodeWithText("Maximum marks").assertDoesNotExist()
+        compose.onNodeWithText("See class results").performClick()
+        see(hasText("Marks are open.", substring = true))
+        compose.onNodeWithText("Lock marks").assertDoesNotExist()
+        back()
+        see(hasText("See class results"))
+        back()
+        see(hasContentDescription("Sign out"))
+        compose.onNodeWithContentDescription("Sign out").performClick()
+
+        signIn("admin", "Send reports")
+        compose.onNodeWithText("Exams").performScrollTo().performClick()
+        see(hasText("Class\u00A05\u00A0A", substring = true) and hasClickAction())
+        compose.onNodeWithText("Class\u00A05\u00A0A", substring = true).performClick()
+        if (compose.onAllNodesWithText("Open", substring = true).fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Open", substring = true).performClick()
+        see(hasText("All marks are in. The results are ready."))
+        compose.onNodeWithText("See class results").performClick()
+        see(hasText("Lock marks"))
+        compose.onNodeWithText("Lock marks").performClick()
+        compose.onAllNodesWithText("Lock marks").onLast().performClick()
+        see(hasText("Marks are locked since", substring = true))
+        assertTrue("\"locked\":true" in marks())
+        see(hasText("Unlock marks"))
+        compose.onNodeWithText("Unlock marks").performClick()
+        compose.onNode(hasText("Reason") and hasSetTextAction()).performTextInput("Wrong mark in Maths")
+        compose.onAllNodesWithText("Unlock marks").onLast().performClick()
+        see(hasText("Marks are open.", substring = true))
+        assertTrue("\"locked\":false" in marks())
+        assertTrue("Wrong mark in Maths" in call("/audit-logs?entity=result_publication", adminToken))
+
+        // One child, whose percentage is the server's own.
+        val ali = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Ali%20Raza", adminToken))!!.groupValues[1]
+        compose.onNode(hasContentDescription("Ali Raza", substring = true)).performClick()
+        see(hasText("See the PDF"))
+        val percentage = Regex("\"rank\"|\"total_obtained\":\"[^\"]+\",\"percentage\":\"([^\"]+)").find(call("/results/student/$ali?term=1", adminToken))!!.groupValues[1]
+        see(hasText("$percentage%", substring = true))
+        compose.onNodeWithText("Term 3").performClick()
+        see(hasText("Still missing", substring = true))
+    }
+
     private var cable: Cable? = null
     @After fun unplug() { cable?.cut() }
 

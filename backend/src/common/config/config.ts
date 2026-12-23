@@ -51,6 +51,7 @@ const schema = z.object({
 
   THROTTLE_DEFAULT_LIMIT: num(120),
   THROTTLE_DEFAULT_TTL_S: num(60),
+  THROTTLE_ADDRESS_LIMIT: num(1500),
   THROTTLE_LOGIN_IP_LIMIT: num(10),
   THROTTLE_LOGIN_ACCOUNT_LIMIT: num(5),
   THROTTLE_REFRESH_IP_LIMIT: num(30),
@@ -74,7 +75,7 @@ export interface AppConfig {
   hashKey: Buffer;
   corsOrigins: string[];
   trustProxy: TrustProxy;
-  throttle: { defaultLimit: number; defaultTtlMs: number; loginIp: number; loginAccount: number; refreshIp: number; refreshAccount: number; webhook: number };
+  throttle: { defaultLimit: number; addressLimit: number; defaultTtlMs: number; loginIp: number; loginAccount: number; refreshIp: number; refreshAccount: number; webhook: number };
   shutdownGraceMs: number;
 }
 
@@ -131,7 +132,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     },
     fieldEnc: { active: active!, previous }, hashKey, corsOrigins: origins, trustProxy,
     throttle: {
-      defaultLimit: e.THROTTLE_DEFAULT_LIMIT, defaultTtlMs: e.THROTTLE_DEFAULT_TTL_S * 1000,
+      defaultLimit: e.THROTTLE_DEFAULT_LIMIT, addressLimit: Math.max(e.THROTTLE_ADDRESS_LIMIT, e.THROTTLE_DEFAULT_LIMIT), defaultTtlMs: e.THROTTLE_DEFAULT_TTL_S * 1000,
       loginIp: e.THROTTLE_LOGIN_IP_LIMIT, loginAccount: e.THROTTLE_LOGIN_ACCOUNT_LIMIT,
       refreshIp: e.THROTTLE_REFRESH_IP_LIMIT, refreshAccount: e.THROTTLE_REFRESH_ACCOUNT_LIMIT, webhook: e.THROTTLE_WEBHOOK_LIMIT,
     },

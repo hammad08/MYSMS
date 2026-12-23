@@ -126,6 +126,8 @@ export interface CumulativeSubjectCalc {
   passed: boolean | null;
   term_max: string[];
   term_obtained: (string | null)[];
+  /** Counted as 0, but the child was not there: shown as absent. */
+  term_absent: boolean[];
 }
 
 /** (O1+O2+O3) / (T1+T2+T3). The subject passes on its own cumulative percentage; absent counts 0 in that term. */
@@ -134,7 +136,7 @@ export function calculateCumulativeSubject(input: CumulativeSubjectInput, scheme
   const complete = calcs.every((c) => c.status !== 'missing');
   const out: CumulativeSubjectCalc = {
     subject_id: input.subject_id, subject: input.subject_name, complete, max_total: null, obtained_total: null, percentage: null, grade: null, passed: null,
-    term_max: calcs.map((c) => c.max), term_obtained: calcs.map((c) => c.obtained),
+    term_max: calcs.map((c) => c.max), term_obtained: calcs.map((c) => c.obtained), term_absent: calcs.map((c) => c.is_absent),
   };
   if (!complete) return out;
   const o = calcs.reduce((a, c) => a.plus(c.obtained!), new D(0));
@@ -151,17 +153,21 @@ export interface CumulativeCalc {
   /** Σ O / Σ T over every subject and the three terms; null while incomplete. */
   percentage: string | null;
   outcome: 'PASS' | 'FAIL' | null;
+  /** Only for a pass. */
+  grade: string | null;
 }
 
 export function calculateCumulative(subjects: CumulativeSubjectInput[], scheme: CalcScheme): CumulativeCalc {
   const calcs = subjects.map((s) => calculateCumulativeSubject(s, scheme));
   const complete = calcs.length > 0 && calcs.every((c) => c.complete);
-  const out: CumulativeCalc = { subjects: calcs, complete, percentage: null, outcome: null };
+  const out: CumulativeCalc = { subjects: calcs, complete, percentage: null, outcome: null, grade: null };
   if (!complete) return out;
   const o = calcs.reduce((a, c) => a.plus(c.obtained_total!), new D(0));
   const m = calcs.reduce((a, c) => a.plus(c.max_total!), new D(0));
-  out.percentage = percentOf(o, m).toFixed(2);
+  const pct = percentOf(o, m);
+  out.percentage = pct.toFixed(2);
   out.outcome = calcs.every((c) => c.passed === true) ? 'PASS' : 'FAIL';
+  if (out.outcome === 'PASS') out.grade = findBand(scheme.bands, pct).grade;
   return out;
 }
 

@@ -5,6 +5,7 @@ import { D, Dec, parseDecimal2 } from '../exams/decimal';
 import { locked } from '../exams/errors';
 import { PublicationService } from '../exams/publication.service';
 import { cellKey, loadMarks, loadMax, loadSection, MarkRow, SectionData } from '../exams/section-data';
+import { GradingService } from '../grading/grading.service';
 import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
 import { TeacherScopeService } from '../tenancy/teacher-scope.service';
@@ -28,6 +29,7 @@ export class MarksService {
   constructor(
     private readonly tx: TenantTx, private readonly ctx: RequestContext, private readonly audit: AuditService,
     private readonly scope: TeacherScopeService, private readonly publications: PublicationService,
+    private readonly grading: GradingService,
   ) {}
 
   private get auth() { return this.ctx.auth!; }
@@ -51,9 +53,11 @@ export class MarksService {
       const subjects = sec.subjects.filter((s) => (!subjectId || s.subjectId === subjectId) && (!allowed || allowed.has(s.subjectId)));
       if (subjectId && subjects.length === 0) throw ApiError.notFound('Subject is not taught in this class');
       const csIds = subjects.map((s) => s.classSubjectId);
-      const [max, marks, isLocked] = await Promise.all([
-        loadMax(db, csIds, termNo), loadMarks(db, sec.students.map((s) => s.enrollmentId), termNo, csIds), this.publications.isPublished(db, sectionId, termNo),
+      const [max, marks, current] = await Promise.all([
+        loadMax(db, csIds, termNo), loadMarks(db, sec.students.map((s) => s.enrollmentId), termNo, csIds), this.publications.current(db, sectionId, termNo),
       ]);
+      const isLocked = current?.status === 'published';
+      const scheme = isLocked && current.schemeId ? await this.grading.load(db, current.schemeId) : await this.grading.loadActive(db, this.auth.schoolId!);
       const entries = [];
       let remaining = 0;
       for (const st of sec.students) for (const sub of subjects) {
@@ -65,7 +69,7 @@ export class MarksService {
         section_id: sectionId, term_no: termNo, locked: isLocked,
         students: sec.students.map((s) => ({ enrollment_id: s.enrollmentId, student_id: s.studentId, name: s.name, roll_no: s.rollNo })),
         subjects: subjects.map((s) => ({ class_subject_id: s.classSubjectId, name: s.name, max_marks: max.has(s.classSubjectId) ? f2(max.get(s.classSubjectId)!) : null })),
-        entries, remaining,
+        entries, remaining, pass_mark: scheme.passMark,
       };
     });
   }

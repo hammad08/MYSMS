@@ -83,7 +83,8 @@ export class ExamsService {
       if (errs.length) throw ApiError.validation(errs);
 
       const changes: { class_subject_id: string; term_no: number; before: string | null; after: string }[] = [];
-      for (const it of dto.items) {
+      for (const [i, it] of dto.items.entries()) {
+        const at = (code: string, message: string) => [{ field: `items[${i}].max_marks`, code, message }]; // tells the app which subject and term
         const cs = subjects.get(it.class_subject_id)!;
         const next = new D(it.max_marks);
         const cur = await db.subjectTermMax.findFirst({ where: { classSubjectId: it.class_subject_id, termNo: it.term_no, deletedAt: null } });
@@ -91,10 +92,10 @@ export class ExamsService {
         const lockedBy = await db.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM result_publications p JOIN sections s ON s.school_id = p.school_id AND s.id = p.section_id
            WHERE s.class_id = ${cs.classId}::uuid AND p.term_no = ${it.term_no}::smallint AND p.status = 'published'`;
-        if (lockedBy[0].n > 0) throw locked(`Term ${it.term_no} is published for this class. Unpublish it before changing max marks.`);
+        if (lockedBy[0].n > 0) throw locked(`Term ${it.term_no} is published for this class. Unpublish it before changing max marks.`, at('locked', 'this term is published'));
         if (cur && next.lt(new D(String(cur.maxMarks)))) {
           const over = await db.mark.count({ where: { classSubjectId: it.class_subject_id, termNo: it.term_no, deletedAt: null, obtained: { gt: next.toFixed(2) } } });
-          if (over > 0) throw ApiError.conflict(`${over} entered mark${over === 1 ? ' is' : 's are'} above ${next.toFixed(2)}. Correct them before lowering the maximum.`);
+          if (over > 0) throw ApiError.conflict(`${over} entered mark${over === 1 ? ' is' : 's are'} above ${next.toFixed(2)}. Correct them before lowering the maximum.`, at('above_max', 'a student has more marks than this'));
         }
         if (cur) await db.subjectTermMax.update({ where: { id: cur.id }, data: { maxMarks: next.toFixed(2), updatedBy: this.ctx.auth!.userId } });
         else await db.subjectTermMax.create({ data: { schoolId: this.schoolId, classSubjectId: it.class_subject_id, termNo: it.term_no, maxMarks: next.toFixed(2), updatedBy: this.ctx.auth!.userId } });

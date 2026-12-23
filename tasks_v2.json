@@ -388,7 +388,7 @@
    "est_hours": 8,
    "needs_emulator": true,
    "acceptance": "Matches UI spec; teachers see only allowed tiles",
-   "status": "review",
+   "status": "done",
    "assignee": null,
    "blocked_reason": null
   },
@@ -405,7 +405,7 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "No CNIC for teachers; consent never pre-ticked",
-   "status": "review",
+   "status": "done",
    "assignee": null,
    "blocked_reason": null
   },
@@ -422,7 +422,7 @@
    "est_hours": 14,
    "needs_emulator": true,
    "acceptance": "Scan works offline and syncs; Absent only after teacher saves",
-   "status": "review",
+   "status": "done",
    "assignee": null,
    "blocked_reason": null
   },
@@ -439,7 +439,7 @@
    "est_hours": 14,
    "needs_emulator": true,
    "acceptance": "Autosave needs network and says so; locked marks read-only",
-   "status": "in_progress",
+   "status": "review",
    "assignee": null,
    "blocked_reason": null
   },
