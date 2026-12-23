@@ -44,7 +44,7 @@
     <string name="student_more">More details (optional)</string>
     <string name="student_name">Student name</string>
     <string name="student_needed">This is needed.</string>
-    <string name="student_next_number">Admission number will be %1$s</string>
+    <string name="student_next_number">Admission no. %1$s</string>
     <string name="student_no_classes">There are no classes yet. Add them in Settings first.</string>
     <string name="student_no_number">No WhatsApp number</string>
     <string name="student_not_agreed">Parent has not agreed</string>
