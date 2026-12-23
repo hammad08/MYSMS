@@ -38,6 +38,9 @@ export async function createDb(): Promise<TestDb> {
 export interface Env { t: TestApp; A: SeededSchool; B: SeededSchool; close(): Promise<void> }
 
 /** App on PGlite with two seeded schools (Alpha, Beta), each with an admin, a teacher assigned to section A, a class, two sections and a subject. */
+/** The gate phone's account of each school. */
+const gates = new Map<string, string>();
+
 export async function startEnv(port: number, controllers: any[] = []): Promise<Env> {
   const db = await createDb();
   const t = await createApiTestApp(port, { db, controllers, env: { THROTTLE_DEFAULT_LIMIT: '100000' } });
@@ -48,6 +51,8 @@ export async function startEnv(port: number, controllers: any[] = []): Promise<E
   for (const s of [A, B]) {
     const n = s.name.toLowerCase();
     t.supabase.addUser({ id: s.adminUserId, email: `admin@${n}.test`, password: 'Seed-pass-12345', role: 'admin', schoolId: s.schoolId });
+    gates.set(s.schoolId, randomUUID());
+    await t.db.admin.query(`INSERT INTO staff_profiles(school_id, auth_user_id, role, name) VALUES ($1,$2,'gate','Gate')`, [s.schoolId, gates.get(s.schoolId)]);
     t.supabase.addUser({ id: s.teacherUserId, email: `teacher@${n}.test`, password: 'Seed-pass-12345', role: 'teacher', schoolId: s.schoolId });
   }
   return { t, A, B, close: () => t.close() };
@@ -55,6 +60,6 @@ export async function startEnv(port: number, controllers: any[] = []): Promise<E
 
 export type Who = 'admin' | 'teacher' | 'gate' | 'super_admin';
 export async function bearer(who: Who, s?: SeededSchool, sub?: string): Promise<string> {
-  const id = sub ?? (who === 'admin' ? s?.adminUserId : who === 'teacher' ? s?.teacherUserId : randomUUID());
+  const id = sub ?? (who === 'admin' ? s?.adminUserId : who === 'teacher' ? s?.teacherUserId : (s && gates.get(s.schoolId)) ?? randomUUID());
   return `Bearer ${await signTestToken({ sub: id, role: who, schoolId: who === 'super_admin' ? null : s?.schoolId ?? null })}`;
 }
