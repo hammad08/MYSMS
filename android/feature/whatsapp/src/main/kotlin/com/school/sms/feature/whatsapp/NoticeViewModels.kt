@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.Clearable
 import com.school.sms.core.network.SessionState
@@ -39,6 +40,7 @@ import com.school.sms.core.network.api.StudentsApi
 import com.school.sms.core.network.apiCall
 import com.school.sms.core.network.currentClasses
 import com.school.sms.core.ui.page.PageViewModel
+import com.school.sms.core.ui.page.textFor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -273,6 +275,7 @@ class SendNoticeViewModel @Inject constructor(
                     lost && again is ApiResult.Failure -> R.string.wa_no_answer_wait
                     sending && error != null && it.preview?.allHaveIt == true -> R.string.wa_all_have_notice
                     lost -> R.string.wa_no_answer
+                    error is ApiFailure.Refused && error.status == 403 -> textFor(error)
                     else -> refused
                 }
                 it.copy(busy = false, message = message, unsure = lost && again is ApiResult.Failure)

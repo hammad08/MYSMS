@@ -48,7 +48,7 @@ abstract class PageViewModel<T> : ViewModel() {
 
     /** Runs [call] and then [then]. [conflict] says in the person's language what a refusal because of the school's other data means. */
     protected fun change(@StringRes conflict: Int = R.string.ui_unexpected, @StringRes invalid: Int = R.string.ui_unexpected, then: () -> Unit = {}, call: suspend () -> Unit) =
-        change({ if (it.status == 409) conflict else if (it.status == 422) invalid else R.string.ui_unexpected }, then, call)
+        change({ if (it.status == 409) conflict else if (it.status == 422) invalid else textFor(it) }, then, call)
 
     protected fun change(refused: (ApiFailure.Refused) -> Int, then: () -> Unit, call: suspend () -> Unit) {
         if (_state.value.busy) return
@@ -61,5 +61,12 @@ abstract class PageViewModel<T> : ViewModel() {
         }
     }
 
-    private fun textFor(e: ApiFailure) = if (e == ApiFailure.Offline) R.string.ui_offline else R.string.ui_unexpected
+}
+
+/** What a failure means to the person when the screen has nothing better to say. */
+@StringRes
+fun textFor(e: ApiFailure): Int = when {
+    e == ApiFailure.Offline -> R.string.ui_offline
+    e is ApiFailure.Refused && e.status == 403 -> R.string.ui_not_allowed
+    else -> R.string.ui_unexpected
 }

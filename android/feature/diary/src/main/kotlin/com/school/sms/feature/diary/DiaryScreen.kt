@@ -260,7 +260,7 @@ private fun Send(state: DiaryState, act: DiaryActions) {
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
         Problem(state.message)
         state.sent?.let { Result(it) }
-        val batch = state.sent?.takeIf { it.queued > 0 }?.batchId
+        val batch = state.sent?.takeIf { it.queued + it.skipped > 0 }?.batchId
         if (batch != null && act.status != null) SecondaryButton(stringResource(R.string.diary_who_got_it), { act.status.invoke(batch) }, Modifier.fillMaxWidth())
         when {
             entry.lastSentVersion == null -> if (!state.maySend) Note(stringResource(R.string.diary_saved_not_yours_to_send))

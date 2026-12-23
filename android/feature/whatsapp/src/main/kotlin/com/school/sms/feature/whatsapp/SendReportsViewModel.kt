@@ -25,6 +25,7 @@ import com.school.sms.core.network.api.Session
 import com.school.sms.core.network.api.SessionsApi
 import com.school.sms.core.network.apiCall
 import com.school.sms.core.network.of
+import com.school.sms.core.ui.page.textFor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -34,7 +35,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import com.school.sms.core.ui.R as UiR
 
 private const val SECTION_ID = "sectionId"
 private const val TERM = "term"
@@ -180,6 +180,7 @@ class SendReportsViewModel @Inject constructor(saved: SavedStateHandle, private 
                     lost && again is ApiResult.Failure -> R.string.wa_no_answer_wait
                     sent.isNotEmpty() && s.preview?.allHaveIt(sent) == true -> R.string.wa_all_have_it
                     lost -> R.string.wa_no_answer
+                    error is ApiFailure.Refused && error.status == 403 -> textFor(error)
                     else -> refused
                 }
                 s.copy(busy = false, checking = s.checking && done != null, message = message, unsure = sent.takeIf { lost && again is ApiResult.Failure })
@@ -192,8 +193,6 @@ class SendReportsViewModel @Inject constructor(saved: SavedStateHandle, private 
 
 /** The server looked at it and said no, so nothing was sent. Without that, it may have been. */
 internal val ApiFailure.refused get() = this is ApiFailure.Refused && status in 400..499
-
-internal fun textFor(e: ApiFailure) = if (e == ApiFailure.Offline) UiR.string.ui_offline else UiR.string.ui_unexpected
 
 internal suspend fun MessagingApi.failed(kind: MessageKind): Map<String, Message> =
     all({ listMessages(it, 200, status = MessageStatus.FAILED, kind = kind) }, { it.data }, { it.pagination }).associateBy { it.id }

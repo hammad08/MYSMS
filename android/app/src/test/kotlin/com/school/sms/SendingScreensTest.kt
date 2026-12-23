@@ -82,6 +82,12 @@ import com.school.sms.feature.whatsapp.StatusScreen
 import com.school.sms.feature.whatsapp.WriteNoticeScreen
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -263,6 +269,22 @@ class SendingScreensTest {
         compose.onNodeWithText("Next: choose who gets it").performClick()
         assertEquals(listOf("Winter holidays"), done)
         picture("notice-write")
+    }
+    /** On a small phone the buttons must not lie over the text that is being typed. */
+    @Test @Config(sdk = [34], application = Application::class, qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    fun writeNoticeWithKeyboardOnSmallPhone() {
+        show("en") { WriteNoticeScreen(PageState(Draft(null), loading = false), {}, {}, {}, {}) }
+        val field = { compose.onNodeWithContentDescription("Notice in English").fetchSemanticsNode().boundsInRoot }
+        compose.runOnUiThread {
+            WindowCompat.setDecorFitsSystemWindows(compose.activity.window, false)
+            val insets = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.ime(), Insets.of(0, 0, 0, 560)).setVisible(WindowInsetsCompat.Type.ime(), true).build()
+            ViewCompat.dispatchApplyWindowInsets(compose.activity.window.decorView, insets)
+        }
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Notice in English").performScrollTo()
+        picture("notice-write-keyboard")
+        assertTrue("${field()}", field().height > 100)
+        compose.onNodeWithText("Next: choose who gets it").performScrollTo().assertIsDisplayed()
     }
     @Test fun writeNoticeUrdu() { show("ur") { WriteNoticeScreen(PageState(Draft(notice()), loading = false), {}, {}, {}, {}) }; picture("notice-write-ur") }
 

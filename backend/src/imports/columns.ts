@@ -13,7 +13,7 @@ export interface Column {
 export const COLUMNS: Column[] = [
   { field: 'admission_no', title: 'Admission No', required: false, width: 16, also: ['admissionnumber', 'admno', 'admissionid', 'grno', 'regno', 'registrationno'], help: 'Leave empty to get the next number automatically.' },
   { field: 'name', title: 'Student Name', required: true, width: 24, also: ['name', 'fullname', 'studentfullname', 'nameofstudent'], help: 'Full name.' },
-  { field: 'gender', title: 'Gender', required: true, width: 10, also: ['sex', 'mf'], help: 'M or F. Male, Female, Boy and Girl also work.' },
+  { field: 'gender', title: 'Gender', required: true, width: 10, also: ['sex', 'mf'], help: 'M or F.' },
   { field: 'date_of_birth', title: 'Date of Birth', required: true, width: 15, also: ['dob', 'birthdate', 'dateofbirthddmmyyyy'], help: 'Day first: 25/03/2015. 2015-03-25 also works.' },
   { field: 'class', title: 'Class', required: true, width: 12, also: ['classname', 'grade'], help: 'A class of the current session, written as in the app.' },
   { field: 'section', title: 'Section', required: true, width: 10, also: ['sectionname', 'sec'], help: 'A section of that class.' },

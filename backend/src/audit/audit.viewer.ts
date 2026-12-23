@@ -6,9 +6,12 @@ import { SystemTx } from '../tenancy/system-tx';
 import { TenantTx } from '../tenancy/tenant-tx';
 import { AuditLogQuery } from './audit.dto';
 
+/** Always an object, as the contract says: one entry the app cannot read would close the whole log to it. */
+const details = (v: unknown) => (v == null ? null : typeof v === 'object' && !Array.isArray(v) ? v : { items: v });
+
 const toDto = (r: any) => ({
   id: r.id, school_id: r.schoolId, actor_id: r.actorId, actor_name: r.actorName, action: r.action, entity: r.entity, entity_id: r.entityId,
-  before: r.before ?? null, after: r.after ?? null, reason: r.reason, request_id: r.requestId, created_at: r.createdAt.toISOString(),
+  before: details(r.before), after: details(r.after), reason: r.reason, request_id: r.requestId, created_at: r.createdAt.toISOString(),
 });
 
 /** Read side of the audit trail. Admin: own school (row level security does the scoping). Super admin: every school, optionally one. */

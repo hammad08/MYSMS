@@ -104,8 +104,8 @@ export class MessagesService {
   private async retryOne(db: Tx, id: string): Promise<{ ok: true } | { ok: false; reason: string }> {
     // A send of the same notice holds this lock too, so the two cannot both decide to message one number.
     await db.$queryRawUnsafe(`SELECT n.id FROM notices n JOIN messages m ON m.kind = 'notice' AND split_part(m.idempotency_key, ':', 2) = n.id::text WHERE m.id = $1::uuid FOR UPDATE OF n`, id);
-    const cur = (await db.$queryRawUnsafe<{ status: string; guardian_id: string | null; kind: string; key: string; number: string | null; error_code: string | null; withdrawn: boolean; replaced: boolean }[]>(
-      `SELECT m.status, m.guardian_id, m.kind, m.idempotency_key AS key, m.recipient_e164 AS number, m.error_code, (m.kind = 'result' AND b.ref ? 'version' AND NOT EXISTS (
+    const cur = (await db.$queryRawUnsafe<{ status: string; guardian_id: string | null; student_id: string | null; kind: string; key: string; number: string | null; error_code: string | null; withdrawn: boolean; replaced: boolean }[]>(
+      `SELECT m.status, m.guardian_id, m.student_id, m.kind, m.idempotency_key AS key, m.recipient_e164 AS number, m.error_code, (m.kind = 'result' AND b.ref ? 'version' AND NOT EXISTS (
           SELECT 1 FROM result_publications p WHERE p.section_id::text = b.ref->>'section_id' AND p.term_no::text = b.ref->>'term_no' AND p.status = 'published'
             AND (p.version::text = b.ref->>'version' OR EXISTS (SELECT 1 FROM message_batches u WHERE u.kind = 'result' AND u.ref->>'section_id' = p.section_id::text
               AND u.ref->>'term_no' = p.term_no::text AND u.ref->>'version' = p.version::text AND u.ref->'unchanged' ? m.id::text)))) AS withdrawn,
@@ -116,8 +116,11 @@ export class MessagesService {
     if (cur.status !== 'failed') return { ok: false, reason: `Only a failed message can be retried (this one is ${cur.status})` };
     if (cur.withdrawn) return { ok: false, reason: 'These results were unpublished after this message was made. Send the results again instead' };
     if (cur.replaced) return { ok: false, reason: 'A corrected version has been sent to this parent since this one' };
+    // The contact it was made for, or the student's present one when that contact was replaced.
     const g = cur.guardian_id
-      ? (await db.$queryRawUnsafe<{ number: string; opted: boolean }[]>(`SELECT whatsapp_number AS number, whatsapp_opt_in AS opted FROM guardians WHERE id = $1::uuid AND deleted_at IS NULL`, cur.guardian_id))[0]
+      ? (await db.$queryRawUnsafe<{ id: string; number: string; opted: boolean }[]>(
+        `SELECT g.id, g.whatsapp_number AS number, g.whatsapp_opt_in AS opted FROM guardians g JOIN students s ON s.id = g.student_id
+         WHERE g.deleted_at IS NULL AND s.deleted_at IS NULL AND (g.id = $1::uuid OR g.is_primary AND g.student_id = $2::uuid AND s.id = $2::uuid) ORDER BY (g.id = $1::uuid) DESC LIMIT 1`, cur.guardian_id, cur.student_id))[0]
       : undefined;
     if (!g) return { ok: false, reason: 'The parent contact no longer exists' };
     if (!g.opted) return { ok: false, reason: 'The parent has not agreed to WhatsApp messages or has opted out' };
@@ -129,8 +132,8 @@ export class MessagesService {
       if (taken.length) return { ok: false, reason: 'This notice already has a message for the parent\'s current number' };
     }
     await db.$executeRawUnsafe(
-      `UPDATE messages SET status = 'pending', attempts = 0, next_attempt_at = now(), send_started_at = NULL, recipient_e164 = $2, idempotency_key = $3, error_code = NULL, error_message = NULL, media_id = NULL, media_uploaded_at = NULL
-       WHERE id = $1::uuid AND status = 'failed'`, id, g.number, key);
+      `UPDATE messages SET status = 'pending', attempts = 0, next_attempt_at = now(), send_started_at = NULL, recipient_e164 = $2, idempotency_key = $3, guardian_id = $4::uuid, error_code = NULL, error_message = NULL, media_id = NULL, media_uploaded_at = NULL
+       WHERE id = $1::uuid AND status = 'failed'`, id, g.number, key, g.id);
     return { ok: true };
   }
 

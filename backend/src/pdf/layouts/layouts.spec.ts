@@ -105,6 +105,11 @@ describe('diary and notice', () => {
     expect(texts(c)).toEqual(expect.arrayContaining(['Daily diary', 'Class 5-A, Monday, 21 December 2026', 'Exercise 4.2', 'Learn the table', 'Bring a ruler', 'Hand in Wednesday, 23 December', 'Hand in Monday, 4 January 2027']));
     insidePage(c);
   });
+  it('keeps English homework under its subject in an Urdu diary', () => {
+    const c = layoutDiary(fonts, { school: 'Al-Noor', lang: 'ur', className: '5', sectionName: 'A', date: '2026-12-21', lines: [{ subject: 'انگریزی', homework: 'Read page 12' }] });
+    const op = c.pages.flat().find((o) => o.k === 'text' && o.text === 'Read page 12') as { x: number };
+    expect(op.x + c.measure('Read page 12', 18)).toBeCloseTo(c.page.w - c.margin, 1);
+  });
   it('a long notice runs over pages and loses no word', () => {
     const body = Array.from({ length: 1200 }, (_, i) => `w${i}`).join(' ');
     const c = layoutNotice(fonts, { school: 'Al-Noor', lang: 'en', date: '2026-12-22', title: 'Holidays', body });

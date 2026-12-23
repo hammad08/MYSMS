@@ -184,7 +184,8 @@ beforeAll(async () => {
   await must('admin', 'post', '/attendance/manual', { section_id: A.sectionA, date: '2026-12-21', entries: fx.students.map((s) => ({ student_id: s.studentId, status: 'present' })) });
   [{ id: x.attendance }] = await sql(`SELECT id FROM attendance LIMIT 1`);
   x.batch = (await must('admin', 'post', '/messages/results/send', { ...res(), confirm_lock: true })).batch_id;
-  const ms = await sql(`SELECT id FROM messages ORDER BY id`); x.failed = ms[0].id; x.pending = ms[1].id;
+  // The child whose mark a later request changes comes last: the corrected report replaces that message.
+  const ms = await sql(`SELECT id FROM messages ORDER BY student_id = $1, id`, [fx.students[0].studentId]); x.failed = ms[0].id; x.pending = ms[1].id;
   await sql(`UPDATE messages SET status = 'failed', error_code = 'INVALID_NUMBER' WHERE id = $1`, [x.failed]);
   const diary = (date: string) => must('teacher', 'post', '/diary', { section_id: A.sectionA, date, lines: [{ subject_id: A.subjectId, homework: 'AlphaHomework' }] });
   x.diary = (await diary('2026-12-21')).id; x.unsentDiary = (await diary('2026-12-20')).id;
