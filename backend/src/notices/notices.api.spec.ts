@@ -200,6 +200,32 @@ describe('notices', () => {
     expect((await api.get('teacher', '/messages/batches')).status).toBe(403);
   });
 
+  it('hides last session\'s pupils from their old teacher', async () => {
+    await canSend(true);
+    const mine = await create({ audience_type: 'section', audience_ref: S.sectionA }, 'teacher');
+    const all = (await send(mine.id, 4, { audience: { audience_type: 'all' } })).body.batch_id;
+    await sql(`UPDATE messages SET status = 'failed', error_code = 'INVALID_NUMBER'`);
+    const [m] = await sql(`SELECT id FROM messages WHERE student_id = $1`, [kid(4)]); // now in section B, which is not theirs
+    const [year] = await sql(`INSERT INTO academic_years(school_id, name, start_date, end_date) VALUES ($1, 'Last', '2025-04-01', '2026-03-31') RETURNING id`, [S.schoolId]);
+    const [cls] = await sql(`INSERT INTO classes(school_id, academic_year_id, name) VALUES ($1, $2, 'Old') RETURNING id`, [S.schoolId, year.id]);
+    const [old] = await sql(`INSERT INTO sections(school_id, class_id, name) VALUES ($1, $2, 'A') RETURNING id`, [S.schoolId, cls.id]);
+    await sql(`INSERT INTO enrollments(school_id, student_id, section_id, academic_year_id) VALUES ($1, $2, $3, $4)`, [S.schoolId, kid(4), old.id, year.id]);
+    await sql(`INSERT INTO teacher_assignments(school_id, staff_id, section_id) SELECT $1, id, $2 FROM staff_profiles WHERE school_id = $1 AND role = 'teacher'`, [S.schoolId, old.id]);
+    expect((await api.get('teacher', `/students/${kid(4)}`)).status).toBe(403);
+    expect((await api.get('teacher', `/messages/batches/${all}`)).body.messages.map((x: any) => x.id)).not.toContain(m.id);
+    expect((await api.post('teacher', `/messages/${m.id}/retry`, {})).status).toBe(404);
+  });
+
+  it('counts a family\'s message for the child it is sent for now', async () => {
+    await canSend(true);
+    const mine = await create({ audience_type: 'section', audience_ref: S.sectionA }, 'teacher');
+    const first = (await send(mine.id, 2, { audience: { audience_type: 'section', audience_ref: S.sectionB } })).body.batch_id; // Student 2 stands for the family
+    expect((await api.post('admin', `/messages/batches/${first}/cancel`)).status).toBe(200);
+    const r = (await send(mine.id, 3, { audience: { audience_type: 'section', audience_ref: S.sectionA } }, 'teacher')).body;
+    expect(r).toMatchObject({ queued: 3 });
+    expect((await api.get('teacher', `/messages/batches/${r.batch_id}`)).body.messages.map((x: any) => x.student_name).sort()).toEqual(['Student 1', 'Student 3', 'Student 4']);
+  });
+
   it('keeps a history of every send with its progress', async () => {
     const n = await create({ audience_type: 'section', audience_ref: S.sectionA });
     await send(n.id, 3); await worker.tick({ limit: 50 });

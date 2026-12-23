@@ -57,7 +57,9 @@ export class MessagesService {
     const ids = `$${params.length - 1}::text[]`, me = `$${params.length}::uuid`;
     const section = `b.ref->>'section_id' = ANY(${ids})`;
     const wrote = `EXISTS (SELECT 1 FROM notices n WHERE n.id::text = b.ref->>'notice_id' AND n.created_by = ${me})`;
-    const child = (m: string) => `EXISTS (SELECT 1 FROM enrollments e WHERE e.student_id = ${m}.student_id AND e.deleted_at IS NULL AND e.section_id::text = ANY(${ids}))`;
+    // In the current session, as StudentAccessService decides: assignments of last session stay, its pupils may not be theirs now.
+    const child = (m: string) => `EXISTS (SELECT 1 FROM enrollments e WHERE e.student_id = ${m}.student_id AND e.deleted_at IS NULL AND e.section_id::text = ANY(${ids})
+      AND NOT EXISTS (SELECT 1 FROM academic_years y WHERE y.school_id = e.school_id AND y.is_current AND y.deleted_at IS NULL AND y.id <> e.academic_year_id))`;
     return {
       batch: `((${results} AND b.kind = 'result' AND ${section}) OR (${diary} AND b.kind = 'diary' AND ${section})
         OR (${notices} AND b.kind = 'notice' AND ${wrote} AND EXISTS (SELECT 1 FROM messages x WHERE x.school_id = b.school_id AND x.batch_id = b.id AND ${child('x')})))`,
