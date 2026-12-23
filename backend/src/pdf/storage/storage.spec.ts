@@ -58,7 +58,7 @@ describe('Supabase storage client', () => {
     const ref = newRef(A, 'result');
     await client(200, {}).put(ref, Buffer.from('%PDF'));
     expect(calls[0].url).toBe(`https://x.supabase.example/storage/v1/object/school-pdfs/${ref}`);
-    expect(calls[0].init).toMatchObject({ method: 'POST', headers: { Authorization: 'Bearer secret-key', 'Content-Type': 'application/pdf', 'x-upsert': 'false' } });
+    expect(calls[0].init).toMatchObject({ method: 'POST', headers: { apikey: 'secret-key', 'Content-Type': 'application/pdf', 'x-upsert': 'false' } });
     expect((await client(200, Buffer.from('%PDF')).get(ref)).toString()).toBe('%PDF');
     expect(calls[1].url).toBe(`https://x.supabase.example/storage/v1/object/authenticated/school-pdfs/${ref}`);
     expect(await client(200, [{ name: '2026-12-01', id: null }, { name: 'a.pdf', id: 'z' }]).list('', 100)).toEqual([{ name: '2026-12-01', isFolder: true }, { name: 'a.pdf', isFolder: false }]);

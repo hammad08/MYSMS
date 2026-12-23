@@ -89,7 +89,8 @@ function parseTrustProxy(v: string): TrustProxy {
 
 /** Validates the environment once, at boot. Error text names variables and rules only, never values. */
 export function loadConfig(env: Record<string, string | undefined> = process.env): AppConfig {
-  const parsed = schema.safeParse(env);
+  // An empty line in the .env file means "not set", as the guide and .env.example say.
+  const parsed = schema.safeParse(Object.fromEntries(Object.entries(env).filter(([, v]) => v?.trim())));
   const problems: string[] = [];
   if (!parsed.success) for (const i of parsed.error.issues) problems.push(`${i.path.join('.')}: ${i.message.replace(/,? ?received .*$/i, '')}`);
   if (!parsed.success) throw new Error(`Invalid environment: ${problems.join('; ')}`);

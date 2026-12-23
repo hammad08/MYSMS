@@ -29,10 +29,11 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN5 | Attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries, children marked twice, and the day, month and student reports, which can be saved as an Excel table (CSV). Changing an entry the school already has needs internet and a reason. Checked on an emulator with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. |
 | AN6 | Exams on Android: terms and how far each subject is, maximum marks, pass mark and grade limits, entering marks with the app's own number keys (saved one by one, needs internet), class results with lock and unlock, one student's result for each term and the PDFs. Checked with pictures, against the demo server and partly on an emulator. The Urdu wording is new and needs the owner's check. |
 | AN7 | Sending on Android: reports (also from the class results) and notices, with a check before sending, the reasons for leaving someone out, and a status for each student with what to do about it. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check. Teachers see only what an admin lets them send. |
+| QA4 | Server setup guide (`docs/deploy/README.md`), followed step by step on a real PostgreSQL with a stand-in for Supabase, and the script for the platform owner and the WhatsApp details. What was not tried is listed at its end. |
 | AN8 | Daily diary on Android: writing, editing and sending the diary of a class. Checked with pictures and against the demo server; not yet on an emulator. |
 
 ## In review
-- QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run.
+- AN10 release build for Android 16, release guide and Play Store checklist (`docs/deploy/android-release.md`). Open: running the shrunk build and the pilot flows on an emulator.
 
 ## Ready to start (all dependencies done)
 - **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
@@ -40,7 +41,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## Waiting on something
 - NA1 notice approval (after the pilot)
-- **Android, the rest of AN3-AN10.** The Urdu wording up to AN5 has been checked by the owner.
+- The Urdu wording added after AN5 needs the owner's check.
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.

@@ -341,7 +341,7 @@
    "est_hours": 5,
    "needs_emulator": false,
    "acceptance": "Guide covers Supabase keys, JWT secret, app_api role and hosting variables",
-   "status": "review",
+   "status": "done",
    "assignee": null
   },
   {
@@ -512,7 +512,7 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "All pilot flows pass on an emulator",
-   "status": "todo",
+   "status": "review",
    "assignee": null,
    "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   }

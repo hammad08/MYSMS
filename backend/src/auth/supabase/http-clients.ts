@@ -1,6 +1,7 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { AppConfig } from '../../common/config/config';
 import { APP_CONFIG } from '../../common/config/config.module';
+import { serviceHeaders } from './service-headers';
 import { CreateUserInput, FETCH_IMPL, SupabaseAdminClient, SupabaseAuthClient, SupabaseError, SupabaseSession } from './auth-client';
 
 type FetchLike = typeof fetch;
@@ -61,7 +62,7 @@ export class HttpSupabaseAdminClient implements SupabaseAdminClient {
   private readonly f: FetchLike;
   constructor(@Inject(APP_CONFIG) cfg: AppConfig, @Optional() @Inject(FETCH_IMPL) f?: FetchLike) { this.base = `${cfg.supabase.url}/auth/v1/admin`; this.key = cfg.supabase.serviceKey; this.f = f ?? fetch; }
 
-  private headers() { return { 'Content-Type': 'application/json', apikey: this.key, Authorization: `Bearer ${this.key}` }; }
+  private headers() { return { 'Content-Type': 'application/json', ...serviceHeaders(this.key) }; }
   private fail(status: number, what: string): never {
     if (status === 404) throw new SupabaseError('not_found', `${what}: user not found`);
     if (status === 409 || status === 422) throw new SupabaseError('conflict', `${what}: rejected (${status})`);

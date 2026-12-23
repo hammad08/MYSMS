@@ -23,7 +23,7 @@ Meta's screens and rules change often. Every step marked **verify in Meta docume
 1. Business settings, Users, System users: add a system user (Admin role).
 2. Assign assets: the app (full control) and the WABA (full control).
 3. Generate a token for the app with permissions `whatsapp_business_messaging` and `whatsapp_business_management` and no expiry (verify the permission names and the "never expires" option in Meta documentation).
-4. Copy the token once. Store it only as a server-side secret on the Node API (never in the Android app, never in a plain table, never in chat or git). Rotate if exposed.
+4. Copy the token once. Enter it with `npm run platform-owner` (`docs/deploy/README.md`, part 8), which stores it encrypted (never in the Android app, never in a plain table, never in chat or git). Rotate if exposed.
 
 ## 5. Webhook
 1. Invent a long random **verify token** (this is your own string). Store as a secret.
