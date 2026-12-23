@@ -63,7 +63,7 @@ internal fun batchTitle(label: String, ref: JsonObject): Pair<String, String> {
 
 /** How a send is doing: of results, a notice or the diary. */
 @Composable
-fun StatusScreen(state: PageState<SendStatus>, act: StatusActions, onBack: () -> Unit) = ForParents {
+fun StatusScreen(state: PageState<SendStatus>, act: StatusActions, onBack: () -> Unit) {
     val data = state.data
     val batch = data?.batch
     var risky by remember { mutableStateOf<Message?>(null) }

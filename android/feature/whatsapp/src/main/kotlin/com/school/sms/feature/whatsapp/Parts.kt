@@ -55,11 +55,6 @@ import com.school.sms.core.ui.theme.NotoNastaliq
 import com.school.sms.core.ui.theme.RegisterColors
 import com.school.sms.core.ui.R as UiR
 
-/** Header, main button and choices in green: this goes to parents. */
-@Composable
-internal fun ForParents(content: @Composable () -> Unit) =
-    MaterialTheme(MaterialTheme.colorScheme.copy(primary = RegisterColors.Green), MaterialTheme.shapes, MaterialTheme.typography, content)
-
 /** The frame of a screen whose list may be as long as the school. [loaded] is false while there is nothing to show yet. */
 @Composable
 internal fun SendPage(

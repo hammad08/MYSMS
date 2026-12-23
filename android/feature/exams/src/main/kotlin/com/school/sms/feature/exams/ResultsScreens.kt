@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -115,9 +113,7 @@ fun ResultsScreen(state: PageState<SectionResult>, admin: Boolean, act: ResultsA
                             HorizontalDivider(color = RegisterColors.Rule)
                             Column(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
                                 if (!asking) Problem(state.message)
-                                Button(act.send, Modifier.fillMaxWidth().heightIn(min = 54.dp), data.complete && !state.busy, MaterialTheme.shapes.small, ButtonDefaults.buttonColors(containerColor = RegisterColors.Green)) {
-                                    Text(stringResource(R.string.results_send), style = MaterialTheme.typography.titleMedium)
-                                }
+                                PrimaryButton(stringResource(R.string.results_send), act.send, Modifier.fillMaxWidth(), enabled = data.complete && !state.busy)
                                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SecondaryButton(stringResource(R.string.results_pdf), act.pdf, Modifier.weight(1f), enabled = data.complete && !state.busy)
                                     val locked = data.publication.status == PublicationStatusStatus.PUBLISHED

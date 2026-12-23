@@ -66,14 +66,10 @@ import com.school.sms.core.ui.R as UiR
 @Composable
 private fun day(at: String) = SchoolTime.shortDate(SchoolTime.today(Instant.parse(at)), LocalConfiguration.current.locales[0])
 
-/** Green for whoever sends; a teacher who only writes stays in blue. */
-@Composable
-private fun Look(sends: Boolean, content: @Composable () -> Unit) = if (sends) ForParents(content) else content()
-
 class NoticesActions(val write: (String?) -> Unit, val send: (String) -> Unit, val status: (String) -> Unit, val more: () -> Unit, val refresh: () -> Unit)
 
 @Composable
-fun NoticesScreen(state: PageState<NoticeList>, maySend: Boolean, act: NoticesActions, onBack: () -> Unit) = Look(maySend) {
+fun NoticesScreen(state: PageState<NoticeList>, maySend: Boolean, act: NoticesActions, onBack: () -> Unit) {
     val data = state.data
     SendPage(stringResource(R.string.wa_notices), stringResource(R.string.wa_notices_detail), onBack, data != null, state.failure, act.refresh, footer = {
         PrimaryButton(stringResource(R.string.wa_write), { act.write(null) }, Modifier.fillMaxWidth())
@@ -109,7 +105,7 @@ private fun SentRow(b: MessageBatchSummary, onClick: () -> Unit) {
 
 /** [onNext] is null for a teacher who may not send: an admin finds the saved notice in their own list. */
 @Composable
-fun WriteNoticeScreen(state: PageState<Draft>, onNext: ((NoticeForm) -> Unit)?, onSave: (NoticeForm) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) = Look(onNext != null) {
+fun WriteNoticeScreen(state: PageState<Draft>, onNext: ((NoticeForm) -> Unit)?, onSave: (NoticeForm) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     val saved = state.data?.notice?.let(::formOf) ?: NoticeForm()
     var title by rememberSaveable { mutableStateOf<String?>(null) }
     var english by rememberSaveable { mutableStateOf<String?>(null) }
@@ -166,7 +162,7 @@ private val AudienceType.label get() = when (this) {
 
 /** Who gets a notice, how many that are and who is left out and why; then it is sent. */
 @Composable
-fun SendNoticeScreen(state: SendNoticeState, school: String, admin: Boolean, act: SendNoticeActions, onBack: () -> Unit) = ForParents {
+fun SendNoticeScreen(state: SendNoticeState, school: String, admin: Boolean, act: SendNoticeActions, onBack: () -> Unit) {
     var asking by remember { mutableStateOf<Ask?>(null) }
     var risky by remember { mutableStateOf<Pair<StudentSummary, String?>?>(null) }
     val notice = state.notice
@@ -242,7 +238,7 @@ private fun Shown(notice: Notice, preview: NoticePreview?, school: String, onEdi
     LaunchedEffect(used) { if (language !in used) language = used.first() }
     val asPdf = preview?.let { it.templateName == NoticePreviewTemplateName.SCHOOL_NOTICE_PDF } ?: notice.asPdf
     val (title, body) = notice.textIn(language)
-    Column(Modifier.fillMaxWidth().background(RegisterColors.LightGreen).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().background(RegisterColors.LightBlue).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.wa_parents_will_get), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         Languages(used, language) { language = it }
         Bubble(MessageTexts.notice(language, school, title, body, asPdf), language, if (!asPdf) null else if (language == Language.UR) "اطلاع.pdf" else "Notice.pdf")

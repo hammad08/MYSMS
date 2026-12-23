@@ -70,9 +70,8 @@ internal val Section.label get() = sectionLabel(className, name)
 internal fun percent(p: String) = "\u2066${BigDecimal(p).stripTrailingZeros().toPlainString()}%\u2069"
 
 @Composable
-fun SendReportsScreen(state: SendReportsState, school: String, act: SendReportsActions, onBack: () -> Unit) = ForParents {
+fun SendReportsScreen(state: SendReportsState, school: String, act: SendReportsActions, onBack: () -> Unit) =
     if (state.checking) CheckReports(state, school, act) else ChooseReports(state, act, onBack)
-}
 
 @Composable
 private fun ChooseReports(state: SendReportsState, act: SendReportsActions, onBack: () -> Unit) {
@@ -213,7 +212,7 @@ private fun CheckReports(state: SendReportsState, school: String, act: SendRepor
     ) {
         item {
             val sample = (byLanguage[language] ?: chosen).firstOrNull() ?: return@item
-            Column(Modifier.fillMaxWidth().background(RegisterColors.LightGreen).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().background(RegisterColors.LightBlue).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.wa_parent_gets, sample.student.name), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                 Languages(byLanguage.keys, sample.language) { language = it }
                 Bubble(
@@ -261,7 +260,7 @@ internal fun Languages(used: Collection<Language>, shown: Language, onChoose: (L
 @Composable
 internal fun Fact(icon: Int, title: String, text: String) = Column {
     Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp)) {
-        Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp), tint = RegisterColors.Green)
+        Icon(painterResource(icon), contentDescription = null, Modifier.size(24.dp), tint = RegisterColors.Blue)
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Hint(text)
