@@ -1588,7 +1588,7 @@ data class Student(
     val address: String,
     /** Full number; present only for admin. Omitted/null for teachers. */
     @SerialName("whatsapp_number") val whatsappNumber: String?,
-    /** Always present. */
+    /** Always present. Empty when the student has no number. */
     @SerialName("whatsapp_number_masked") val whatsappNumberMasked: String,
     @SerialName("whatsapp_opt_in") val whatsappOptIn: Boolean,
     @SerialName("opted_out_by_stop") val optedOutByStop: Boolean,
