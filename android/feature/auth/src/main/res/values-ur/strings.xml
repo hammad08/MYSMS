@@ -1,5 +1,5 @@
 <resources>
-    <string name="auth_app_title">اسکول مینجمنٹ سسٹم</string>
+    <string name="auth_app_title">اسکول رابطہ</string>
     <string name="auth_email">ای میل</string>
     <string name="auth_password">پاس ورڈ</string>
     <string name="auth_show">دکھائیں</string>
