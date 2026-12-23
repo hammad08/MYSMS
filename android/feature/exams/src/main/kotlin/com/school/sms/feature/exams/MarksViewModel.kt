@@ -1,0 +1,295 @@
+package com.school.sms.feature.exams
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.school.sms.core.network.ApiFailure
+import com.school.sms.core.network.ApiResult
+import com.school.sms.core.network.api.ErrorCode
+import com.school.sms.core.network.api.ExamsApi
+import com.school.sms.core.network.api.MarkAutosave
+import com.school.sms.core.network.api.MarkEntry
+import com.school.sms.core.network.api.MarksSheet
+import com.school.sms.core.network.api.SectionsApi
+import com.school.sms.core.network.apiCall
+import com.school.sms.core.ui.components.sectionLabel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import javax.inject.Inject
+import com.school.sms.core.ui.R as UiR
+
+/** [value] as people write it, for an absent child "0". Without a value the box is empty. */
+data class Mark(val value: String?, val absent: Boolean = false)
+
+/** [waiting]: the school does not have [mark] yet. */
+data class MarkLine(val id: String, val name: String, val roll: Int?, val mark: Mark? = null, val waiting: Boolean = false)
+
+/** [text] with [about] in it: a name or a number. */
+data class Note(@StringRes val text: Int, val about: String)
+
+data class MarksState(
+    val room: String? = null,
+    val term: Int = 1,
+    val subject: String? = null,
+    /** Null while the admin has not set it: then nothing can be entered. */
+    val max: String? = null,
+    val passMark: Int = 0,
+    val locked: Boolean = false,
+    /** Null until the first answer. */
+    val lines: List<MarkLine>? = null,
+    /** The line that the keys write to, and what was typed there; null while its saved mark is untouched. */
+    val current: Int? = null,
+    val typed: String? = null,
+    val saving: Boolean = false,
+    /** About the last key. */
+    val note: Note? = null,
+    /** A mark that the school did not take. It stays until another line is touched, because the person may be looking at the paper. */
+    val refused: Note? = null,
+    /** The school could not be reached: marks need internet, so nothing more is taken until it is back. */
+    val cutOff: Boolean = false,
+    val trying: Boolean = false,
+    @StringRes val failure: Int? = null,
+) {
+    val waiting get() = lines.orEmpty().filter { it.waiting }
+    val done get() = lines.orEmpty().count { it.mark != null }
+    val open get() = !locked && max != null && !lines.isNullOrEmpty()
+}
+
+/**
+ * Marks of one subject and class. A mark is sent as soon as its box is left; there is no save button. They go one after the other,
+ * so that an older value never arrives after a newer one.
+ */
+@HiltViewModel
+class MarksViewModel @Inject constructor(private val exams: ExamsApi, private val sections: SectionsApi, handle: SavedStateHandle) : ViewModel() {
+    private val section: String = handle["sectionId"]!!
+    private val term: Int = handle.get<String>("term")!!.toInt()
+    private val subject: String = handle["classSubjectId"]!!
+    private val _state = MutableStateFlow(MarksState(term = term))
+    val state: StateFlow<MarksState> = _state.asStateFlow()
+
+    private val waiting = LinkedHashMap<String, Mark>()
+
+    /** When the marks shown were last changed. The server refuses a mark that somebody else changed after that. */
+    private var seen = emptyMap<String, String>()
+    private var sent = 0
+    private var loading: Job? = null
+    private var sending: Job? = null
+    private var leave: (() -> Unit)? = null
+
+    /** The box that was left by itself because its mark could not get longer; a decimal point still belongs to it. */
+    private var leftBySelf: Int? = null
+
+    fun refresh() {
+        if (_state.value.cutOff) return retry()
+        if (loading?.isActive != true) loading = viewModelScope.launch { load() }
+    }
+
+    fun retry() {
+        if (_state.value.trying) return
+        _state.update { it.copy(trying = true, failure = null) }
+        if (waiting.isNotEmpty()) send() else loading = viewModelScope.launch { load() }
+    }
+
+    private suspend fun load(refused: Note? = null) {
+        while (true) {
+            val before = sent
+            val answer = apiCall { (_state.value.room ?: sections.getSection(section).let { sectionLabel(it.className, it.name) }) to exams.getMarks(section, term) }
+            if (before != sent) continue // a mark arrived meanwhile, so this answer may be older
+            when (answer) {
+                is ApiResult.Success -> show(answer.value.first, answer.value.second, refused)
+                is ApiResult.Failure -> _state.update {
+                    when {
+                        cutOff(answer.error) && (it.lines == null || refused != null || it.cutOff) -> it.copy(cutOff = true, trying = false, refused = refused)
+                        it.lines == null -> it.copy(failure = UiR.string.ui_unexpected, trying = false)
+                        else -> it.copy(trying = false, refused = refused ?: it.refused)
+                    }
+                }
+            }
+            return
+        }
+    }
+
+    private fun show(room: String, sheet: MarksSheet, refused: Note?) {
+        val info = sheet.subjects.find { it.classSubjectId == subject }
+        val entries = sheet.entries.filter { it.classSubjectId == subject }.associateBy { it.enrollmentId }
+        seen = entries.mapValues { it.value.updatedAt }
+        if (sheet.locked) waiting.clear()
+        _state.update { s ->
+            val lines = sheet.students.map { c ->
+                val own = waiting[c.enrollmentId]
+                val mark = own ?: entries[c.enrollmentId]?.let { Mark(it.obtained?.let(::plain), it.isAbsent) }
+                MarkLine(c.enrollmentId, c.name, c.rollNo, mark?.takeIf { it.value != null }, own != null)
+            }
+            val next = s.copy(
+                room = room, subject = info?.name, max = info?.maxMarks?.let(::plain), passMark = sheet.passMark, locked = sheet.locked, lines = lines,
+                cutOff = false, trying = false, failure = null, refused = refused ?: s.refused,
+            )
+            // The first box without a mark is ready to be filled. Later the person's own place is kept.
+            val at = if (s.lines == null) lines.indexOfFirst { it.mark == null }.takeIf { it >= 0 } else s.current?.let { i -> lines.indexOfFirst { it.id == s.lines.getOrNull(i)?.id }.takeIf { it >= 0 } }
+            if (next.open) next.copy(current = at, typed = s.typed.takeIf { at != null }) else next.copy(current = null, typed = null)
+        }
+    }
+
+    // ---------------------------------------------------------------- keys
+
+    fun select(line: Int) {
+        if (!_state.value.open) return
+        commit()
+        moveTo(line)
+        _state.update { it.copy(refused = null) }
+    }
+
+    fun digit(d: Int) {
+        val s = _state.value
+        val max = s.max?.toBigDecimal() ?: return
+        if (s.current == null) return
+        leftBySelf = null
+        val old = s.typed.orEmpty()
+        val text = if (old == "0") "$d" else "$old$d"
+        if (typedNumber(text, 4) == null) return
+        val number = text.toBigDecimal()
+        if (number > max) return _state.update { it.copy(note = Note(R.string.marks_most, s.max)) }
+        _state.update { it.copy(typed = text, note = null) }
+        if ('.' in text || number * BigDecimal.TEN <= max) return
+        commit()
+        val next = nextEmpty(s.current)
+        if (next != null) {
+            moveTo(next)
+            leftBySelf = s.current
+        }
+    }
+
+    fun point() {
+        val s = _state.value
+        val back = leftBySelf
+        leftBySelf = null
+        if (s.typed == null && back != null) return _state.update { it.copy(current = back, typed = it.lines!![back].mark?.value.orEmpty() + ".", note = null) }
+        val mark = s.lines?.getOrNull(s.current ?: return)?.mark?.takeIf { !it.absent }
+        val text = s.typed ?: mark?.value.orEmpty()
+        if ('.' !in text) _state.update { it.copy(typed = text.ifEmpty { "0" } + ".", note = null) }
+    }
+
+    /** Takes the last digit away. In an empty box it goes back to the one before. */
+    fun delete() {
+        val s = _state.value
+        val at = s.current ?: return
+        leftBySelf = null
+        val mark = s.lines!![at].mark
+        val text = s.typed ?: if (mark?.absent == true) "0" else mark?.value.orEmpty()
+        if (text.isNotEmpty()) return _state.update { it.copy(typed = text.dropLast(1), note = null) }
+        commit()
+        if (at > 0) moveTo(at - 1)
+    }
+
+    fun absent() {
+        val at = _state.value.current ?: return
+        put(at, Mark("0", absent = true))
+        moveTo(nextEmpty(at))
+    }
+
+    /** On to the next box without a mark. After the last one the keys go away. */
+    fun next() {
+        val at = _state.value.current ?: return
+        commit()
+        moveTo(nextEmpty(at))
+    }
+
+    private fun nextEmpty(after: Int): Int? = _state.value.lines!!.withIndex().firstOrNull { (i, l) -> i > after && l.mark == null }?.index
+
+    private fun moveTo(line: Int?) {
+        leftBySelf = null
+        _state.update { it.copy(current = line, typed = null, note = null) }
+    }
+
+    // ---------------------------------------------------------------- saving
+
+    /** Sends what was typed in the current box. Also when the screen goes away. */
+    fun commit() {
+        val s = _state.value
+        val at = s.current ?: return
+        val typed = s.typed ?: return
+        put(at, Mark(typed.trimEnd('.').ifEmpty { null }?.let(::plain)))
+    }
+
+    private fun put(at: Int, mark: Mark) {
+        val line = _state.value.lines!![at]
+        if ((line.mark ?: Mark(null)) == mark) return
+        waiting[line.id] = mark
+        _state.update { s -> s.copy(typed = if (mark.absent) null else s.typed, saving = true, lines = s.lines!!.mapIndexed { i, l -> if (i == at) l.copy(mark = mark.takeIf { it.value != null }, waiting = true) else l }) }
+        send()
+    }
+
+    private fun send() {
+        if (sending?.isActive == true) return
+        sending = viewModelScope.launch {
+            while (waiting.isNotEmpty()) {
+                val (id, mark) = waiting.entries.first().toPair()
+                var answer = save(id, mark)
+                if (answer is ApiResult.Failure && cutOff(answer.error) && !_state.value.cutOff) {
+                    delay(AGAIN) // a short gap in the connection is not worth a message
+                    if (waiting[id] != mark) continue
+                    answer = save(id, mark)
+                }
+                val error = (answer as? ApiResult.Failure)?.error
+                if (error != null && cutOff(error)) {
+                    leave = null
+                    _state.update { it.copy(cutOff = true, trying = false, saving = false) }
+                    return@launch
+                }
+                sent++
+                val refusal = (answer as? ApiResult.Success)?.value?.rejected?.firstOrNull()?.code
+                if (error == null && refusal == null) {
+                    if (waiting[id] == mark) arrived(id)
+                    continue
+                }
+                // The school did not take it. Show what the school has, and say whose mark is missing.
+                leave = null
+                waiting.remove(id)
+                val text = when {
+                    refusal == "stale" -> R.string.marks_stale
+                    (error as? ApiFailure.Refused)?.code == ErrorCode.LOCKED -> R.string.marks_locked_meanwhile
+                    else -> R.string.marks_refused
+                }
+                val name = _state.value.lines.orEmpty().find { it.id == id }?.name.orEmpty()
+                _state.update { s -> if (s.current?.let { s.lines!![it].id } == id) s.copy(typed = null) else s }
+                load(Note(text, name))
+            }
+            _state.update { it.copy(saving = false, cutOff = false, trying = false) }
+            leave?.invoke()
+            leave = null
+        }
+    }
+
+    private fun arrived(id: String) {
+        waiting.remove(id)
+        _state.update { s -> s.copy(lines = s.lines!!.map { if (it.id == id) it.copy(waiting = false) else it }) }
+    }
+
+    private suspend fun save(id: String, mark: Mark) = apiCall {
+        exams.autosaveMark(MarkAutosave(section, term, MarkEntry(id, subject, mark.value, mark.absent), seen[id] ?: NEVER))
+    }
+
+    /** Leaves once everything has arrived. When the school cannot be reached, the screen stays and says so. */
+    fun leave(then: () -> Unit) {
+        if (!_state.value.cutOff) commit()
+        if (waiting.isEmpty() || _state.value.cutOff) then() else leave = then
+    }
+
+    private companion object {
+        const val AGAIN = 1500L
+
+        /** For a box that was empty here: whatever somebody else wrote there since is newer. */
+        const val NEVER = "1970-01-01T00:00:00Z"
+
+        /** No answer, or one that says nothing about this mark: it is kept and sent again. */
+        fun cutOff(e: ApiFailure) = e !is ApiFailure.Refused || e.status >= 500 || e.status == 429 || e.status == 408
+    }
+}

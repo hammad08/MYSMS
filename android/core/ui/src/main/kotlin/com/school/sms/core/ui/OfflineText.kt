@@ -16,7 +16,7 @@ import androidx.compose.ui.res.stringResource
 fun messageText(@StringRes message: Int): String =
     stringResource(if (message == R.string.ui_offline && hasNetwork(LocalContext.current)) R.string.ui_no_answer else message)
 
-private fun hasNetwork(context: Context): Boolean {
+fun hasNetwork(context: Context): Boolean {
     val manager = context.getSystemService(ConnectivityManager::class.java)
     return manager.getNetworkCapabilities(manager.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
 }

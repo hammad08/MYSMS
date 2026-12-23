@@ -1,0 +1,221 @@
+package com.school.sms.feature.exams
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.school.sms.core.network.ApiFailure
+import com.school.sms.core.network.ApiResult
+import com.school.sms.core.network.all
+import com.school.sms.core.network.api.ApplyPresetRequest
+import com.school.sms.core.network.api.ClassSubject
+import com.school.sms.core.network.api.ClassSubjectsApi
+import com.school.sms.core.network.api.ClassesApi
+import com.school.sms.core.network.api.ErrorCode
+import com.school.sms.core.network.api.ExamsApi
+import com.school.sms.core.network.api.GradeBand
+import com.school.sms.core.network.api.GradingApi
+import com.school.sms.core.network.api.GradingPreset
+import com.school.sms.core.network.api.GradingScheme
+import com.school.sms.core.network.api.GradingUpdate
+import com.school.sms.core.network.api.MarksSheet
+import com.school.sms.core.network.api.MaxMarksUpdate
+import com.school.sms.core.network.api.MaxMarksUpdateItem
+import com.school.sms.core.network.api.Outcome
+import com.school.sms.core.network.api.PublicationStatusStatus
+import com.school.sms.core.network.api.PublishRequest
+import com.school.sms.core.network.api.ResultsApi
+import com.school.sms.core.network.api.Section
+import com.school.sms.core.network.api.SectionResult
+import com.school.sms.core.network.api.SectionsApi
+import com.school.sms.core.network.api.SessionsApi
+import com.school.sms.core.network.api.StudentResult
+import com.school.sms.core.network.api.TermStatus
+import com.school.sms.core.network.api.UnpublishRequest
+import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.currentClasses
+import com.school.sms.core.ui.components.sectionLabel
+import com.school.sms.core.ui.page.PageViewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import okhttp3.ResponseBody
+import javax.inject.Inject
+import com.school.sms.core.ui.R as UiR
+
+val TERMS = listOf(1, 2, 3)
+
+val Section.label get() = sectionLabel(className, name)
+
+// -------------------------------------------------------------------- where to enter marks
+
+data class ExamsState(
+    /** Null until the first answer. */
+    val rooms: List<Section>? = null,
+    val room: Section? = null,
+    /** Null until a class is open: then it is the first term that is not locked. */
+    val term: Int? = null,
+    /** How far the whole class is, in every subject. A teacher's [sheet] has only the subjects they teach. */
+    val terms: List<TermStatus> = emptyList(),
+    val sheet: MarksSheet? = null,
+    @StringRes val failure: Int? = null,
+) {
+    val status get() = terms.find { it.termNo == term }
+}
+
+@HiltViewModel
+class ExamsViewModel @Inject constructor(private val exams: ExamsApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi) : ViewModel() {
+    private val _state = MutableStateFlow(ExamsState())
+    val state: StateFlow<ExamsState> = _state.asStateFlow()
+    private var loading: Job? = null
+
+    /** When the screen comes back, what is shown stays until the new numbers are there. */
+    fun refresh() = load {
+        val rooms = currentClasses(sessions, classes, sections).flatMap { it.second }
+        _state.update { s ->
+            val room = rooms.find { it.id == s.room?.id } ?: rooms.singleOrNull()
+            s.copy(rooms = rooms, room = room, sheet = s.sheet.takeIf { room?.id == s.room?.id })
+        }
+        fetch()
+    }
+
+    fun room(room: Section) {
+        _state.update { it.copy(room = room, term = null, terms = emptyList(), sheet = null) }
+        load { fetch() }
+    }
+
+    fun term(term: Int) {
+        if (term == _state.value.term) return
+        _state.update { it.copy(term = term, sheet = null) }
+        load { fetch() }
+    }
+
+    private suspend fun fetch() {
+        val room = _state.value.room ?: return
+        val terms = exams.listTermStatus(room.id).terms
+        val term = _state.value.term ?: terms.find { it.publication.status != PublicationStatusStatus.PUBLISHED }?.termNo ?: TERMS.last()
+        val sheet = exams.getMarks(room.id, term)
+        _state.update { it.copy(term = term, terms = terms, sheet = sheet) }
+    }
+
+    private fun load(work: suspend () -> Unit) {
+        loading?.cancel()
+        _state.update { it.copy(failure = null) }
+        loading = viewModelScope.launch {
+            val error = (apiCall { work() } as? ApiResult.Failure)?.error ?: return@launch
+            _state.update { if (it.sheet != null) it else it.copy(failure = textOf(error)) }
+        }
+    }
+}
+
+private fun textOf(e: ApiFailure) = if (e == ApiFailure.Offline) UiR.string.ui_offline else UiR.string.ui_unexpected
+
+// -------------------------------------------------------------------- maximum marks
+
+data class Cell(val subject: String, val term: Int)
+
+/** [saved] has the numbers as people write them; a cell that was never set is missing. */
+data class MaxMarks(val className: String, val subjects: List<ClassSubject>, val saved: Map<Cell, String>) {
+    /** What has to be sent for [typed]. */
+    fun changes(typed: Map<Cell, String>): List<Pair<Cell, String>> = typed.filter { (cell, text) -> text != saved[cell].orEmpty() }.toList()
+
+    /** Cells that cannot be saved: zero, not a number, or emptied although a number was set. */
+    fun wrong(typed: Map<Cell, String>): Set<Cell> = changes(typed).filter { (_, text) -> (text.toBigDecimalOrNull()?.signum() ?: 0) <= 0 }.map { it.first }.toSet()
+}
+
+@HiltViewModel
+class MaxMarksViewModel @Inject constructor(private val exams: ExamsApi, private val classes: ClassesApi, private val classSubjects: ClassSubjectsApi, handle: SavedStateHandle) : PageViewModel<MaxMarks>() {
+    private val classId: String = handle["classId"]!!
+    private val _refused = MutableStateFlow<Cell?>(null)
+
+    /** The number that the server did not take, for the red border. */
+    val refused: StateFlow<Cell?> = _refused.asStateFlow()
+
+    override suspend fun fetch() = MaxMarks(
+        classes.getSchoolClass(classId).name,
+        all({ classSubjects.listClassSubjects(it, 200, classId) }, { it.data }, { it.pagination }).sortedBy { it.displayOrder },
+        exams.getMaxMarks(classId).data.associate { Cell(it.classSubjectId, it.termNo) to plain(it.maxMarks) },
+    )
+
+    fun save(changes: List<Pair<Cell, String>>, then: () -> Unit) {
+        _refused.value = null
+        change({ e ->
+            _refused.value = e.fields.firstOrNull()?.field?.let { Regex("items\\[(\\d+)\\]").find(it) }?.let { changes.getOrNull(it.groupValues[1].toInt())?.first }
+            when (e.code) {
+                ErrorCode.LOCKED -> R.string.max_locked
+                ErrorCode.CONFLICT -> R.string.max_below
+                else -> UiR.string.ui_unexpected
+            }
+        }, then) { exams.putMaxMarks(MaxMarksUpdate(changes.map { (cell, text) -> MaxMarksUpdateItem(cell.subject, cell.term, text.trimEnd('.')) })) }
+    }
+}
+
+// -------------------------------------------------------------------- grades
+
+data class Grading(val scheme: GradingScheme, val presets: List<GradingPreset>)
+
+@HiltViewModel
+class GradingViewModel @Inject constructor(private val api: GradingApi) : PageViewModel<Grading>() {
+    override suspend fun fetch() = Grading(api.getGrading(), api.listGradingPresets().data)
+
+    fun passMark(percent: Int, then: () -> Unit) = change(R.string.grade_locked, then = then) { api.applyGradingPreset(ApplyPresetRequest(percent)) }
+
+    fun limits(bands: List<GradeBand>, then: () -> Unit) {
+        val scheme = state.value.data?.scheme ?: return
+        change(R.string.grade_locked, R.string.grade_limits_wrong, then) { api.putGrading(GradingUpdate(passMark = scheme.passMark, bands = bands)) }
+    }
+}
+
+// -------------------------------------------------------------------- results
+
+/** For Term 3 the three terms together decide, as on the printed sheet. */
+val StudentResult.finalOutcome get() = if (termNo == 3) cumulativeOutcome else outcome
+val StudentResult.finalPercentage get() = if (termNo == 3) cumulativePercentage else percentage
+val StudentResult.finalGrade get() = if (termNo == 3) cumulativeGrade else overallGrade
+
+class Counts(results: List<StudentResult>) {
+    val missing = results.count { !it.complete }
+    val pass = results.count { it.complete && it.finalOutcome == Outcome.PASS }
+    val fail = results.size - missing - pass
+}
+
+private suspend fun bytes(body: suspend () -> ResponseBody): ByteArray = withContext(Dispatchers.IO) { body().use { it.bytes() } }
+
+@HiltViewModel
+class ResultsViewModel @Inject constructor(private val results: ResultsApi, private val exams: ExamsApi, handle: SavedStateHandle) : PageViewModel<SectionResult>() {
+    private val section: String = handle["sectionId"]!!
+    private val term: Int = handle.get<String>("term")!!.toInt()
+
+    override suspend fun fetch() = results.getSectionResults(section, term)
+
+    fun lock(then: () -> Unit) = change(then = then, invalid = R.string.results_incomplete) { exams.publishResults(PublishRequest(section, term)) }
+
+    fun unlock(reason: String, then: () -> Unit) = change(R.string.results_unlock_later, then = then) { exams.unpublishResults(UnpublishRequest(section, term, reason.trim())) }
+
+    fun pdf(then: (ByteArray) -> Unit) {
+        var pdf = ByteArray(0)
+        change(then = { then(pdf) }, invalid = R.string.results_incomplete) { pdf = bytes { results.getSectionResultsPdf(section, term) } }
+    }
+}
+
+/** All three terms at once, so that changing the term on the screen needs no waiting. */
+@HiltViewModel
+class StudentResultViewModel @Inject constructor(private val results: ResultsApi, handle: SavedStateHandle) : PageViewModel<List<StudentResult>>() {
+    private val student: String = handle["studentId"]!!
+    val term: Int = handle.get<String>("term")!!.toInt()
+
+    override suspend fun fetch() = coroutineScope { TERMS.map { async { results.getStudentResult(student, it) } }.map { it.await() } }
+
+    fun pdf(term: Int, then: (ByteArray) -> Unit) {
+        var pdf = ByteArray(0)
+        change(then = { then(pdf) }, invalid = R.string.results_incomplete) { pdf = bytes { results.getStudentResultPdf(student, term) } }
+    }
+}
