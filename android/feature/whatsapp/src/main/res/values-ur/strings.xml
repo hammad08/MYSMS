@@ -68,7 +68,7 @@
     <string name="wa_not_delivered">واٹس ایپ نے پیغام نہیں پہنچایا</string>
     <string name="wa_not_on_whatsapp">واٹس ایپ پر نہیں ہے</string>
     <string name="wa_not_sent">نہیں بھیجا گیا</string>
-    <string name="wa_notice_changed">فہرست بدل گئی، اس لیے کچھ نہیں بھیجا گیا۔ دیکھ کر دوبارہ بھیجیں۔</string>
+    <string name="wa_notice_changed">نوٹس یا فہرست بدل گئی، اس لیے کچھ نہیں بھیجا گیا۔ دیکھ کر دوبارہ بھیجیں۔</string>
     <string name="wa_notice_done">نوٹس بھیج دیا گیا</string>
     <string name="wa_notice_was_sent">یہ نوٹس بھیجا جا چکا ہے، اس لیے تبدیل نہیں ہو سکتا۔ نیا نوٹس لکھیں۔</string>
     <string name="wa_notices">نوٹس</string>

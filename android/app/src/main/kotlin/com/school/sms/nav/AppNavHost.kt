@@ -33,6 +33,7 @@ import com.school.sms.feature.attendance.WaitingScreen
 import com.school.sms.feature.attendance.WaitingViewModel
 import com.school.sms.feature.auth.LoginScreen
 import com.school.sms.feature.auth.LoginViewModel
+import com.school.sms.feature.exams.ExamsRoute
 import com.school.sms.feature.home.HomeScreen
 import com.school.sms.feature.home.HomeViewModel
 import com.school.sms.feature.scanner.CameraScanner
@@ -136,7 +137,8 @@ fun AppNavHost(
                             val shown = currentMe?.let {
                                 SettingsRoute(route, it, navController::navigate, back, onSignOut, onLanguage) ||
                                     StudentsRoute(route, entry.arguments?.getString(STUDENT_ID), it, navController::navigate, { navController.popBackStack(Route.StudentList.pattern, inclusive = false) }, back) ||
-                                    WhatsappRoute(route, it, navController::navigate, { next -> navController.popBackStack(Route.Home.pattern, inclusive = false); next?.let(navController::navigate) }, back)
+                                    WhatsappRoute(route, it, navController::navigate, { next -> navController.popBackStack(Route.Home.pattern, inclusive = false); next?.let(navController::navigate) }, back) ||
+                                    ExamsRoute(route, it, navController::navigate, { navController.navigate(Route.AttendanceTake.pattern) { popUpTo(Route.Home.pattern) } }, back)
                             } == true
                             if (!shown) PlaceholderScreen(route = route, onBack = onBack)
                         }

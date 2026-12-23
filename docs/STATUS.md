@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 639 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 643 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -22,11 +22,13 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | QA3 | End-to-end test (`backend/test/e2e/`): one school from setup to 30 results, STOP reply and retry, against a fake Meta server |
 | AN1 | Android API client (`android/core/network/`), generated from the contract, and `npm run demo`: the real API with a made-up school, used in place of a mock server |
 | AN2 | Android foundation: sign-in, encrypted storage, roles, Urdu, theme, and the attendance queue that uploads when the internet returns. Checked on an emulator (Android 17). From AN3 also the home screen |
+| AN3 | School setup on Android: school years, classes, sections, subjects, teachers with their classes and a new password, attendance times, admission numbers and the activity log. Checked on an emulator (Android 17). |
+| AN4 | Students on Android: list, search, add, edit, the parent's number and permission, remove, the QR card on screen and printing cards. Checked on an emulator, printing only up to the saved PDF, not on a real printer. A half-filled form is lost if Android closes the app; keeping it would mean storing the CNIC on the phone. |
+| AN5 | Attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries, children marked twice, and the day, month and student reports, which can be saved as an Excel table (CSV). Changing an entry the school already has needs internet and a reason. Checked on an emulator with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. |
 
 ## In review
-- AN3 school setup on Android: school years, classes, sections, subjects, teachers with their classes and a new password, attendance times, admission numbers and the activity log. Checked on an emulator (Android 17).
-- AN4 students on Android: list, search, add, edit, the parent's number and permission, remove, the QR card on screen and printing cards. Checked on an emulator, printing only up to the saved PDF, not on a real printer. A half-filled form is lost if Android closes the app; keeping it would mean storing the CNIC on the phone.
-- AN5 attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries, children marked twice, and the day, month and student reports, which can be saved as an Excel table (CSV). Changing an entry the school already has needs internet and a reason. Checked on an emulator with pictures of cards; not with a phone's own camera and printed cards, nor on older Android.
+- AN6 exams on Android: terms and how far each subject is, maximum marks, pass mark and grade limits, entering marks with the app's own number keys (saved one by one, needs internet), class results with lock and unlock, one student's result for each term and the PDFs. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check.
+- AN7 sending on Android: reports (also from the class results) and notices, with a check before sending, the reasons for leaving someone out, and a status for each student with what to do about it. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)
@@ -36,7 +38,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 ## Waiting on something
 - NA1 notice approval (after the pilot)
 - QA2 security fixes: the old findings are about the first build; review the current server again
-- **Android, the rest of AN3-AN10.** Next: exams and marks (AN6), then the send screens (AN7) and the diary (AN8). The Urdu wording up to AN5 has been checked by the owner.
+- **Android, the rest of AN3-AN10.** The diary (AN8) comes next. The Urdu wording up to AN5 has been checked by the owner.
 
 ## Known gaps and open decisions
 1. Phone mask format: code uses `********4567`; contract example is `+92300*****67`.

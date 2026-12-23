@@ -82,7 +82,7 @@ private fun ChooseReports(state: SendReportsState, act: SendReportsActions, onBa
     val ready = state.ready
     val troubles = state.troubles
     SendPage(
-        stringResource(R.string.wa_reports), stringResource(R.string.wa_step_1), onBack, state.sessions.isNotEmpty() || !state.loading && state.failure == null, state.failure, act.refresh, state.message ?: state.failure,
+        stringResource(R.string.wa_reports), stringResource(R.string.wa_step_1), onBack, state.sessions.isNotEmpty() || !state.loading && state.failure == null, state.failure, act.refresh, state.message ?: state.failure, state.busy,
         footer = if (ready.isEmpty()) null else ({
             PrimaryButton(pluralStringResource(R.plurals.wa_next_check, chosen, chosen), { act.check(true) }, Modifier.fillMaxWidth(), enabled = chosen > 0 && !state.busy)
         }),
@@ -208,7 +208,7 @@ private fun CheckReports(state: SendReportsState, school: String, act: SendRepor
     LaunchedEffect(Unit) { delay(SETTLE_MS); settled = true }
     BackHandler { act.check(false) }
     SendPage(
-        stringResource(R.string.wa_check), stringResource(R.string.wa_step_2, section.label, term), { act.check(false) }, true, null, act.refresh, state.message,
+        stringResource(R.string.wa_check), stringResource(R.string.wa_step_2, section.label, term), { act.check(false) }, true, null, act.refresh, state.message, state.busy,
         footer = { PrimaryButton(pluralStringResource(R.plurals.wa_send_reports, chosen.size, chosen.size), act.send, Modifier.fillMaxWidth(), enabled = settled && !state.loading, loading = state.busy) },
     ) {
         item {

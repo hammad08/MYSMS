@@ -33,7 +33,7 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
         Fix.SEND_ANEW -> anew()
     }
     when (route) {
-        Route.SendReportsWizard -> {
+        Route.SendReportsWizard, Route.SendReportsOf -> {
             val model = hiltViewModel<SendReportsViewModel>()
             val state by model.state.collectAsStateWithLifecycle()
             OnResume(model::refresh)

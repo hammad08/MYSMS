@@ -8671,8 +8671,12 @@ components:
         remaining:
           type: integer
           description: Cells not yet entered.
+        pass_mark:
+          type: integer
+          description: Percentage needed to pass a subject, from the grading scheme that counts for this term. Teachers cannot read the scheme itself.
       additionalProperties: false
       required:
+      - pass_mark
       - section_id
       - term_no
       - locked
@@ -8921,6 +8925,11 @@ components:
             oneOf:
             - $ref: '#/components/schemas/Decimal'
             - type: 'null'
+        term_absent:
+          type: array
+          description: The student was absent in that term. It counts as 0.
+          items:
+            type: boolean
       additionalProperties: false
       required:
       - subject
@@ -8931,6 +8940,7 @@ components:
       - passed
       - term_max
       - term_obtained
+      - term_absent
       description: 'Term 3 only: (O1+O2+O3)/(T1+T2+T3). Passes on its own cumulative percentage. Values are null while a mark or maximum of any term is missing.'
     StudentResult:
       type: object
@@ -8983,6 +8993,11 @@ components:
           oneOf:
           - $ref: '#/components/schemas/Decimal'
           - type: 'null'
+        cumulative_grade:
+          type:
+          - string
+          - 'null'
+          description: Grade of all three terms together. Only for a pass, and only when term_no is 3.
         cumulative_outcome:
           type:
           - string
@@ -9013,6 +9028,7 @@ components:
       - rank
       - cumulative
       - cumulative_percentage
+      - cumulative_grade
       - cumulative_outcome
       - complete
       - missing_subjects

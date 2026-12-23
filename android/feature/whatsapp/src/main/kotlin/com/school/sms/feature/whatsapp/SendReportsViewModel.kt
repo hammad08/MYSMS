@@ -1,6 +1,7 @@
 package com.school.sms.feature.whatsapp
 
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.school.sms.core.network.ApiFailure
@@ -33,6 +34,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 import com.school.sms.core.ui.R as UiR
+
+private const val SECTION_ID = "sectionId"
+private const val TERM = "term"
 
 /** [preview] always belongs to the chosen session, class and term; it is null until all three are chosen and the server has answered. */
 data class SendReportsState(
@@ -72,9 +76,14 @@ internal fun SendReportsState.toSend(): List<String> = preview?.recipients.orEmp
     r.selectable && r.student.id !in off || r.resultStatus == ResultRecipientResultStatus.COMPLETE && r.blockers.isNotEmpty() && CONTACT.containsAll(r.blockers)
 }.map { it.student.id }
 
+/** What the check step says of these children. */
+private fun ResultSendPreview.promise(ids: List<String>) = willLockOnSend to recipients.filter { it.student.id in ids }.associate { it.student.id to listOf(it.student.name, it.selectable, it.percentage, it.outcome, it.language, it.recipientMasked) }
+
 @HiltViewModel
-class SendReportsViewModel @Inject constructor(private val messages: MessagingApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi) : ViewModel() {
-    private val _state = MutableStateFlow(SendReportsState())
+class SendReportsViewModel @Inject constructor(saved: SavedStateHandle, private val messages: MessagingApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi) : ViewModel() {
+    /** The class to start with, when the screen was opened from its results. */
+    private var first: String? = saved[SECTION_ID]
+    private val _state = MutableStateFlow(SendReportsState(term = saved.get<String>(TERM)?.toIntOrNull()))
     val state: StateFlow<SendReportsState> = _state.asStateFlow()
     private var loading: Job? = null
 
@@ -86,7 +95,7 @@ class SendReportsViewModel @Inject constructor(private val messages: MessagingAp
     fun term(term: Int) { if (term != _state.value.term) choose { copy(term = term) } }
     fun toggle(id: String) = _state.update { it.copy(off = if (id in it.off) it.off - id else it.off + id) }
     fun all(on: Boolean) = _state.update { s -> s.copy(off = if (on) emptySet() else s.ready.map { it.student.id }.toSet()) }
-    fun check(on: Boolean) = _state.update { it.copy(checking = on && it.chosen.isNotEmpty(), message = null) }
+    fun check(on: Boolean) = _state.update { if (it.busy) it else it.copy(checking = on && it.chosen.isNotEmpty(), message = null) }
 
     private fun choose(change: SendReportsState.() -> SendReportsState) {
         if (_state.value.busy) return
@@ -113,7 +122,9 @@ class SendReportsViewModel @Inject constructor(private val messages: MessagingAp
         if (_state.value.sections.isEmpty()) {
             val list = classes.all(session.id)
             val rooms = if (list.isEmpty()) emptyMap() else sections.of(list).groupBy { it.classId }
-            _state.update { it.copy(sections = list.flatMap { c -> rooms[c.id].orEmpty() }) }
+            val all = list.flatMap { c -> rooms[c.id].orEmpty() }
+            _state.update { it.copy(sections = all, section = it.section ?: all.find { s -> s.id == first }) }
+            first = null
         }
         val s = _state.value
         val section = s.section ?: return
@@ -123,30 +134,34 @@ class SendReportsViewModel @Inject constructor(private val messages: MessagingAp
         _state.update { now -> now.copy(preview = preview, failed = failed).let { it.copy(checking = it.checking && it.chosen.isNotEmpty()) } }
     }
 
-    /** Sends what the check step shows; [then] gets the batch. Whatever goes wrong, the list is read again first, so that it shows who has the report. */
+    /** Sends what the check step shows, unless a result or number changed since; [then] gets the batch. Whatever goes wrong, the list is read again first, so that it shows who has the report. */
     fun send(then: (String) -> Unit) {
         val s = _state.value
         val preview = s.preview ?: return
         if (s.chosen.isEmpty() || !s.checking) return
         change(then) {
-            messages.sendResultMessages(ResultSendRequest(s.session!!.id, preview.sectionId, preview.termNo, Clearable(s.toSend()), confirmLock = preview.willLockOnSend)).batchId
+            val now = messages.previewResultMessages(ResultSendPreviewRequest(s.session!!.id, preview.sectionId, preview.termNo))
+            if (now.promise(s.toSend()) != preview.promise(s.toSend())) null
+            else messages.sendResultMessages(ResultSendRequest(s.session.id, preview.sectionId, preview.termNo, Clearable(s.toSend()), confirmLock = preview.willLockOnSend)).batchId
         }
     }
 
     fun retry(message: String) = change({}, R.string.wa_retry_refused) { messages.retryMessage(message).id }
 
-    private fun change(then: (String) -> Unit, @StringRes refused: Int = R.string.wa_results_changed, call: suspend () -> String) {
+    /** [call] returns null when it sent nothing because something changed. */
+    private fun change(then: (String) -> Unit, @StringRes refused: Int = R.string.wa_results_changed, call: suspend () -> String?) {
         if (_state.value.busy) return
         loading?.cancel()
         _state.update { it.copy(busy = true, loading = false, message = null) }
         viewModelScope.launch {
             val r = apiCall { call() }
-            if (r is ApiResult.Failure || refused == R.string.wa_retry_refused) apiCall { read() }
+            val done = (r as? ApiResult.Success)?.value
+            if (done == null || refused == R.string.wa_retry_refused) apiCall { read() }
             _state.update { s ->
                 val error = (r as? ApiResult.Failure)?.error
-                s.copy(busy = false, checking = s.checking && error == null, message = error?.let { if (it.refused) refused else R.string.wa_no_answer })
+                s.copy(busy = false, checking = s.checking && done != null, message = if (done != null) null else if (error == null || error.refused) refused else R.string.wa_no_answer)
             }
-            if (r is ApiResult.Success) then(r.value)
+            done?.let(then)
         }
     }
 }

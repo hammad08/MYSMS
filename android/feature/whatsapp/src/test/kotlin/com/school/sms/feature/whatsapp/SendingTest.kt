@@ -15,6 +15,7 @@ import com.school.sms.core.network.api.MessagePage
 import com.school.sms.core.network.api.MessageStatus
 import com.school.sms.core.network.api.MessagingApi
 import com.school.sms.core.network.api.Notice
+import com.school.sms.core.network.api.NoticePage
 import com.school.sms.core.network.api.NoticePreview
 import com.school.sms.core.network.api.NoticePreviewCounts
 import com.school.sms.core.network.api.NoticePreviewTemplateName
@@ -114,7 +115,7 @@ class SendingTest {
         assertNull(recipient("1", ResultRecipientBlocker.NO_CONSENT, ResultRecipientBlocker.ALREADY_SENT).trouble(null))
     }
 
-    private fun reports() = SendReportsViewModel(messages, sessions, classes, sections)
+    private fun reports(vararg chosen: Pair<String, String>) = SendReportsViewModel(SavedStateHandle(mapOf(*chosen)), messages, sessions, classes, sections)
     private fun SendReportsViewModel.choose() { section(room); term(1) }
 
     @Test fun `only what was shown and ticked is sent, and those left out are named for the record`() = runTest(dispatcher) {
@@ -139,13 +140,13 @@ class SendingTest {
     }
 
     @Test fun `without an answer the list is read again before anything can be sent again`() = runTest(dispatcher) {
-        coEvery { messages.previewResultMessages(any()) } returns preview(recipient("a"))
-        coEvery { messages.sendResultMessages(any()) } throws IOException()
+        var arrived = false
+        coEvery { messages.previewResultMessages(any()) } answers { if (arrived) preview(recipient("a", ResultRecipientBlocker.ALREADY_SENT)) else preview(recipient("a")) }
+        coEvery { messages.sendResultMessages(any()) } answers { arrived = true; throw IOException() }
         val model = reports()
         model.refresh(); advanceUntilIdle()
         model.choose(); advanceUntilIdle()
         model.check(true)
-        coEvery { messages.previewResultMessages(any()) } returns preview(recipient("a", ResultRecipientBlocker.ALREADY_SENT))
         model.send { throw AssertionError("not known to be sent") }; advanceUntilIdle()
         val s = model.state.value
         assertEquals(R.string.wa_no_answer, s.message)
@@ -158,6 +159,14 @@ class SendingTest {
         model.check(true)
         model.send { throw AssertionError("refused") }; advanceUntilIdle()
         assertEquals(R.string.wa_results_changed, model.state.value.message)
+    }
+
+    @Test fun `opened from the results of a class, that class and term are chosen`() = runTest(dispatcher) {
+        coEvery { messages.previewResultMessages(any()) } returns preview(recipient("a"))
+        val model = reports("sectionId" to "5A", "term" to "2")
+        model.refresh(); advanceUntilIdle()
+        assertEquals(listOf("a"), model.state.value.ready.map { it.student.id })
+        coVerify(exactly = 1) { messages.previewResultMessages(match { it.sectionId == "5A" && it.termNo == 2 && it.sessionId == "y" }) }
     }
 
     @Test fun `a slow answer for the class before never shows under the new one`() = runTest(dispatcher) {
@@ -202,7 +211,7 @@ class SendingTest {
             coEvery { getNotice("n") } returns notice(Language.EN, null)
             coEvery { updateNotice("n", any()) } returns notice(Language.EN, null)
         }
-        val model = WriteNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to NEW_NOTICE)), api)
+        val model = WriteNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to NEW_NOTICE)), api, session(Role.ADMIN))
         model.refresh(); advanceUntilIdle()
         val ids = mutableListOf<String>()
         model.save(NoticeForm("Holiday", "body")) { ids += it }; advanceUntilIdle()
@@ -211,6 +220,50 @@ class SendingTest {
         assertEquals(listOf("n", "n", "n"), ids)
         coVerify(exactly = 1) { api.createNotice(any()) }
         coVerify(exactly = 1) { api.updateNotice("n", match { it.asPdf == false }) }
+    }
+
+    @Test fun `a new notice whose answer was lost is found again, not made twice`() = runTest(dispatcher) {
+        val api = mockk<NoticesApi> {
+            coEvery { createNotice(any()) } throws IOException()
+            coEvery { listNotices(any(), any(), NoticeStatus.DRAFT) } returns NoticePage(listOf(notice(Language.EN, null).copy(id = "other", createdBy = "someone"), notice(Language.EN, null)), one)
+            coEvery { getNotice("n") } returns notice(Language.EN, null)
+            coEvery { updateNotice("n", any()) } returns notice(Language.EN, null)
+        }
+        for ((second, updates) in listOf("body " to 0, "body, corrected" to 1)) {
+            val model = WriteNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to NEW_NOTICE)), api, session(Role.ADMIN))
+            model.refresh(); advanceUntilIdle()
+            var id: String? = null
+            model.save(NoticeForm("Holiday", "body")) { id = it }; advanceUntilIdle()
+            assertNull(id)
+            model.save(NoticeForm("Holiday", second)) { id = it }; advanceUntilIdle()
+            assertEquals("n", id)
+            coVerify(exactly = updates) { api.updateNotice("n", any()) }
+        }
+        coVerify(exactly = 2) { api.createNotice(any()) } // once for each model
+    }
+
+    @Test fun `what changed since it was shown is not sent`() = runTest(dispatcher) {
+        coEvery { messages.previewResultMessages(any()) } returns preview(recipient("a"))
+        val reports = reports()
+        reports.refresh(); advanceUntilIdle()
+        reports.choose(); advanceUntilIdle()
+        reports.check(true)
+        coEvery { messages.previewResultMessages(any()) } returns preview(recipient("a").copy(percentage = "31.00"))
+        reports.send { throw AssertionError("sent") }; advanceUntilIdle()
+        assertEquals(R.string.wa_results_changed, reports.state.value.message)
+        assertFalse(reports.state.value.checking)
+
+        val api = mockk<NoticesApi> {
+            coEvery { getNotice("n") } returns notice(Language.EN, null)
+            coEvery { previewNoticeAudience("n", any()) } returns NoticePreview("n", NoticePreviewTemplateName.SCHOOL_NOTICE, NoticePreviewCounts(2, 2, 0, 0, 0, 0, 2, 0), emptyList())
+        }
+        val model = SendNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to "n")), api, messages, sessions, classes, sections, mockk(), session(Role.ADMIN))
+        model.refresh(); advanceUntilIdle()
+        model.kind(AudienceType.ALL); advanceUntilIdle()
+        coEvery { api.getNotice("n") } returns notice(Language.EN, null).copy(body = "Other text")
+        model.send { throw AssertionError("sent") }; advanceUntilIdle()
+        assertEquals(R.string.wa_notice_changed, model.state.value.message)
+        assertEquals("Other text", model.state.value.notice?.body) // now it can be read
     }
 
     private fun session(role: Role) = mockk<SessionStore> {

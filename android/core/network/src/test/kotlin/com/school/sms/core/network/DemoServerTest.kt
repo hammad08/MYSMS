@@ -42,8 +42,8 @@ class DemoServerTest {
         if (!sheet.locked) {
             val results = retrofit.create<ResultsApi>()
             assertEquals(null, results.getSectionResults(section.id, 3).students.first().percentage)
-            exams.putMarks(MarksBulkUpdate(section.id, 1, sheet.students.flatMap { s -> sheet.subjects.map { MarkEntry(s.enrollmentId, it.classSubjectId, "72.5", false) } }))
-            assertEquals("72.50", results.getSectionResults(section.id, 1).students.first().percentage)
+            assertEquals(emptyList<Any>(), exams.putMarks(MarksBulkUpdate(section.id, 1, sheet.students.flatMap { s -> sheet.subjects.map { MarkEntry(s.enrollmentId, it.classSubjectId, (it.maxMarks!!.toBigDecimal() * "0.8".toBigDecimal()).setScale(2).toPlainString(), false) } })).rejected)
+            assertEquals("80.00", results.getSectionResults(section.id, 1).students.first().percentage)
         }
         val messaging = retrofit.create<MessagingApi>()
         val request = ResultSendRequest(sessionId = session.id, sectionId = section.id, termNo = 1, confirmLock = true)

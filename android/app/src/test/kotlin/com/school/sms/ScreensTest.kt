@@ -13,6 +13,41 @@ import com.school.sms.feature.attendance.ReportsState
 import com.school.sms.feature.attendance.ReportsActions
 import com.school.sms.feature.attendance.ReportsScreen
 import com.school.sms.feature.attendance.Pupil
+import com.school.sms.core.network.api.ClassSubject
+import com.school.sms.core.network.api.CumulativeSubject
+import com.school.sms.core.network.api.GradeBand
+import com.school.sms.core.network.api.GradingPreset
+import com.school.sms.core.network.api.GradingScheme
+import com.school.sms.core.network.api.MarkEntryView
+import com.school.sms.core.network.api.MarksSheet
+import com.school.sms.core.network.api.MarksSheetStudent
+import com.school.sms.core.network.api.MarksSheetSubject
+import com.school.sms.core.network.api.Outcome
+import com.school.sms.core.network.api.PublicationStatus
+import com.school.sms.core.network.api.PublicationStatusStatus
+import com.school.sms.core.network.api.SectionResult
+import com.school.sms.core.network.api.StudentResult
+import com.school.sms.core.network.api.SubjectResult
+import com.school.sms.core.network.api.TermStatus
+import com.school.sms.feature.exams.Cell
+import com.school.sms.feature.exams.ExamsActions
+import com.school.sms.feature.exams.ExamsScreen
+import com.school.sms.feature.exams.ExamsState
+import com.school.sms.feature.exams.GradeLimitsScreen
+import com.school.sms.feature.exams.Grading
+import com.school.sms.feature.exams.GradingScreen
+import com.school.sms.feature.exams.Mark
+import com.school.sms.feature.exams.MarkLine
+import com.school.sms.feature.exams.MarksActions
+import com.school.sms.feature.exams.MarksScreen
+import com.school.sms.feature.exams.MarksState
+import com.school.sms.feature.exams.MaxMarks
+import com.school.sms.feature.exams.MaxMarksScreen
+import com.school.sms.feature.exams.Note
+import com.school.sms.feature.exams.ResultsActions
+import com.school.sms.feature.exams.ResultsScreen
+import com.school.sms.feature.exams.StudentResultScreen
+import com.school.sms.feature.exams.R as MarksR
 import java.time.DayOfWeek
 import android.content.Context
 import androidx.activity.ComponentActivity
@@ -85,7 +120,6 @@ import com.school.sms.core.network.api.AdmissionNumbering
 import com.school.sms.core.network.api.AdmissionNumberPreview
 import com.school.sms.core.network.api.AttendanceSettings
 import com.school.sms.core.network.api.AuditLog
-import com.school.sms.core.network.api.ClassSubject
 import com.school.sms.core.network.api.School
 import com.school.sms.core.network.api.SchoolClass
 import com.school.sms.core.network.api.Section
@@ -839,6 +873,149 @@ class ScreensTest {
         tap("Make a new card")
         assertEquals(listOf<Any?>(false, true, "new"), log)
     }
+
+    // ------------------------------------------------------------------ exams
+
+    private val exams = listOf("m1" to "English", "m2" to "Urdu", "m3" to "Mathematics", "m4" to "Science")
+    private fun open(locked: Boolean = false) = PublicationStatus(if (locked) PublicationStatusStatus.PUBLISHED else PublicationStatusStatus.DRAFT, 1, if (locked) "2026-12-21T06:00:00Z" else null, null, null)
+    private fun sheet(max: String? = "50.00") = MarksSheet(
+        "5A", 1, false, (1..8).map { MarksSheetStudent("e$it", "s$it", names[it - 1], it) }, exams.map { (id, n) -> MarksSheetSubject(id, n, max) },
+        exams.flatMapIndexed { i, (id, _) -> (1..(8 - i * 3).coerceAtLeast(0)).map { MarkEntryView("e$it", id, "40.00", false, null, "2026-12-21T06:00:00Z") } }, 14, 40,
+    )
+    private fun examsState(locked: Boolean = false, max: String? = "50.00") =
+        ExamsState(teacher.sections, room, 1, listOf(TermStatus(1, if (locked) 32 else 15, 32, locked, open(locked)), TermStatus(2, 0, 32, false, open()), TermStatus(3, 0, 32, false, open())), sheet(max))
+    private fun examsActions(log: MutableList<Any?>) = ExamsActions(log::add, log::add, log::add, { log += "max" }, { log += "results" }, {})
+
+    @Test fun examsForAnAdmin() {
+        val log = tapped { log -> ExamsScreen(examsState(), true, examsActions(log)) {} }
+        picture("exams-en")
+        compose.onNodeWithText("Mathematics", substring = true).performClick()
+        compose.onNodeWithText("Term 2").performClick()
+        assertEquals(listOf<Any?>("m3", 2), log)
+    }
+    @Test fun examsUrdu() { show("ur") { ExamsScreen(examsState(), false, examsActions(mutableListOf())) {} }; picture("exams-ur") }
+    @Test fun examsLocked() { show("en") { ExamsScreen(examsState(true), true, examsActions(mutableListOf())) {} }; picture("exams-locked-en") }
+
+    private val marksState = MarksState(
+        "Class\u00A05\u00A0A", 1, "Mathematics", "50", 40, lines = names.take(8).mapIndexed { i, n -> MarkLine("e$i", n, i + 1, listOf(Mark("42"), Mark("15"), Mark("0", true), Mark("38.5")).getOrNull(i)) }, current = 4, typed = "4",
+    )
+    private fun marksActions(log: MutableList<Any?> = mutableListOf()) =
+        MarksActions(log::add, log::add, { log += "." }, { log += "del" }, { log += "absent" }, { log += "next" }, { log += "retry" }, { log += "leave" }, { log += "attendance" })
+
+    @Test fun enterMarks() {
+        val log = tapped { log -> MarksScreen(marksState, marksActions(log)) }
+        picture("marks-en")
+        compose.onNodeWithText("7").performClick()
+        tap("Absent")
+        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithContentDescription("Decimal point").performClick()
+        compose.onNodeWithContentDescription("Marks for ${names[1]}", substring = true).performClick()
+        assertEquals(listOf<Any?>(7, "absent", "next", ".", 1), log)
+    }
+    @Test fun enterMarksUrdu() { show("ur") { MarksScreen(marksState.copy(typed = "55", note = Note(MarksR.string.marks_most, "50")), marksActions()) }; picture("marks-ur") }
+    @Test fun enterMarksRefused() { show("en") { MarksScreen(marksState.copy(refused = Note(MarksR.string.marks_stale, lines = marksState.lines!!.subList(1, 3))), marksActions()) }; picture("marks-refused-en") }
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun enterMarksSmallPhoneUrdu() { show("ur") { MarksScreen(marksState, marksActions()) }; picture("marks-small-ur"); compose.onNodeWithContentDescription(names[4], substring = true).assertIsDisplayed() }
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    @Test fun enterMarksSideways() { show("en") { MarksScreen(marksState, marksActions()) }; picture("marks-sideways-en") }
+    @Test fun marksLocked() { show("en") { MarksScreen(marksState.copy(locked = true, current = null, typed = null), marksActions()) }; picture("marks-locked-en") }
+
+    @Test fun marksWithoutInternet() {
+        val cut = marksState.copy(cutOff = true, lines = marksState.lines!!.mapIndexed { i, l -> if (i == 3) l.copy(waiting = true) else l })
+        val log = tapped { log -> MarksScreen(cut, marksActions(log)) }
+        picture("marks-offline-en")
+        compose.onNodeWithText("Mark attendance instead").performClick()
+        screen("marks-offline-leave-en")
+        assertEquals(0, log.size) // it asks first, because a mark would be lost
+        compose.onNodeWithText("Leave without these marks").performClick()
+        assertEquals(listOf<Any?>("attendance"), log)
+    }
+
+    private fun result(n: Int, marks: List<String?>, term: Int = 1): StudentResult {
+        fun grade(p: Double) = if (p < 40) "F" else if (p < 70) "C" else if (p < 80) "B" else "A"
+        val max = if (term == 3) 100 else 50
+        val subjects = exams.zip(marks) { (_, name), m -> SubjectResult(name, "$max.00", m, m == "0", m?.let { "%.2f".format(it.toDouble() * 100 / max) }, m?.let { grade(it.toDouble() * 100 / max) }, m?.let { it.toDouble() * 100 / max >= 40 }, null) }
+        val total = marks.sumOf { it?.toDouble() ?: 0.0 }
+        val percent = total * 100 / (max * 4)
+        val full = null !in marks
+        val outcome = if (!full) null else if (subjects.all { it.passed == true }) Outcome.PASS else Outcome.FAIL
+        val all = if (term != 3) null else exams.zip(marks) { (_, name), m ->
+            CumulativeSubject(name, "200.00", m?.let { "%.2f".format(it.toDouble() + 78.5) }, m?.let { "%.2f".format((it.toDouble() + 78.5) / 2) }, m?.let { grade((it.toDouble() + 78.5) / 2) }, m?.let { true }, listOf("50.00", "50.00", "100.00"), if (name == "Urdu") listOf("40.00", "0.00", m) else listOf("40.00", "38.50", m), listOf(false, name == "Urdu", false))
+        }
+        return StudentResult(
+            summary(n), term, "2026-27", open(), subjects, "${max * 4}.00", "%.2f".format(total), if (full) "%.2f".format(percent) else null, outcome, if (full) grade(percent) else null, null,
+            all, if (all != null && full) "76.38" else null, if (all != null && full) "B" else null, if (all != null && full) Outcome.PASS else null, full, exams.zip(marks).filter { it.second == null }.map { it.first.second },
+        )
+    }
+    private fun results(term: Int = 1, locked: Boolean = false) = PageState(SectionResult("5A", term, open(locked), locked, listOf(
+        result(1, listOf("42.00", "40.50", "45.00", "41.00"), term), result(2, listOf("30.00", "15.00", "33.00", "28.00"), term), result(3, listOf("35.00", "0", "31.00", "38.00"), term),
+    ) + if (locked) emptyList() else listOf(result(4, listOf("44.00", null, null, "40.00"), term))))
+    private fun resultsActions(log: MutableList<Any?> = mutableListOf()) =
+        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {}, { log += "send" })
+
+    @Test fun classResults() {
+        val log = tapped { log -> ResultsScreen(results(), true, resultsActions(log)) {} }
+        picture("results-en")
+        compose.onNodeWithText("Lock marks").assertIsNotEnabled() // marks are missing
+        compose.onNodeWithContentDescription(names[0], substring = true).performClick()
+        assertEquals(listOf<Any?>("s1"), log)
+    }
+    @Test fun classResultsUrdu() { show("ur") { ResultsScreen(results(3, true), true, resultsActions()) {} }; picture("results-term3-ur") }
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    @Test fun classResultsSideways() { show("en") { ResultsScreen(results(3, true), true, resultsActions()) {} }; picture("results-sideways-en") }
+
+    @Test fun unlockNeedsAReason() {
+        val log = tapped { log -> ResultsScreen(results(locked = true), true, resultsActions(log)) {} }
+        compose.onNodeWithText("Send reports on WhatsApp").performClick()
+        compose.onNodeWithText("Unlock marks").performClick()
+        compose.onAllNodesWithText("Unlock marks").onLast().assertIsNotEnabled()
+        compose.onNode(hasText("Reason") and hasSetTextAction()).performTextInput("Wrong mark in Urdu")
+        screen("results-unlock-en")
+        tap("Unlock marks")
+        assertEquals(listOf<Any?>("send", "Wrong mark in Urdu"), log)
+    }
+    @Test fun classResultsForATeacher() {
+        show("en") { ResultsScreen(results(locked = true), false, resultsActions()) {} }
+        for (hidden in listOf("Unlock marks", "Get PDF", "Send reports on WhatsApp")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        picture("results-teacher-en")
+    }
+
+    private fun three() = PageState(listOf(result(1, listOf("42.00", "40.50", "45.00", "41.00")), result(1, listOf("44.00", null, "30.00", "40.00"), 2), result(1, listOf("72.00", "68.00", "81.00", "76.00"), 3)))
+    @Test fun oneResult() {
+        val log = tapped { log -> StudentResultScreen(three(), 1, true, log::add, {}, {}) }
+        picture("result-term1-en")
+        compose.onNodeWithText("Term 2").performClick()
+        compose.onNodeWithText("Still missing: Urdu").assertIsDisplayed()
+        compose.onNodeWithText("See the PDF").assertDoesNotExist()
+        compose.onNodeWithText("Term 3").performClick()
+        picture("result-term3-en")
+        compose.onNodeWithText("See the PDF").performClick()
+        assertEquals(listOf<Any?>(3), log)
+    }
+    @Test fun oneResultUrdu() { show("ur") { StudentResultScreen(three(), 3, false, {}, {}, {}) }; picture("result-term3-ur") }
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun oneResultSmallPhone() { show("en") { StudentResultScreen(three(), 3, true, {}, {}, {}) }; picture("result-small-en") }
+
+    private val maxMarks = MaxMarks("Class 5", exams.mapIndexed { i, (id, n) -> ClassSubject(id, "5", "s$i", n, i) }, exams.flatMap { (id, _) -> listOf(Cell(id, 1) to "50", Cell(id, 2) to "50") }.toMap())
+    @Test fun maximumMarks() {
+        val saved = tapped { log -> MaxMarksScreen(PageState(maxMarks), null, log::add, {}, {}) }
+        compose.onAllNodes(hasSetTextAction())[2].performTextInput("100")
+        picture("max-marks-en")
+        compose.onNodeWithText("Save maximum marks").performClick()
+        assertEquals(listOf<Any?>(listOf(Cell("m1", 3) to "100")), saved)
+    }
+    @Test fun maximumMarksUrdu() { show("ur") { MaxMarksScreen(PageState(maxMarks), Cell("m2", 1), {}, {}, {}) }; picture("max-marks-ur") }
+
+    private val bands = listOf("A+" to "90", "A" to "80", "B" to "70", "C" to "60", "D" to "40", "F" to "0").let { l -> l.mapIndexed { i, (g, from) -> GradeBand(g, "$from.00", if (i == 0) "100.00" else "${l[i - 1].second.toInt() - 1}.99", g == "F") } }
+    private val grading = PageState(Grading(GradingScheme("g", "s", 40, true, false, bands), listOf(GradingPreset(33, bands), GradingPreset(40, bands))))
+    @Test fun passMark() {
+        val saved = tapped { log -> GradingScreen(grading, log::add, { log += "limits" }, {}, {}) }
+        picture("grading-en")
+        compose.onNodeWithText("Change the grade limits").performScrollTo().performClick()
+        assertEquals(listOf<Any?>("limits"), saved)
+    }
+    @Test fun passMarkUrdu() { show("ur") { GradingScreen(grading, {}, {}, {}, {}) }; picture("grading-ur") }
+    @Test fun gradeLimits() { show("ur") { GradeLimitsScreen(grading, {}, {}, {}) }; picture("grade-limits-ur") }
 
     /** With the panels that lie over the screen. */
     private fun screen(name: String) {

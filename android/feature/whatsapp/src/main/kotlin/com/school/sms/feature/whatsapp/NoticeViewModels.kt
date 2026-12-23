@@ -101,6 +101,7 @@ internal fun formOf(n: Notice): NoticeForm {
 /** English is the notice and Urdu its translation, unless there is only Urdu. */
 private val NoticeForm.language get() = if (english.isBlank()) Language.UR else Language.EN
 private val NoticeForm.body get() = (if (language == Language.UR) urdu else english).trim()
+private fun NoticeForm.trimmed() = NoticeForm(title.trim(), english.trim(), urdu.trim())
 private val NoticeForm.translation get() = if (language == Language.EN && urdu.isNotBlank()) NoticeTranslation(body = urdu.trim()) else null
 
 internal fun NoticeForm.toWrite() = NoticeWrite(title.trim(), body, language, translation?.let { Clearable(it) })
@@ -112,7 +113,7 @@ internal fun NoticeForm.toPatch() = NoticePatch(title.trim(), body, language, Cl
 data class Draft(val notice: Notice?)
 
 @HiltViewModel
-class WriteNoticeViewModel @Inject constructor(private val saved: SavedStateHandle, private val api: NoticesApi) : PageViewModel<Draft>() {
+class WriteNoticeViewModel @Inject constructor(private val saved: SavedStateHandle, private val api: NoticesApi, private val session: SessionStore) : PageViewModel<Draft>() {
     private val id get() = saved.get<String>(NOTICE_ID)?.takeIf { it != NEW_NOTICE }
 
     override suspend fun fetch() = Draft(id?.let { api.getNotice(it) })
@@ -123,10 +124,23 @@ class WriteNoticeViewModel @Inject constructor(private val saved: SavedStateHand
         if (old != null && formOf(old) == form) return then(old.id)
         change(conflict = R.string.wa_notice_was_sent, then = { then(id!!) }) {
             val known = id
-            val notice = if (known == null) api.createNotice(form.toWrite()) else api.updateNotice(known, form.toPatch())
+            val notice = if (known == null) create(form) else api.updateNotice(known, form.toPatch())
             saved[NOTICE_ID] = notice.id
         }
     }
+
+    /** When the answer to an earlier try was lost, the notice may be there already. A second one could reach parents twice. */
+    private suspend fun create(form: NoticeForm): Notice {
+        val lost = saved.get<ArrayList<String>>(TRIED)?.let { (title, english, urdu) -> NoticeForm(title, english, urdu) }
+        val there = lost?.let { l ->
+            all({ api.listNotices(it, 200, NoticeStatus.DRAFT) }, { it.data }, { it.pagination }).filter { it.createdBy == session.me?.id && formOf(it) == l }.maxByOrNull { it.createdAt }
+        }
+        if (there != null) return if (form.trimmed() == lost) there else api.updateNotice(there.id, form.toPatch())
+        saved[TRIED] = form.trimmed().run { arrayListOf(title, english, urdu) }
+        return api.createNotice(form.toWrite())
+    }
+
+    private companion object { const val TRIED = "tried" }
 }
 
 /** [preview] always belongs to the chosen audience; null until that is complete and the server has answered. */
@@ -215,12 +229,14 @@ class SendNoticeViewModel @Inject constructor(
         _state.update { it.copy(preview = preview, failed = failed) }
     }
 
-    /** Sends to exactly as many parents as the preview shows; the server refuses when that changed. [then] gets the batch, for an admin. */
+    /** Sends the text that is shown to exactly as many parents as the preview shows. The server refuses when the number changed. [then] gets the batch, for an admin. */
     fun send(then: (String) -> Unit) {
         val s = _state.value
         val count = s.preview?.counts?.willSend ?: return
         if (count == 0) return
         change(R.string.wa_notice_changed) {
+            val now = api.getNotice(id)
+            if (formOf(now) != s.notice?.let(::formOf)) return@change null
             val sent = api.sendNotice(id, NoticeSendRequest(s.audience, count));
             { if (admin) then(sent.batchId) else _state.update { it.copy(done = sent) } }
         }
@@ -228,16 +244,18 @@ class SendNoticeViewModel @Inject constructor(
 
     fun retry(message: String) = change(R.string.wa_retry_refused) { messages.retryMessage(message); {} }
 
-    /** Whatever happened, the preview is read again, so that it shows who has the notice. [call] returns what to do after a success. */
-    private fun change(@StringRes refused: Int, call: suspend () -> () -> Unit) {
+    /** Whatever happened, the preview is read again, so that it shows who has the notice. [call] returns what to do after a success, or null when it did nothing because something changed. */
+    private fun change(@StringRes refused: Int, call: suspend () -> (() -> Unit)?) {
         if (_state.value.busy) return
         loading?.cancel()
         _state.update { it.copy(busy = true, loading = false, message = null, done = null) }
         viewModelScope.launch {
             val r = apiCall { call() }
             apiCall { read(again = true) }
-            _state.update { it.copy(busy = false, message = (r as? ApiResult.Failure)?.error?.let { e -> if (e.refused) refused else R.string.wa_no_answer }) }
-            if (r is ApiResult.Success) r.value()
+            val done = (r as? ApiResult.Success)?.value
+            val error = (r as? ApiResult.Failure)?.error
+            _state.update { it.copy(busy = false, message = if (done != null) null else if (error == null || error.refused) refused else R.string.wa_no_answer) }
+            done?.invoke()
         }
     }
 }

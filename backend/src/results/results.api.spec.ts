@@ -103,18 +103,18 @@ describe('Term 3 cumulative columns', () => {
   it('adds per-subject (O1+O2+O3)/(T1+T2+T3) with percentage, grade and its own pass', async () => {
     const r = await section(3);
     const s1 = byName(r, 1);
-    expect(s1).toMatchObject({ total_obtained: '170.00', percentage: '85.00', outcome: 'PASS', overall_grade: 'A+', cumulative_percentage: '78.33', cumulative_outcome: 'PASS', complete: true });
+    expect(s1).toMatchObject({ total_obtained: '170.00', percentage: '85.00', outcome: 'PASS', overall_grade: 'A+', cumulative_percentage: '78.33', cumulative_grade: 'A', cumulative_outcome: 'PASS', complete: true });
     expect(s1.cumulative).toEqual([
-      { subject: 'Maths', max_total: '300.00', obtained_total: '230.00', percentage: '76.67', grade: 'A', passed: true, term_max: ['100.00', '100.00', '100.00'], term_obtained: ['90.00', '60.00', '80.00'] },
-      { subject: 'English', max_total: '300.00', obtained_total: '240.00', percentage: '80.00', grade: 'A+', passed: true, term_max: ['100.00', '100.00', '100.00'], term_obtained: ['80.00', '70.00', '90.00'] }]);
+      { subject: 'Maths', max_total: '300.00', obtained_total: '230.00', percentage: '76.67', grade: 'A', passed: true, term_max: ['100.00', '100.00', '100.00'], term_obtained: ['90.00', '60.00', '80.00'], term_absent: [false, false, false] },
+      { subject: 'English', max_total: '300.00', obtained_total: '240.00', percentage: '80.00', grade: 'A+', passed: true, term_max: ['100.00', '100.00', '100.00'], term_obtained: ['80.00', '70.00', '90.00'], term_absent: [false, false, false] }]);
     // Terms 1 and 2 have no cumulative columns
     expect(byName(await section(2), 1)).toMatchObject({ cumulative: null, cumulative_outcome: null });
   });
 
   it('a subject passes on its own cumulative percentage: the term can pass while the cumulative fails (ABS counts 0)', async () => {
     const s5 = byName(await section(3), 5);
-    expect(s5).toMatchObject({ percentage: '40.00', outcome: 'PASS', overall_grade: 'D', cumulative_outcome: 'FAIL', cumulative_percentage: '45.00' });
-    expect(s5.cumulative[0]).toMatchObject({ subject: 'Maths', obtained_total: '90.00', percentage: '30.00', grade: 'F', passed: false, term_obtained: ['0.00', '50.00', '40.00'] });
+    expect(s5).toMatchObject({ percentage: '40.00', outcome: 'PASS', overall_grade: 'D', cumulative_outcome: 'FAIL', cumulative_percentage: '45.00', cumulative_grade: null });
+    expect(s5.cumulative[0]).toMatchObject({ subject: 'Maths', obtained_total: '90.00', percentage: '30.00', grade: 'F', passed: false, term_obtained: ['0.00', '50.00', '40.00'], term_absent: [true, false, false] });
     expect(s5.cumulative[1]).toMatchObject({ percentage: '60.00', grade: 'B', passed: true });
     const s4 = byName(await section(3), 4);
     expect(s4).toMatchObject({ cumulative_outcome: 'PASS' });
@@ -164,7 +164,7 @@ describe('getFinalResult: nothing incomplete can be sent or printed', () => {
     expect(r1).toMatchObject({ complete: true, percentage: '85.00', outcome: 'PASS', overall_grade: 'A+', scheme: { pass_mark: 33 }, class_id: A.classId });
     expect(r1.scheme.bands).toHaveLength(7);
     const r3 = await final(4, 3);
-    expect(r3).toMatchObject({ complete: true, cumulative_outcome: 'FAIL', cumulative_percentage: '45.00' });
+    expect(r3).toMatchObject({ complete: true, cumulative_outcome: 'FAIL', cumulative_percentage: '45.00', cumulative_grade: null });
     expect(r3.cumulative).toHaveLength(2);
   });
 

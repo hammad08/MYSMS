@@ -1,5 +1,6 @@
 package com.school.sms.feature.whatsapp
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -63,9 +64,11 @@ internal fun ForParents(content: @Composable () -> Unit) =
 @Composable
 internal fun SendPage(
     title: String, subtitle: String?, onBack: () -> Unit, loaded: Boolean, @StringRes failure: Int?, onRetry: () -> Unit,
-    @StringRes message: Int? = null, actions: @Composable RowScope.() -> Unit = {}, footer: (@Composable ColumnScope.() -> Unit)? = null, content: LazyListScope.() -> Unit,
+    @StringRes message: Int? = null, busy: Boolean = false, actions: @Composable RowScope.() -> Unit = {}, footer: (@Composable ColumnScope.() -> Unit)? = null, content: LazyListScope.() -> Unit,
 ) = Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-    SchoolTopAppBar(title, onNavigateBack = onBack, subtitle = subtitle, actions = actions)
+    // Leaving while a send is under way would hide what came of it.
+    BackHandler(busy) {}
+    SchoolTopAppBar(title, onNavigateBack = { if (!busy) onBack() }, subtitle = subtitle, actions = actions)
     PageBody {
         when {
             loaded -> {

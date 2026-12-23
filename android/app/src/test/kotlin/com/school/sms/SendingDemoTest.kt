@@ -57,9 +57,9 @@ class SendingDemoTest {
         val enrollments = Regex("\"enrollment_id\":\"([^\"]+)").findAll(sheet).map { it.groupValues[1] }.distinct().toList()
         val subjects = Regex("\"class_subject_id\":\"([^\"]+)").findAll(sheet).map { it.groupValues[1] }.distinct().toList()
         assertTrue(sheet, enrollments.size == 3 && subjects.size == 4)
-        val marks = enrollments.flatMap { e -> subjects.map { s -> """{"enrollment_id":"$e","class_subject_id":"$s","obtained":"70","is_absent":false}""" } }
-        fun save(some: List<String>) = call("/exams/marks", "PUT", """{"section_id":"$section","term_no":2,"entries":[${some.joinToString()}]}""")
-        save(marks.drop(1))
+        fun mark(obtained: String?) = """{"enrollment_id":"${enrollments[0]}","class_subject_id":"${subjects[0]}","obtained":$obtained,"is_absent":false}"""
+        fun save(entry: String) = call("/exams/marks", "PUT", """{"section_id":"$section","term_no":2,"entries":[$entry]}""")
+        save(mark(null))
         val (sana, usman) = listOf("Sana", "Usman").map { find("\"id\":\"([^\"]+)", call("/students?q=$it")) }
         call("/students/$sana", "PATCH", """{"whatsapp_opt_in":false}""")
         call("/students/$usman", "PATCH", """{"whatsapp_number":"+923009999999","whatsapp_opt_in":true}""")
@@ -80,7 +80,7 @@ class SendingDemoTest {
         compose.onNodeWithText("Next: check", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Back").performClick()
 
-        save(marks.take(1))
+        save(mark("\"40\""))
         choose()
         see(hasText("Parent has not agreed"))
         tap("Next: check 2 messages")

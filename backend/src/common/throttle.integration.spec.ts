@@ -16,7 +16,7 @@ describe('throttling', () => {
   beforeAll(async () => {
     t = await createApiTestApp(54513, {
       controllers: [FakeWebhook, Ping],
-      env: { THROTTLE_DEFAULT_LIMIT: '20', THROTTLE_LOGIN_IP_LIMIT: '8', THROTTLE_LOGIN_ACCOUNT_LIMIT: '3', THROTTLE_REFRESH_IP_LIMIT: '6', THROTTLE_REFRESH_ACCOUNT_LIMIT: '2', THROTTLE_WEBHOOK_LIMIT: '12', TRUST_PROXY: '1' },
+      env: { THROTTLE_DEFAULT_LIMIT: '20', THROTTLE_ADDRESS_LIMIT: '45', THROTTLE_LOGIN_IP_LIMIT: '8', THROTTLE_LOGIN_ACCOUNT_LIMIT: '3', THROTTLE_REFRESH_IP_LIMIT: '6', THROTTLE_REFRESH_ACCOUNT_LIMIT: '2', THROTTLE_WEBHOOK_LIMIT: '12', TRUST_PROXY: '1' },
     });
   });
   afterAll(async () => { await t.close(); });
@@ -33,6 +33,16 @@ describe('throttling', () => {
     expect(Number(last.headers['retry-after'])).toBeGreaterThan(0);
     // another client address is unaffected
     expect((await request(t.http).get('/api/v1/x/ping').set('X-Forwarded-For', '10.0.0.2')).status).toBe(200);
+  });
+
+  it('counts each person behind one address on their own, up to a limit for the whole address', async () => {
+    const ping = (who: string) => request(t.http).get('/api/v1/x/ping').set('X-Forwarded-For', '10.0.0.9').set('Authorization', `Bearer ${who}`);
+    const statuses = async (who: string, n: number) => { const s: number[] = []; for (let i = 0; i < n; i++) s.push((await ping(who)).status); return s; };
+    expect((await statuses('one', 21)).filter((s) => s !== 200)).toEqual([429]);
+    expect((await statuses('two', 20)).every((s) => s === 200)).toBe(true);
+    // Made-up tokens do not get around the limit of the address.
+    expect(new Set(await Promise.all(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(async (w) => (await ping(w)).status)))).toEqual(new Set([200, 429]));
+    expect((await ping('h')).status).toBe(429);
   });
 
   it('limits login per account and client address, without locking the real user out from elsewhere (F-01)', async () => {

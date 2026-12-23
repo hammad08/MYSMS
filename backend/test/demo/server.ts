@@ -41,12 +41,13 @@ async function main() {
   const session = await post('/sessions', { name: `${year}-${(year + 1) % 100}`, start_date: `${year}-04-01`, end_date: `${year + 1}-03-31`, is_current: true });
   const subjects = await Promise.all(['English', 'Urdu', 'Maths', 'Science'].map((name, i) => post('/subjects', { name, display_order: i + 1 })));
   await post('/grading/apply-preset', { pass_mark: 40 });
-  const sections: string[] = [];
+  const sections: string[] = [], taught: string[][] = [];
   for (const [n, name] of ['Class 4', 'Class 5'].entries()) {
     const cls = await post('/classes', { session_id: session.id, name, display_order: n + 1 });
     for (const s of ['A', 'B']) sections.push((await post('/sections', { class_id: cls.id, name: s })).id);
-    const items = [];
-    for (const [i, s] of subjects.entries()) { const cs = await post('/class-subjects', { class_id: cls.id, subject_id: s.id, display_order: i + 1 }); for (const term_no of [1, 2, 3]) items.push({ class_subject_id: cs.id, term_no, max_marks: '100' }); }
+    const items = [], ids: string[] = [];
+    for (const [i, s] of subjects.entries()) { const cs = await post('/class-subjects', { class_id: cls.id, subject_id: s.id, display_order: i + 1 }); ids.push(cs.id); for (const term_no of [1, 2, 3]) items.push({ class_subject_id: cs.id, term_no, max_marks: term_no === 3 ? '100' : '50' }); }
+    taught.push(ids);
     await call(admin, 'PUT', '/exams/max-marks', { items });
   }
   const students: string[] = [];
@@ -67,6 +68,18 @@ async function main() {
       await post('/attendance/manual', { section_id: section, date, entries: students.slice(from, to).map((id, k) => ({ student_id: id, status: status(from + k) })) });
     }
   }
+  // Marks: Class 4 A has all three terms, with a child who fails and one who was absent. Class 5 A is still busy with Maths in Term 1.
+  const marks = async (section: string, subjectIds: string[], term_no: number, from: number, to: number, skip: (child: number, subject: number) => boolean) => {
+    const sheet = await call(admin, 'GET', `/exams/marks?sectionId=${section}&term=${term_no}`), top = term_no === 3 ? 100 : 50;
+    const entries = students.slice(from, to).flatMap((id, k) => subjectIds.map((class_subject_id, s) => ({ k, s, class_subject_id, enrollment_id: sheet.students.find((x: any) => x.student_id === id).enrollment_id })))
+      .filter((e) => !skip(e.k, e.s)).map(({ k, s, ...e }) => {
+        const absent = k === 2 && s === 1 && term_no === 2, percent = section === sections[0] && k === 1 ? 30 + s * 4 : 58 + ((k * 13 + s * 7 + term_no * 5) % 40);
+        return { ...e, is_absent: absent, obtained: absent ? null : String(Math.round((percent * top) / 100)) };
+      });
+    await call(admin, 'PUT', '/exams/marks', { section_id: section, term_no, entries });
+  };
+  for (const term of [1, 2, 3]) await marks(sections[0], taught[0], term, 7, CHILDREN.length, () => false);
+  await marks(sections[2], taught[1], 1, 0, 7, (child, subject) => subject === 2 && child > 1);
   const teacher = await post('/teachers', { name: 'Demo Teacher', email: 'teacher@demo.test', temporary_password: PASSWORD, can_send: true });
   await post('/teacher-assignments', { user_id: teacher.id, section_id: sections[2] });
 

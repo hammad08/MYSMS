@@ -64,12 +64,12 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
 
     // Examinations
     data object ExamsTermPicker : Route("exams", "Examinations", Access.STAFF)
-    data object ExamsClassSection : Route("exams/term/{term}", "Class and section", Access.STAFF)
-    data object ExamsMarksEntry : Route("exams/term/{term}/marks/{classId}/{sectionId}", "Marks entry", Access.STAFF)
-    data object ExamsResults : Route("exams/results/{term}/{classId}/{sectionId}", "Class results", Access.STAFF)
+    data object ExamsMarksEntry : Route("exams/term/{term}/marks/{sectionId}/{classSubjectId}", "Marks entry", Access.STAFF)
+    data object ExamsResults : Route("exams/results/{term}/{sectionId}", "Class results", Access.STAFF)
     data object ExamsStudentReport : Route("exams/report/{term}/{studentId}", "Student report", Access.STAFF)
-    data object ExamsConfig : Route("exams/config", "Maximum marks", Access.ADMIN_ONLY)
+    data object ExamsConfig : Route("exams/max-marks/{classId}", "Maximum marks", Access.ADMIN_ONLY)
     data object ExamsGrading : Route("exams/grading", "Grading criteria", Access.ADMIN_ONLY)
+    data object ExamsGradeLimits : Route("exams/grading/limits", "Grade limits", Access.ADMIN_ONLY)
 
     // Attendance
     data object AttendanceHome : Route("attendance", "Attendance", Access.STAFF)
@@ -87,6 +87,9 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
 
     // Sending on WhatsApp. The status screen serves results, notices and the diary.
     data object SendReportsWizard : Route("send-reports", "Send Reports", Access.ADMIN_ONLY)
+
+    /** The same screen with the class and term already chosen. */
+    data object SendReportsOf : Route("send-reports/of/{term}/{sectionId}", "Send Reports", Access.ADMIN_ONLY)
     data object SendReportsStatus : Route("send-reports/status/{batchId}", "Sending status", Access.ADMIN_ONLY)
     data object SendNoticeCompose : Route("send-notice", "Notices", Access.STAFF)
     data object SendNoticeWrite : Route("send-notice/write/{noticeId}", "Write a notice", Access.STAFF)
@@ -118,12 +121,12 @@ object RouteCatalog {
         Route.Splash, Route.Login, Route.Scanner, Route.Home,
         Route.StudentList, Route.StudentAdd, Route.StudentImportCsv, Route.StudentBulkCards,
         Route.StudentProfile, Route.StudentEdit, Route.StudentGuardians, Route.StudentQrCard,
-        Route.ExamsTermPicker, Route.ExamsClassSection, Route.ExamsMarksEntry, Route.ExamsResults,
-        Route.ExamsStudentReport, Route.ExamsConfig, Route.ExamsGrading,
+        Route.ExamsTermPicker, Route.ExamsMarksEntry, Route.ExamsResults,
+        Route.ExamsStudentReport, Route.ExamsConfig, Route.ExamsGrading, Route.ExamsGradeLimits,
         Route.AttendanceHome, Route.AttendanceTake, Route.AttendanceWaiting, Route.AttendanceReviewUnscanned,
         Route.AttendanceToday, Route.AttendanceReports,
         Route.DiaryPicker, Route.DiaryEntries, Route.DiaryEntryForm, Route.DiaryPublish,
-        Route.SendReportsWizard, Route.SendReportsStatus, Route.SendNoticeCompose, Route.SendNoticeWrite, Route.SendNoticeAudience,
+        Route.SendReportsWizard, Route.SendReportsOf, Route.SendReportsStatus, Route.SendNoticeCompose, Route.SendNoticeWrite, Route.SendNoticeAudience,
         Route.SettingsHome, Route.SettingsSchool, Route.SettingsSessions, Route.SettingsStructure, Route.SettingsSubjects,
         Route.SettingsTeachers, Route.SettingsTeacher, Route.SettingsLateCutoff, Route.SettingsAdmission, Route.SettingsWhatsApp, Route.SettingsAuditLogs,
     )

@@ -417,7 +417,8 @@ describe('secrets never leak', () => {
   it('no audit row holds a CNIC, its hash or ciphertext, or a full phone number', async () => {
     const rows = (await t.db.db.query<any>(`SELECT before, after FROM audit_logs WHERE entity='student'`)).rows;
     expect(rows.length).toBeGreaterThan(10);
-    const text = JSON.stringify(rows);
+    // Random ids are left out: their digits can look like a phone number by chance.
+    const text = JSON.stringify(rows).replace(/\b[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}\b/g, '<id>');
     expect(text).not.toMatch(/\d{5}-?\d{7}-?\d/);
     expect(text).not.toMatch(/enc:v1/);
     expect(text).not.toMatch(/[0-9a-f]{64}/);

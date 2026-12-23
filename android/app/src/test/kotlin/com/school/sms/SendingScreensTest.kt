@@ -183,6 +183,14 @@ class SendingScreensTest {
         picture("reports-check-below")
     }
 
+    @Test fun backWaitsWhileSending() {
+        show("en") { SendReportsScreen(reports().copy(checking = true, busy = true), school, reportActions) {} }
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), done)
+    }
+
     @Test fun checkReportsUrdu() {
         show("ur") { SendReportsScreen(reports().copy(checking = true), school, reportActions) {} }
         picture("reports-check-ur")

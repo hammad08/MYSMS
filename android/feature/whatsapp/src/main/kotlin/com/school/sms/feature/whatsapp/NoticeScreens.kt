@@ -174,7 +174,7 @@ fun SendNoticeScreen(state: SendNoticeState, school: String, admin: Boolean, act
     val count = preview?.counts?.willSend ?: 0
     val done = state.done
     SendPage(
-        stringResource(R.string.wa_send_notice), stringResource(R.string.wa_on_whatsapp), onBack, notice != null, state.failure, act.refresh, state.message ?: state.failure.takeIf { notice != null },
+        stringResource(R.string.wa_send_notice), stringResource(R.string.wa_on_whatsapp), onBack, notice != null, state.failure, act.refresh, state.message ?: state.failure.takeIf { notice != null }, state.busy,
         footer = when {
             done != null -> ({
                 Text(pluralStringResource(R.plurals.wa_on_the_way, done.queued, done.queued), Modifier.semantics { heading() }, color = RegisterColors.Green, style = MaterialTheme.typography.titleMedium)

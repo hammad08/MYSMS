@@ -68,7 +68,7 @@
     <string name="wa_not_delivered">WhatsApp did not deliver it</string>
     <string name="wa_not_on_whatsapp">Not on WhatsApp</string>
     <string name="wa_not_sent">Not sent</string>
-    <string name="wa_notice_changed">The list changed, so nothing was sent. Check it and send again.</string>
+    <string name="wa_notice_changed">The notice or the list changed, so nothing was sent. Check it and send again.</string>
     <string name="wa_notice_done">Notice sent</string>
     <string name="wa_notice_was_sent">This notice has been sent, so it cannot be changed. Write a new one.</string>
     <string name="wa_notices">Notices</string>
