@@ -52,6 +52,31 @@ export class AdmissionNumberService {
       ON CONFLICT (school_id, year) DO UPDATE SET last_value = GREATEST(admission_counters.last_value, EXCLUDED.last_value)`;
   }
 
+  /** noteManual and generate for many students at once: `manual` are the typed numbers, `count` how many more are needed. */
+  async reserveMany(tx: Tx, schoolId: string, year: number, manual: string[], count: number): Promise<string[]> {
+    const { parts } = await this.format(tx);
+    const highest = new Map<number, number>();
+    for (const no of manual) { const p = parseAdmissionNo(parts, no); if (p) highest.set(p.year, Math.max(p.seq, highest.get(p.year) ?? 0)); }
+    for (const [y, seq] of [...highest].sort((a, b) => a[0] - b[0])) {
+      await tx.$executeRaw`
+        INSERT INTO admission_counters (school_id, year, last_value) VALUES (${schoolId}::uuid, ${y}, ${seq})
+        ON CONFLICT (school_id, year) DO UPDATE SET last_value = GREATEST(admission_counters.last_value, EXCLUDED.last_value)`;
+    }
+    const key = counterYear(parts, year), typed = new Set(manual), out: string[] = [];
+    for (let i = 0; out.length < count && i < MAX_SKIPS; i++) {
+      const n = count - out.length;
+      const rows = await tx.$queryRaw<{ last_value: number }[]>`
+        INSERT INTO admission_counters (school_id, year, last_value) VALUES (${schoolId}::uuid, ${key}, ${n})
+        ON CONFLICT (school_id, year) DO UPDATE SET last_value = admission_counters.last_value + ${n}
+        RETURNING last_value`;
+      const candidates = Array.from({ length: n }, (_, k) => renderAdmissionNo(parts, year, rows[0].last_value - n + 1 + k));
+      const taken = new Set((await tx.student.findMany({ where: { admissionNo: { in: candidates } }, select: { admissionNo: true } })).map((s) => s.admissionNo));
+      out.push(...candidates.filter((c) => !taken.has(c) && !typed.has(c)));
+    }
+    if (out.length < count) throw ApiError.conflict('Could not find enough free admission numbers; check the admission number format');
+    return out;
+  }
+
   /** Read only: what the next number would be. Does not touch the counter. */
   async preview(tx: Tx, year: number): Promise<AdmissionPreview> {
     const { parts } = await this.format(tx);

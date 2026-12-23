@@ -145,7 +145,7 @@ export class GuardiansService {
   }
 
   /** number -> STOP consent state, for numbers that ever replied STOP to this school, also when no guardian has them now. */
-  private async stoppedNumbers(db: Tx, numbers: string[]): Promise<Map<string, ConsentState>> {
+  async stoppedNumbers(db: Tx, numbers: string[]): Promise<Map<string, ConsentState>> {
     const rows = await db.whatsappStop.findMany({ where: { whatsappNumber: { in: numbers } } });
     return new Map(rows.map((r) => [r.whatsappNumber, { ...NO_CONSENT, optedOutAt: r.stoppedAt, optOutSource: 'stop_reply' }]));
   }

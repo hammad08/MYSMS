@@ -17,9 +17,10 @@ import { TxRunner } from './tx-runner';
 export class TenantTx {
   constructor(private readonly runner: TxRunner, private readonly ctx: RequestContext) {}
 
-  run<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+  /** `timeoutMs` is for the rare work that needs longer than DB_TX_TIMEOUT_MS; it counts only when this call opens the transaction. */
+  run<T>(fn: (tx: Tx) => Promise<T>, opts: { timeoutMs?: number } = {}): Promise<T> {
     const auth = this.ctx.auth;
     if (!auth) throw ApiError.unauthenticated();
-    return this.runner.execute({ kind: 'tenant', schoolId: auth.schoolId, role: auth.role }, fn);
+    return this.runner.execute({ kind: 'tenant', schoolId: auth.schoolId, role: auth.role }, fn, opts.timeoutMs);
   }
 }

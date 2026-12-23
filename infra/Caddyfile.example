@@ -12,7 +12,7 @@ api.example-school.org {
 
 	# Meta posts the WhatsApp webhook here; it is a public path, protected by its signature.
 	request_body {
-		max_size 2MB
+		max_size 6MB # an Excel file of students may have 5 MB
 	}
 
 	reverse_proxy 127.0.0.1:3000 {

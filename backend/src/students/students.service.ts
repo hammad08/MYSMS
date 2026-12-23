@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { AdmissionNumberService } from '../admissions/admission-number.service';
 import { FieldEncryptionService } from '../common/crypto/field-encryption.service';
 import { HashService } from '../common/crypto/hash.service';
@@ -9,10 +10,10 @@ import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
 import { TeacherScopeService } from '../tenancy/teacher-scope.service';
 import { TenantTx } from '../tenancy/tenant-tx';
-import { nextConsent } from './consent';
+import { ConsentState, nextConsent } from './consent';
 import { GuardiansService } from './guardians.service';
 import { StudentAccessService } from './student-access.service';
-import { writeAudit } from './student-audit';
+import { auditRow, writeAudit } from './student-audit';
 import { EnrollmentView, studentView, summaryView } from './student.view';
 import { StudentCreateDto, StudentListQuery, StudentPatchDto } from './students.dto';
 
@@ -122,14 +123,7 @@ export class StudentsService {
       }
 
       const consent = nextConsent(await this.guardians.consentForNumber(db, null, dto.whatsapp_number), dto.whatsapp_opt_in ?? false, 'admin');
-      const student = await db.student.create({
-        data: {
-          schoolId, admissionNo, name: dto.name, gender: dto.gender, dateOfBirth: dob, address: dto.address ?? '', fatherName: dto.father_name,
-          guardianName: dto.guardian_name || null,
-          fatherCnicEnc: this.enc.encrypt(this.hash.normalizeCnic(dto.father_cnic)!, CNIC_AAD), fatherCnicHash: hash,
-          whatsappNumber: dto.whatsapp_number, preferredLanguage: dto.preferred_language ?? null, ...consent,
-        },
-      });
+      const student = await db.student.create({ data: this.newStudent(schoolId, admissionNo, dto, consent) });
       await db.enrollment.create({ data: { schoolId, studentId: student.id, academicYearId: year.id, sectionId: section.id, rollNo: dto.roll_no ?? null } });
       await this.guardians.createPrimary(db, schoolId, student.id, {
         relation: student.guardianName ? 'guardian' : 'father', name: student.guardianName ?? student.fatherName, number: dto.whatsapp_number, consent,
@@ -137,6 +131,36 @@ export class StudentsService {
       await writeAudit(db, this.ctx, 'student.created', student.id, null, this.auditShape(student, section.id));
       return this.detail(db, student, 'admin');
     });
+  }
+
+  /**
+   * Adds many students in the caller's transaction, all to sections of one session (Excel import). The caller has checked every row
+   * by the rules of create() after lockForImport(), so this only writes. Few statements, because 3000 students must fit in one transaction.
+   */
+  async createMany(db: Tx, year: { id: string; startDate: Date }, dtos: StudentCreateDto[]): Promise<void> {
+    if (!dtos.length) return;
+    const schoolId = this.ctx.auth!.schoolId!;
+    const typed = dtos.flatMap((d) => d.admission_no || []);
+    const generated = await this.numbers.reserveMany(db, schoolId, year.startDate.getUTCFullYear(), typed, dtos.length - typed.length);
+    const stopped = await this.guardians.stoppedNumbers(db, [...new Set(dtos.map((d) => d.whatsapp_number))]);
+    const rows = dtos.map((dto) => {
+      const consent = nextConsent(stopped.get(dto.whatsapp_number) ?? null, dto.whatsapp_opt_in ?? false, 'import');
+      return { dto, consent, student: { id: randomUUID(), ...this.newStudent(schoolId, dto.admission_no || generated.shift()!, dto, consent) } };
+    });
+    for (let i = 0; i < rows.length; i += 500) {
+      const part = rows.slice(i, i + 500);
+      await db.student.createMany({ data: part.map((r) => r.student) });
+      await db.enrollment.createMany({ data: part.map(({ dto, student }) => ({ schoolId, studentId: student.id, academicYearId: year.id, sectionId: dto.section_id, rollNo: dto.roll_no ?? null })) });
+      await db.guardian.createMany({ data: part.map(({ student: s, consent }) => ({
+        schoolId, studentId: s.id, relation: s.guardianName ? 'guardian' : 'father', name: s.guardianName ?? s.fatherName, whatsappNumber: s.whatsappNumber, isPrimary: true, ...consent,
+      })) });
+      await db.auditLog.createMany({ data: part.map(({ dto, student }) => auditRow(this.ctx, 'student.created', student.id, null, this.auditShape(student, dto.section_id))) });
+    }
+  }
+
+  /** Nobody can add a student to this school until the caller's transaction ends (see assertNewStudent). */
+  async lockForImport(db: Tx): Promise<void> {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`students:${this.ctx.auth!.schoolId!}`}, 0))`;
   }
 
   // ------------------------------------------------------------------ update
@@ -273,9 +297,10 @@ export class StudentsService {
 
   /**
    * The same name, birth date and father's CNIC is the same child: added twice by two people, or sent again after the first answer
-   * got lost. Both would get every message. The lock makes two requests at the same moment wait for each other.
+   * got lost. Both would get every message. The locks make two requests at the same moment wait for each other, and wait for an Excel import.
    */
   private async assertNewStudent(db: Tx, name: string, dateOfBirth: Date, fatherCnicHash: string) {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock_shared(hashtextextended(${`students:${this.ctx.auth!.schoolId!}`}, 0))`;
     await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${fatherCnicHash}, 0))`;
     const same = await db.student.findFirst({ where: { name: { equals: name, mode: 'insensitive' }, dateOfBirth, fatherCnicHash, deletedAt: null }, select: { admissionNo: true } });
     if (same) throw new ApiError(409, 'duplicate', `This student is already in the list, with admission number ${same.admissionNo}`, [{ field: 'name', code: 'student_exists', message: 'Same name, date of birth and father' }]);
@@ -285,6 +310,15 @@ export class StudentsService {
     if (rollNo == null) return;
     const clash = await db.enrollment.findFirst({ where: { sectionId, rollNo, deletedAt: null, ...(ownEnrollmentId ? { id: { not: ownEnrollmentId } } : {}) }, select: { id: true } });
     if (clash) throw new ApiError(409, 'duplicate', `Roll number ${rollNo} is already used in this section`);
+  }
+
+  private newStudent(schoolId: string, admissionNo: string, dto: StudentCreateDto, consent: ConsentState) {
+    return {
+      schoolId, admissionNo, name: dto.name, gender: dto.gender, dateOfBirth: this.parseDob(dto.date_of_birth), address: dto.address ?? '', fatherName: dto.father_name,
+      guardianName: dto.guardian_name || null,
+      fatherCnicEnc: this.enc.encrypt(this.hash.normalizeCnic(dto.father_cnic)!, CNIC_AAD), fatherCnicHash: this.hash.cnicHash(dto.father_cnic),
+      whatsappNumber: dto.whatsapp_number, preferredLanguage: dto.preferred_language ?? null, ...consent,
+    };
   }
 
   private parseDob(v: string): Date {

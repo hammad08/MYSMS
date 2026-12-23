@@ -15,6 +15,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | BD3 | WhatsApp: platform config, templates, Postgres queue, worker, webhook with STOP (migrations 0009, 0011) |
 | PD1 | Printed pages (`backend/src/pdf/`): report card, class sheet, diary and notice PDFs in English and Urdu, private storage, clean-up after 7 days. Not run against a real Supabase bucket; the Urdu wording needs a reader's review |
 | BD4 | Attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections. |
+| ST2 | Import students from Excel, server side (`backend/src/imports/`, migration 0015): template, preview with errors by row, all-or-nothing import. Rules in its README. No Android screen yet, and not tried with Microsoft Excel itself |
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
 | SN1 | Send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one. |
 | SN3 | Diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server. |
@@ -31,7 +32,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## Ready to start (all dependencies done)
 - **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
-- After the pilot: ST2 Excel import, UC1 usage counters and platform APIs, YR1 year rollover
+- After the pilot: UC1 usage counters and platform APIs, YR1 year rollover
 
 ## Waiting on something
 - NA1 notice approval (after the pilot)
@@ -48,11 +49,11 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 7. A WhatsApp send whose answer is lost is no longer repeated (migration 0011). It shows as failed with `DELIVERY_UNKNOWN` until Meta's webhook corrects it or an admin retries that one message. The app screens must explain this code.
 8. Bad-signature webhook with invalid JSON returns 400 instead of 401 (body parser runs first).
 9. `create-school` does not seed the grading scheme; it is created on first use.
-10. Migration number 0004 is reserved and missing for now; the test harness allows gaps.
+10. Migration number 0004 is not used; the test harness allows gaps.
 11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, the Android app on a real phone, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
 13. `GET /messages/...` is admin only, so a teacher who sends a diary or notice sees the counts of the send but not the progress of each message.
 14. Settled with 4: `/messages` and `/messages/batches` are described as the server answers them (`Message`, `MessageBatchSummary`).
 
 ## Pilot scope
-Pilot needs: students, marks and results, attendance and QR, diary, notices, send results. Deferred: Excel import, notice approval and CNIC family dedupe, usage counters, Super Admin screens, year rollover.
+Pilot needs: students, marks and results, attendance and QR, diary, notices, send results. Excel import was moved ahead of the pilot. Deferred: notice approval and CNIC family dedupe, usage counters, Super Admin screens, year rollover.

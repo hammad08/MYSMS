@@ -1,0 +1,141 @@
+import { plainToInstance } from 'class-transformer';
+import { validateSync } from 'class-validator';
+import { afterClass } from '../common/class-name';
+import { ApiError } from '../common/errors/api-error';
+import { StudentCreateDto } from '../students/students.dto';
+import { COLUMN, COLUMNS, Field, fieldOfHeading } from './columns';
+import { MAX_ROWS, SHEET } from './template';
+import { readXlsx, XlsxError, XlsxRow } from './xlsx-reader';
+
+/** One row of the file as text, before any check. This is what is kept (encrypted) between preview and import. */
+export interface RawRow { row: number; cells: Partial<Record<Field, string>>; bad?: Field[] }
+export interface RowError { row: number; column: string; code: string; message: string }
+export interface SectionOption { id: string; name: string; className: string }
+
+const refuse = (code: string, message: string) => ApiError.validation([{ field: 'file', code, message }], message);
+const list = (xs: string[]) => xs.map((x) => `"${x}"`).join(', ');
+/** Without the invisible marks that come along when text is copied from WhatsApp or a web page, and with single spaces. */
+const clean = (s: string) => s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+/** ۰۱۲ and ٠١٢ -> 012 */
+const latinDigits = (s: string) => s.replace(/[\u06f0-\u06f9\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) & 0xf));
+
+/** The students in the file. Refuses the whole file only when its columns cannot be understood. */
+export function readRows(data: Uint8Array): RawRow[] {
+  let rows: XlsxRow[];
+  try { rows = readXlsx(data, SHEET); } catch (e) { throw e instanceof XlsxError ? refuse(e.code, e.message) : e; }
+  // Schools put their name above the table, so the headings may be a few rows down.
+  const known = (r: XlsxRow) => new Set([...r.cells.values()].map((c) => fieldOfHeading(c.text)).filter(Boolean)).size;
+  const at = rows.slice(0, 10).findIndex((r) => known(r) >= 3);
+  if (at < 0) throw refuse('no_headings', 'The row with the column names was not found. Use the template and keep its first row');
+
+  const columns = new Map<number, Field>(), unknown: string[] = [], twice: string[] = [];
+  for (const [i, c] of rows[at].cells) {
+    const f = fieldOfHeading(c.text);
+    if (!f) unknown.push(clean(c.text));
+    else if ([...columns.values()].includes(f)) twice.push(COLUMN[f].title);
+    else columns.set(i, f);
+  }
+  const missing = COLUMNS.filter((c) => c.required && ![...columns.values()].includes(c.field)).map((c) => c.title);
+  if (missing.length) throw refuse('missing_column', `The file has no column ${list(missing)}`);
+  if (twice.length) throw refuse('column_twice', `The file has the column ${list(twice)} more than once`);
+  // Not ignored: a mistyped "WhatsApp Permision" would otherwise lose every parent's answer without a word.
+  if (unknown.length) throw refuse('unknown_column', `The column ${list(unknown)} is not known. Remove it, or use the name from the template`);
+
+  const out: RawRow[] = [];
+  for (const r of rows.slice(at + 1)) {
+    const raw: RawRow = { row: r.number, cells: {} };
+    for (const [i, c] of r.cells) {
+      const f = columns.get(i);
+      if (!f) continue;
+      if (c.error) (raw.bad ??= []).push(f);
+      else { const text = clean(c.text); if (text) raw.cells[f] = text; }
+    }
+    if (raw.bad || Object.keys(raw.cells).length) out.push(raw);
+  }
+  if (!out.length) throw refuse('no_rows', 'The file has no students');
+  if (out.length > MAX_ROWS) throw refuse('too_many_rows', `The file has ${out.length} students. At most ${MAX_ROWS} can be added at once; split it into smaller files`);
+  return out;
+}
+
+/** Day first, as written in Pakistan, or year first. null when it is not a real date. */
+export function parseDate(text: string): string | null {
+  const s = latinDigits(text);
+  let m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s), y: string, mo: string, d: string;
+  if (m) [, y, mo, d] = m;
+  else if ((m = /^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4})$/.exec(s))) [, d, mo, y] = m;
+  else return null;
+  const iso = `${y}-${mo.padStart(2, '0')}-${d.padStart(2, '0')}`, t = new Date(`${iso}T00:00:00.000Z`);
+  return !Number.isNaN(t.getTime()) && t.toISOString().slice(0, 10) === iso ? iso : null;
+}
+
+const CHOICES: Partial<Record<Field, Record<string, unknown>>> = {
+  gender: { m: 'M', male: 'M', boy: 'M', f: 'F', female: 'F', girl: 'F' },
+  whatsapp_opt_in: { yes: true, y: true, true: true, no: false, n: false, false: false },
+  preferred_language: { english: 'en', en: 'en', urdu: 'ur', ur: 'ur', 'اردو': 'ur' },
+};
+/** What to tell the person, whatever rule of the student form was broken. */
+const PROBLEM: Partial<Record<Field, [code: string, message: string]>> = {
+  gender: ['invalid_gender', 'Write M or F'],
+  date_of_birth: ['invalid_date', 'Write the date with the day first, for example 25/03/2015'],
+  roll_no: ['invalid_roll_no', 'The roll number must be a whole number, 1 or more'],
+  father_cnic: ['invalid_cnic', 'The CNIC must have 13 digits, for example 35202-1234567-1'],
+  whatsapp_number: ['invalid_number', 'This is not a valid WhatsApp number. Example: 03001234567'],
+  whatsapp_opt_in: ['invalid_choice', 'Write Yes or No, or leave it empty'],
+  preferred_language: ['invalid_choice', 'Write English or Urdu, or leave it empty'],
+};
+const key = (s: string) => clean(s).toLowerCase();
+const classKey = (s: string) => key(afterClass(s));
+const sectionKey = (s: string) => key(s).replace(/^section /, '');
+/** Exactly as written first, so that "5" and "Class 5" can both exist. */
+const pick = <T>(xs: T[], name: (x: T) => string, want: string, loose: (s: string) => string) => {
+  const exact = xs.filter((x) => key(name(x)) === key(want));
+  return exact.length ? exact : xs.filter((x) => loose(name(x)) === loose(want));
+};
+
+export interface CheckedRow { raw: RawRow; dto: StudentCreateDto; errors: RowError[] }
+
+/** Checks one row by itself with the rules of the student form (StudentCreateDto). Nothing of the CNIC or number is repeated in a message. */
+export function checkRow(raw: RawRow, sections: SectionOption[]): CheckedRow {
+  const errors: RowError[] = [], failed = new Set<Field>(raw.bad);
+  const fail = (f: Field, code: string, message: string) => { failed.add(f); errors.push({ row: raw.row, column: COLUMN[f].title, code, message }); };
+  const problem = (f: Field) => { const [code, message] = PROBLEM[f] ?? ['invalid', 'This value cannot be used']; fail(f, code, message); };
+  for (const f of raw.bad ?? []) fail(f, 'cell_error', 'Excel shows an error in this cell');
+
+  const body: Record<string, unknown> = { address: '' };
+  for (const { field, title, required } of COLUMNS) {
+    const text = raw.cells[field];
+    if (failed.has(field)) continue;
+    if (text === undefined) { if (required) fail(field, 'required', `${title} is missing`); continue; }
+    if (field === 'class' || field === 'section') continue;
+    if (CHOICES[field]) { const v = CHOICES[field]![text.toLowerCase()]; if (v === undefined) problem(field); else body[field] = v; }
+    else if (field === 'date_of_birth') {
+      const date = parseDate(text);
+      if (!date) problem(field);
+      else if (Date.parse(date) > Date.now()) fail(field, 'in_future', 'The date of birth is in the future');
+      else body[field] = date;
+    } else if (field === 'roll_no') { const s = latinDigits(text); if (/^\d{1,9}$/.test(s)) body[field] = Number(s); else problem(field); }
+    else if (field === 'father_cnic') { const s = latinDigits(text); if (/^[\d\s-]+$/.test(s)) body[field] = s.replace(/[\s-]/g, ''); else problem(field); }
+    else body[field] = field === 'whatsapp_number' ? latinDigits(text) : text;
+  }
+
+  const cls = raw.cells.class, sec = raw.cells.section;
+  if (cls && !failed.has('class')) {
+    const inClass = pick(sections, (s) => s.className, cls, classKey), names = new Set(inClass.map((s) => s.className));
+    if (!names.size) fail('class', 'class_not_found', `There is no class "${cls}" with sections in the current session`);
+    else if (names.size > 1) fail('class', 'class_unclear', `"${cls}" can mean ${list([...names])}. Write the full name`);
+    else if (sec && !failed.has('section')) {
+      const found = pick(inClass, (s) => s.name, sec, sectionKey);
+      if (found.length !== 1) fail('section', 'section_not_found', `${[...names][0]} has no section "${sec}"`);
+      else body.section_id = found[0].id;
+    }
+  }
+
+  const dto = plainToInstance(StudentCreateDto, body);
+  for (const e of validateSync(dto)) {
+    const f = e.property as Field;
+    if (!COLUMN[f] || failed.has(f)) continue; // section_id, or already reported
+    if (e.constraints?.maxLength && !PROBLEM[f]) fail(f, 'too_long', `${COLUMN[f].title} is too long`);
+    else problem(f);
+  }
+  return { raw, dto, errors };
+}
