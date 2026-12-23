@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diary_title">Daily diary</string>
+    <string name="diary_change">Change</string>
+    <string name="diary_choose">Choose class</string>
+    <string name="diary_date">Date</string>
+    <string name="diary_open">Open %1$s</string>
+    <string name="diary_no_class">No class to write for. Ask the admin which classes are yours.</string>
+    <string name="diary_no_subjects">This class has no subjects yet. The admin adds them in Settings.</string>
+    <string name="diary_none">No homework was written for this day.</string>
+    <string name="diary_unwritten">Nothing written yet</string>
+    <string name="diary_edit">Edit %1$s homework</string>
+    <string name="diary_hand_in">Hand in %1$s</string>
+    <string name="diary_hand_in_none">Hand-in date (optional)</string>
+    <string name="diary_hand_in_title">When is it handed in?</string>
+    <string name="diary_hand_in_no_date">No date</string>
+    <string name="diary_other_date">Another date</string>
+    <string name="diary_homework">Homework</string>
+    <string name="diary_note">Note for parents (optional)</string>
+    <string name="diary_save">Save %1$s</string>
+    <string name="diary_remove">Remove this homework</string>
+    <string name="diary_remove_title">Remove the %1$s homework?</string>
+    <string name="diary_remove_text">It is taken out of this day’s diary. Parents have not been sent it.</string>
+    <string name="diary_remove_text_sent">It is taken out of this day’s diary. Parents who already have the diary keep the old one.</string>
+    <string name="diary_unsaved_text">What you wrote for %1$s will be lost.</string>
+    <string name="diary_theirs">Someone else saved this just now. Saving yours replaces it:</string>
+    <string name="diary_gone">Someone else removed this homework just now. Saving puts it back.</string>
+    <string name="diary_changed_same">Someone else changed this homework just now. Look at it, then save again.</string>
+    <string name="diary_changed">Someone else is changing this diary right now. Try again in a moment.</string>
+    <string name="diary_only_line_sent">Parents already have this diary, so one homework must stay in it. Change the text instead.</string>
+    <string name="diary_not_yours">You may not write this subject for this class. Ask the admin.</string>
+    <string name="diary_outside_session">This day is outside the school session.</string>
+    <string name="diary_deadline_wrong">The hand-in date cannot be before the day of the diary.</string>
+    <string name="diary_send">Send diary to %1$s</string>
+    <string name="diary_send_change">Send the changed diary to %1$s</string>
+    <string name="diary_send_yes">Yes, send to %1$s</string>
+    <string name="diary_send_ask">This cannot be taken back. Tap again to send.</string>
+    <string name="diary_saved">Saved. Nothing goes to parents until you send.</string>
+    <string name="diary_saved_not_yours_to_send">Saved. Parents have not been sent it. An admin, or a teacher who may send, can do that.</string>
+    <string name="diary_changed_since_sent">Changed since it was sent. Parents have the older text.</string>
+    <string name="diary_changed_since_sent_not_yours">Changed since it was sent. Parents have the older text until an admin, or a teacher who may send, sends it again.</string>
+    <string name="diary_was_sent">This diary was sent to parents.</string>
+    <string name="diary_send_missed">Send to parents who missed it</string>
+    <string name="diary_send_missed_yes">Yes, send to those who missed it</string>
+    <string name="diary_send_missed_hint">Parents who have it do not get it twice.</string>
+    <string name="diary_no_parents">No parent of this class can get messages yet.</string>
+    <string name="diary_who_got_it">See who got it</string>
+    <string name="diary_changed_before_send">The diary was changed just now. Nothing was sent. Read it, then send again.</string>
+    <string name="diary_send_unknown">No answer came back, so it may have been sent. You can send again: nobody gets it twice.</string>
+    <string name="diary_send_not_allowed">You are not allowed to send to parents. Ask the admin.</string>
+    <string name="diary_send_failed">The diary could not be sent. Try again in a moment.</string>
+    <plurals name="diary_parents">
+        <item quantity="one">%1$d parent</item>
+        <item quantity="other">%1$d parents</item>
+    </plurals>
+    <plurals name="diary_queued">
+        <item quantity="one">On its way to %1$d parent.</item>
+        <item quantity="other">On its way to %1$d parents.</item>
+    </plurals>
+    <plurals name="diary_duplicates">
+        <item quantity="one">%1$d parent already had it.</item>
+        <item quantity="other">%1$d parents already had it.</item>
+    </plurals>
+    <plurals name="diary_skipped">
+        <item quantity="one">%1$d parent cannot get messages.</item>
+        <item quantity="other">%1$d parents cannot get messages.</item>
+    </plurals>
+</resources>

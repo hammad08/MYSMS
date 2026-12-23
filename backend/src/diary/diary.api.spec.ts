@@ -158,6 +158,15 @@ describe('sending the diary', () => {
     await edit('Wrong page'); expect((await send(id)).body.queued).toBe(4); // a text no parent has goes out
   });
 
+  it('sends only the version that was read, when it is named', async () => {
+    const id = (await create()).body.id;
+    await sql(`UPDATE diary_entries SET version = 2 WHERE id = $1`, [id]);
+    await sql(`INSERT INTO diary_versions (school_id, diary_id, version, lines, edited_by) SELECT school_id, diary_id, 2, lines, edited_by FROM diary_versions WHERE diary_id = $1 AND version = 1`, [id]);
+    expect((await send(id, 'admin', { version: 1 })).status).toBe(409);
+    expect((await sql(`SELECT 1 FROM messages WHERE kind = 'diary' AND idempotency_key LIKE $1`, [`diary:${id}:%`])).length).toBe(0);
+    expect((await send(id, 'admin', { version: 2 })).body.queued).toBe(4);
+  });
+
   it('needs can_send and an own section from a teacher', async () => {
     const a = (await create()).body.id, b = (await create([maths()], 'admin', { section_id: S.sectionB })).body.id;
     expect((await send(a, 'teacher')).status).toBe(403);

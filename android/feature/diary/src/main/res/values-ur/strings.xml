@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="diary_title">روزانہ ڈائری</string>
+    <string name="diary_change">تبدیل کریں</string>
+    <string name="diary_choose">کلاس چنیں</string>
+    <string name="diary_date">تاریخ</string>
+    <string name="diary_open">%1$s کھولیں</string>
+    <string name="diary_no_class">آپ کے پاس کوئی کلاس نہیں۔ ایڈمن سے پوچھیں کہ آپ کی کلاسیں کون سی ہیں۔</string>
+    <string name="diary_no_subjects">اس کلاس کے مضامین ابھی نہیں چنے گئے۔ ایڈمن انہیں سیٹنگز میں شامل کرتے ہیں۔</string>
+    <string name="diary_none">اس دن کا کوئی ہوم ورک نہیں لکھا گیا۔</string>
+    <string name="diary_unwritten">ابھی کچھ نہیں لکھا</string>
+    <string name="diary_edit">%1$s کا ہوم ورک بدلیں</string>
+    <string name="diary_hand_in">جمع کروائیں: %1$s</string>
+    <string name="diary_hand_in_none">جمع کروانے کی تاریخ (اختیاری)</string>
+    <string name="diary_hand_in_title">کب جمع کروانا ہے؟</string>
+    <string name="diary_hand_in_no_date">کوئی تاریخ نہیں</string>
+    <string name="diary_other_date">کوئی اور تاریخ</string>
+    <string name="diary_homework">ہوم ورک</string>
+    <string name="diary_note">والدین کے لیے نوٹ (اختیاری)</string>
+    <string name="diary_save">%1$s محفوظ کریں</string>
+    <string name="diary_remove">یہ ہوم ورک ہٹائیں</string>
+    <string name="diary_remove_title">%1$s کا ہوم ورک ہٹائیں؟</string>
+    <string name="diary_remove_text">یہ اس دن کی ڈائری سے نکل جائے گا۔ والدین کو یہ نہیں بھیجا گیا۔</string>
+    <string name="diary_remove_text_sent">یہ اس دن کی ڈائری سے نکل جائے گا۔ جن والدین کے پاس ڈائری پہنچ چکی ہے ان کے پاس پرانی ہی رہے گی۔</string>
+    <string name="diary_unsaved_text">%1$s کے لیے جو لکھا ہے وہ ختم ہو جائے گا۔</string>
+    <string name="diary_theirs">کسی اور نے ابھی یہ محفوظ کیا ہے۔ آپ محفوظ کریں گے تو اس کی جگہ آپ کا لکھا آ جائے گا:</string>
+    <string name="diary_gone">کسی اور نے ابھی یہ ہوم ورک ہٹا دیا ہے۔ آپ محفوظ کریں گے تو یہ واپس آ جائے گا۔</string>
+    <string name="diary_changed_same">کسی اور نے ابھی یہ ہوم ورک بدلا ہے۔ اسے دیکھ لیں، پھر دوبارہ محفوظ کریں۔</string>
+    <string name="diary_changed">کوئی اور ابھی یہ ڈائری بدل رہا ہے۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
+    <string name="diary_only_line_sent">یہ ڈائری والدین کے پاس پہنچ چکی ہے، اس لیے اس میں ایک ہوم ورک رہنا ضروری ہے۔ ہٹانے کے بجائے اسے بدل دیں۔</string>
+    <string name="diary_not_yours">آپ اس کلاس کے لیے یہ مضمون نہیں لکھ سکتے۔ ایڈمن سے پوچھیں۔</string>
+    <string name="diary_outside_session">یہ دن تعلیمی سال سے باہر ہے۔</string>
+    <string name="diary_deadline_wrong">جمع کروانے کی تاریخ ڈائری کے دن سے پہلے نہیں ہو سکتی۔</string>
+    <string name="diary_send">%1$s کو ڈائری بھیجیں</string>
+    <string name="diary_send_change">%1$s کو بدلی ہوئی ڈائری بھیجیں</string>
+    <string name="diary_send_yes">جی ہاں، %1$s کو بھیجیں</string>
+    <string name="diary_send_ask">یہ واپس نہیں لی جا سکتی۔ بھیجنے کے لیے دوبارہ دبائیں۔</string>
+    <string name="diary_saved">محفوظ ہے۔ جب تک آپ نہ بھیجیں، والدین کو کچھ نہیں جاتا۔</string>
+    <string name="diary_saved_not_yours_to_send">محفوظ ہے۔ والدین کو نہیں بھیجی گئی۔ ایڈمن یا وہ استاد بھیج سکتے ہیں جنہیں اجازت ہے۔</string>
+    <string name="diary_changed_since_sent">بھیجنے کے بعد بدلی گئی ہے۔ والدین کے پاس پرانی ڈائری ہے۔</string>
+    <string name="diary_changed_since_sent_not_yours">بھیجنے کے بعد بدلی گئی ہے۔ جب تک ایڈمن یا اجازت والے استاد دوبارہ نہ بھیجیں، والدین کے پاس پرانی ڈائری رہے گی۔</string>
+    <string name="diary_was_sent">یہ ڈائری والدین کو بھیجی جا چکی ہے۔</string>
+    <string name="diary_send_missed">جن والدین کو نہیں ملی انہیں بھیجیں</string>
+    <string name="diary_send_missed_yes">جی ہاں، جنہیں نہیں ملی انہیں بھیجیں</string>
+    <string name="diary_send_missed_hint">جن کے پاس ہے انہیں دوبارہ نہیں جائے گی۔</string>
+    <string name="diary_no_parents">اس کلاس کے کسی والدین کو ابھی پیغام نہیں بھیجا جا سکتا۔</string>
+    <string name="diary_who_got_it">دیکھیں کس کو ملی</string>
+    <string name="diary_changed_before_send">ڈائری ابھی بدلی گئی ہے۔ کچھ نہیں بھیجا گیا۔ اسے پڑھ لیں، پھر دوبارہ بھیجیں۔</string>
+    <string name="diary_send_unknown">جواب نہیں آیا، اس لیے ہو سکتا ہے ڈائری چلی گئی ہو۔ آپ دوبارہ بھیج سکتے ہیں: کسی کو دو بار نہیں ملے گی۔</string>
+    <string name="diary_send_not_allowed">آپ کو والدین کو بھیجنے کی اجازت نہیں۔ ایڈمن سے پوچھیں۔</string>
+    <string name="diary_send_failed">ڈائری نہیں بھیجی جا سکی۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
+    <plurals name="diary_parents">
+        <item quantity="one">%1$d والدین</item>
+        <item quantity="other">%1$d والدین</item>
+    </plurals>
+    <plurals name="diary_queued">
+        <item quantity="one">%1$d والدین کو بھیجی جا رہی ہے۔</item>
+        <item quantity="other">%1$d والدین کو بھیجی جا رہی ہے۔</item>
+    </plurals>
+    <plurals name="diary_duplicates">
+        <item quantity="one">%1$d والدین کے پاس پہلے سے تھی۔</item>
+        <item quantity="other">%1$d والدین کے پاس پہلے سے تھی۔</item>
+    </plurals>
+    <plurals name="diary_skipped">
+        <item quantity="one">%1$d والدین کو پیغام نہیں بھیجا جا سکتا۔</item>
+        <item quantity="other">%1$d والدین کو پیغام نہیں بھیجا جا سکتا۔</item>
+    </plurals>
+</resources>

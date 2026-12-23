@@ -356,10 +356,12 @@ data class DiaryPatch(
     @SerialName("base_version") val baseVersion: Int? = null,
 )
 
-/** Omit for all eligible students of the section. Teacher: own sections only. */
+/** Omit student_ids for all eligible students of the section. Teacher: own sections only. */
 @Serializable
 data class DiarySendRequest(
     @SerialName("student_ids") val studentIds: List<String>? = null,
+    /** The version the sender has read; 409 and nothing is sent if the diary has changed since. */
+    val version: Int? = null,
 )
 
 @Serializable
