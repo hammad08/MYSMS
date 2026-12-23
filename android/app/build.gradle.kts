@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,20 +8,38 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+/** The key that signs the app for the store: see docs/deploy/android-release.md. Without this file a release build comes out unsigned. */
+val signing = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+
 android {
     namespace = "com.school.sms"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "com.school.sms"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+    }
+    signingConfigs {
+        if (signing != null) create("release") {
+            storeFile = rootProject.file(signing.getProperty("storeFile"))
+            storePassword = signing.getProperty("storePassword")
+            keyAlias = signing.getProperty("keyAlias")
+            keyPassword = signing.getProperty("keyPassword")
+        }
     }
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("release")
+        }
+        // The release build, shrunk in the same way, against the demo server: to try on an emulator what the store will get.
+        create("demo") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
     compileOptions {
@@ -31,6 +51,10 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    // The language is chosen in the app, so a phone set to English also needs the Urdu texts. The store would leave them out.
+    bundle {
+        language { enableSplit = false }
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true

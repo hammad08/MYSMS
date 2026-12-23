@@ -170,7 +170,7 @@
     <string name="teacher_can_send">May send to parents</string>
     <string name="teacher_can_send_hint">Only to the parents of their own classes. You can change this at any time.</string>
     <string name="teacher_send_results">Results</string>
-    <string name="teacher_send_results_hint">Sending them locks the marks. Only an admin can unlock them.</string>
+    <string name="teacher_send_results_hint">Sending them locks the marks; Term 3 locks all three terms. Only an admin can unlock them.</string>
     <string name="teacher_send_diary">Daily diary</string>
     <string name="teacher_send_notices">Notices</string>
     <string name="teacher_classes">Classes</string>

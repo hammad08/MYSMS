@@ -24,7 +24,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           # The action's default list includes "tools", which Google no longer offers.
-          packages: "platform-tools platforms;android-35 build-tools;34.0.0"
+          packages: "platform-tools platforms;android-36 build-tools;34.0.0"
       # No Gradle wrapper is committed yet; use a pinned Gradle distribution.
       - uses: gradle/actions/setup-gradle@v4
         with:
@@ -36,7 +36,7 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: robolectric-
-      - name: Assemble debug
-        run: gradle assembleDebug --stacktrace
+      - name: Assemble debug and the shrunk demo build
+        run: gradle assembleDebug assembleDemo --stacktrace
       - name: Unit tests
         run: gradle testDebugUnitTest --stacktrace

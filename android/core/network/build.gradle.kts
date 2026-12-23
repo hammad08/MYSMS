@@ -14,7 +14,7 @@ if (buildsRelease) require(schoolApiUrl?.startsWith("https://") == true) { "A re
 android {
     namespace = "com.school.sms.core.network"
 
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         minSdk = 26
         buildConfigField("String", "API_URL", "\"${schoolApiUrl ?: "http://10.0.2.2:3000/api/v1/"}\"")

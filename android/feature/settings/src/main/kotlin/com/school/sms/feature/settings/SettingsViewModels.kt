@@ -175,7 +175,11 @@ class TeacherViewModel @Inject constructor(
         saved[ID] = staff.createTeacher(TeacherCreate(name.trim(), email.trim(), temporaryPassword = password, canSendResults = send.results, canSendDiary = send.diary, canSendNotices = send.notices)).id
     }
     fun rename(name: String) = update(TeacherUpdate(name = name.trim()))
-    fun allowSending(send: MaySend) = update(TeacherUpdate(canSendResults = send.results, canSendDiary = send.diary, canSendNotices = send.notices))
+    /** Only what was changed here goes out: another admin may have changed the rest since this page was loaded. */
+    fun allowSending(send: MaySend) {
+        val now = state.value.data?.teacher?.maySend ?: return
+        update(TeacherUpdate(canSendResults = send.results.takeIf { it != now.results }, canSendDiary = send.diary.takeIf { it != now.diary }, canSendNotices = send.notices.takeIf { it != now.notices }))
+    }
     fun allowSignIn(allowed: Boolean, then: () -> Unit) = update(TeacherUpdate(isActive = allowed), then)
     fun setPassword(password: String, then: () -> Unit) = update(TeacherUpdate(temporaryPassword = password), then)
     private fun update(body: TeacherUpdate, then: () -> Unit = {}) = change(invalid = R.string.teacher_password_weak, then = then) { staff.updateTeacher(id!!, body) }

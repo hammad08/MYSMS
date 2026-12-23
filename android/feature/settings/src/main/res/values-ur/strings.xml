@@ -170,7 +170,7 @@
     <string name="teacher_can_send">والدین کو بھیج سکتے ہیں</string>
     <string name="teacher_can_send_hint">صرف اپنی کلاسوں کے والدین کو۔ آپ یہ کبھی بھی بدل سکتے ہیں۔</string>
     <string name="teacher_send_results">نتائج</string>
-    <string name="teacher_send_results_hint">بھیجنے پر نمبر لاک ہو جاتے ہیں۔ صرف ایڈمن انہیں کھول سکتا ہے۔</string>
+    <string name="teacher_send_results_hint">بھیجنے پر نمبر لاک ہو جاتے ہیں؛ ٹرم 3 بھیجنے پر تینوں ٹرمز کے۔ صرف ایڈمن انہیں کھول سکتا ہے۔</string>
     <string name="teacher_send_diary">روزانہ ڈائری</string>
     <string name="teacher_send_notices">نوٹس</string>
     <string name="teacher_classes">کلاسیں</string>
