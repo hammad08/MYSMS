@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { ActiveStaffGuard } from './auth/active-staff.guard';
 import { AuthGuard } from './auth/auth.guard';
 import { AuthModule } from './auth/auth.module';
 import { RolesGuard } from './auth/roles.guard';
@@ -30,11 +31,12 @@ import { AttendanceModule } from './attendance/attendance.module';
 import { ResultSendingModule } from './messages/results/result-sending.module';
 import { DiaryModule } from './diary/diary.module';
 import { NoticesModule } from './notices/notices.module';
+import { ImportsModule } from './imports/imports.module';
 import { AttendanceReportsModule } from './attendance-reports/reports.module';
 
 /**
  * Feature modules from later tasks are added to `imports` (the spec in app.module.spec.ts fails if a *.module.ts under src is
- * not listed here). Guard order matters: throttle first (cheap, protects the rest), then authentication, then roles.
+ * not listed here). Guard order matters: throttle first (cheap, protects the rest), then authentication, then roles, then whether the account is still active.
  */
 @Module({
   imports: [
@@ -63,11 +65,13 @@ import { AttendanceReportsModule } from './attendance-reports/reports.module';
     ResultSendingModule,
     DiaryModule,
     NoticesModule,
+    ImportsModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: ActiveStaffGuard },
     { provide: APP_PIPE, useFactory: createValidationPipe },
     { provide: APP_FILTER, useClass: ErrorEnvelopeFilter },
   ],

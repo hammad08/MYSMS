@@ -202,9 +202,9 @@ describe('tenancy and authentication through the real app (PGlite)', () => {
       expect(ad.body).toEqual({ section_ids: null });
     });
     it('a teacher token for school A cannot be pointed at school B assignments', async () => {
-      // Same teacher user id, but a token claiming school B: no staff profile there, so nothing is in scope.
+      // Same teacher user id, but a token claiming school B: no staff profile there, so it is refused.
       const r = await request(t.http).get('/api/v1/probe/sections').set('Authorization', await bearer(signTestToken({ sub: A.teacherUserId, role: 'teacher', schoolId: B.schoolId })));
-      expect(r.body).toEqual({ section_ids: [] });
+      expect(r.status).toBe(403);
     });
   });
 

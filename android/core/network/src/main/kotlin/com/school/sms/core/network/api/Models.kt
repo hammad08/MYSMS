@@ -356,10 +356,12 @@ data class DiaryPatch(
     @SerialName("base_version") val baseVersion: Int? = null,
 )
 
-/** Omit for all eligible students of the section. Teacher: own sections only. */
+/** Omit student_ids for all eligible students of the section. Teacher: own sections only. */
 @Serializable
 data class DiarySendRequest(
     @SerialName("student_ids") val studentIds: List<String>? = null,
+    /** The version the sender has read; 409 and nothing is sent if the diary has changed since. */
+    val version: Int? = null,
 )
 
 @Serializable
@@ -524,7 +526,7 @@ data class GuardianWrite(
 data class ImportCommitRequest(
     @SerialName("import_job_id") val importJobId: String,
     @SerialName("on_existing") val onExisting: ImportCommitRequestOnExisting,
-    /** If false and any row has errors, nothing is imported (422). */
+    /** If false and any row has errors, nothing is imported (422). If true, the rows without errors are imported, all of them or none. */
     @SerialName("only_valid_rows") val onlyValidRows: Boolean,
 )
 
@@ -542,6 +544,7 @@ enum class ImportCommitRequestOnExisting(val value: String) {
 data class ImportJob(
     val id: String,
     @SerialName("file_name") val fileName: String,
+    /** failed means the last try to import was undone completely; it can be tried again. */
     val status: ImportJobStatus,
     @SerialName("total_rows") val totalRows: Int,
     @SerialName("created_rows") val createdRows: Int,
@@ -553,6 +556,7 @@ data class ImportJob(
     @SerialName("committed_at") val committedAt: String?,
 )
 
+/** failed means the last try to import was undone completely; it can be tried again. */
 @Serializable
 enum class ImportJobStatus(val value: String) {
     @SerialName("previewed") PREVIEWED("previewed"),
@@ -569,12 +573,18 @@ data class ImportPreview(
     @SerialName("import_job_id") val importJobId: String,
     @SerialName("file_name") val fileName: String,
     @SerialName("total_rows") val totalRows: Int,
+    /** New students without errors. ready_rows, existing_rows and error_rows add up to total_rows. */
     @SerialName("ready_rows") val readyRows: Int,
     @SerialName("error_rows") val errorRows: Int,
+    /** Rows without errors about a student the school already has; on_existing decides what happens to them. */
     @SerialName("existing_rows") val existingRows: Int,
+    /** New students who will get the next admission number. */
     @SerialName("generated_admission_rows") val generatedAdmissionRows: Int,
     val errors: List<ImportRowError>,
+    /** The first 10 new students. */
     @SerialName("sample_ready") val sampleReady: List<ImportRowPreview>,
+    /** Every row counted in existing_rows, with the admission number the student has now. */
+    val existing: List<ImportRowPreview>,
 )
 
 @Serializable
@@ -583,6 +593,8 @@ data class ImportRowError(
     val column: String,
     val code: String,
     val message: String,
+    /** What the message names, to say it in another language: the other rows ("5, 12"), a class or section, an admission number or a student. Null when there is nothing to name */
+    val detail: String?,
 )
 
 @Serializable
@@ -1588,7 +1600,7 @@ data class Student(
     val address: String,
     /** Full number; present only for admin. Omitted/null for teachers. */
     @SerialName("whatsapp_number") val whatsappNumber: String?,
-    /** Always present. */
+    /** Always present. Empty when the student has no number. */
     @SerialName("whatsapp_number_masked") val whatsappNumberMasked: String,
     @SerialName("whatsapp_opt_in") val whatsappOptIn: Boolean,
     @SerialName("opted_out_by_stop") val optedOutByStop: Boolean,

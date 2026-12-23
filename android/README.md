@@ -38,3 +38,9 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
 - Without internet the signature of a card is not checked on the phone; the server does it when the scan arrives.
 - Scans alone never save a day. "Save attendance" does, also when every child was scanned (`days_to_save`).
 - After changing a table, raise the version of `SchoolDatabase` and add a migration: phones may hold attendance that is not uploaded.
+
+## The daily diary
+
+- One screen: a class and a day, a line per subject. Saving never sends; sending takes two taps and only sends the version on the screen.
+- Teachers share one diary. A save that meets a newer version goes on from there; only when the same subject was changed, the person looks first.
+- `/me` is asked each time the screen opens, so a changed permission to send or a changed class shows without signing in again.

@@ -156,6 +156,7 @@ internal fun actionText(action: String): Int = when (action) {
     "student.updated" -> R.string.log_student_update
     "student.deleted" -> R.string.log_student_delete
     "student.restored" -> R.string.log_student_restore
+    "students.import" -> R.string.log_students_import
     "student.guardians_replaced" -> R.string.log_student_guardians
     "student.whatsapp_opt_in_changed" -> R.string.log_student_opt_in
     "student.qr_regenerate" -> R.string.log_student_card

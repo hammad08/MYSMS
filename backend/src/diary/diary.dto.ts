@@ -27,6 +27,8 @@ export class DiaryPatchDto {
 }
 export class DiarySendDto {
   @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(500) @ArrayUnique() @IsUUID(undefined, { each: true }) student_ids?: string[] | null;
+  /** The version the sender has read. When given, nothing is sent if someone changed the diary in between. */
+  @IsOptional() @IsInt() @Min(1) version?: number;
 }
 export class DiaryListQuery extends PaginationQuery {
   @IsOptional() @IsUUID() sectionId?: string;

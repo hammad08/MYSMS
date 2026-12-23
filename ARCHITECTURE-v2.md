@@ -85,7 +85,7 @@ Calculation functions in `src/results/results.calc.ts` and `src/grading/bands.ts
 - **Gate scanner role:** a limited login that can only scan and sync attendance, for the school's gate device.
 - **Year rollover:** promoting students to the next class and year, transfers and withdrawals (task YR1, after the pilot).
 - **PDF retention:** stored PDFs are deleted after 7 days. Meta keeps its own copy of sent media.
-- **Pilot scope:** first real send needs students, marks, results, diary, notices, attendance and QR. Deferred until after the pilot: Excel import (ST2), notice approval and CNIC family dedupe (NA1), usage counters and Super Admin screens (UC1, AN9), year rollover (YR1). Schools are created by script for the pilot. Until NA1, notices to siblings sharing a number are de-duplicated by phone number only.
+- **Pilot scope:** first real send needs students, marks, results, diary, notices, attendance and QR. Excel import (ST2) was moved ahead of the pilot. Deferred until after the pilot: notice approval and CNIC family dedupe (NA1), usage counters and Super Admin screens (UC1, AN9), year rollover (YR1). Schools are created by script for the pilot. Until NA1, notices to siblings sharing a number are de-duplicated by phone number only.
 - **Bundles:** tasks are merged into bundles (BD1 to BD4) to cut agent cold starts. Agents port code from `backend/src-v1-reference/` instead of rewriting it.
 - **Outside work starts now (owner):** Supabase project, Meta business verification, WhatsApp number, template submission (EX1, QA5).
 - **Agents:** up to 3 at once on this machine, to be watched for memory.

@@ -25,7 +25,7 @@ export function studentView(s: any, enrollment: EnrollmentView | null, role: Vie
     father_name: s.fatherName,
     guardian_name: s.guardianName ?? null,
     address: s.address,
-    whatsapp_number_masked: maskPhone(s.whatsappNumber),
+    whatsapp_number_masked: s.whatsappNumber ? maskPhone(s.whatsappNumber) : '',
     whatsapp_opt_in: s.whatsappOptIn,
     opted_in_at: s.optedInAt ? iso(s.optedInAt) : null,
     opted_out_by_stop: s.optOutSource === 'stop_reply',
@@ -55,7 +55,7 @@ export function summaryView(s: any, e: EnrollmentView | null) {
     section_id: e?.section_id ?? '',
     roll_no: e?.roll_no ?? null,
     whatsapp_opt_in: s.whatsappOptIn,
-    whatsapp_number_masked: maskPhone(s.whatsappNumber),
+    whatsapp_number_masked: s.whatsappNumber ? maskPhone(s.whatsappNumber) : '',
   };
 }
 

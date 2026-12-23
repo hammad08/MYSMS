@@ -5,6 +5,7 @@ import { signTestToken } from '../../src/auth/testing/tokens';
 import { seedSchool, SeededSchool } from '../../src/common/testing/fixtures';
 import { createApiTestApp, TestApp } from '../../src/common/testing/test-app';
 import { ExamFixture, seedExam } from '../../src/exams/testing/fixtures';
+import { excel } from '../../src/imports/testing/excel';
 import { FakeMeta } from '../fake-meta';
 import { contractProblems, requestProblems } from './contract';
 
@@ -19,7 +20,7 @@ const DAY = '2026-12-22';
 type Role = 'admin' | 'teacher' | 'gate' | 'platform';
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
 interface Case {
-  roles: Role[]; path?: () => string; body?: () => object;
+  roles: Role[]; path?: () => string; body?: () => object; file?: () => Buffer;
   /** Names nothing of the target school (creates or changes only the caller's own data), so there is nothing to refuse. */
   own?: true;
 }
@@ -40,8 +41,8 @@ const tok = {
   otherAdmin: () => signTestToken({ sub: B.adminUserId, role: 'admin', schoolId: B.schoolId }),
   platform: () => signTestToken({ sub: x.platform, role: 'super_admin', schoolId: null }),
 };
-const as = async (who: keyof typeof tok | null, method: Method, url: string, body?: object) => {
-  const r = request(t.http)[method](`/api/v1${url}`).buffer(true); if (who) r.set('Authorization', `Bearer ${await tok[who]()}`); return r.send(body);
+const as = async (who: keyof typeof tok | null, method: Method, url: string, body?: object, file?: Buffer) => {
+  const r = request(t.http)[method](`/api/v1${url}`).buffer(true); if (who) r.set('Authorization', `Bearer ${await tok[who]()}`); return file ? r.attach('file', file, 'students.xlsx') : r.send(body);
 };
 const must = async (who: keyof typeof tok, method: Method, url: string, body?: object) => {
   const r = await as(who, method, url, body); if (r.status >= 300) throw new Error(`${method} ${url}: ${r.status} ${r.text}`); return r.body;
@@ -83,6 +84,10 @@ const CASES: Record<string, Case> = {
   'GET /students/:id': { roles: AT, path: byId('/students', kid) }, 'PATCH /students/:id': { roles: ['admin'], path: byId('/students', kid), body: () => ({ name: 'Changed' }) },
   'GET /students/:id/guardians': { roles: AT, path: byId('/students', kid, '/guardians') },
   'PUT /students/:id/guardians': { roles: ['admin'], path: byId('/students', kid, '/guardians'), body: () => ({ guardians: [{ relation: 'father', name: 'Dad', whatsapp_number: '+923001112223', is_primary: true, whatsapp_opt_in: true }] }) },
+  'POST /students/import/commit': { roles: ['admin'], body: () => ({ import_job_id: x.import, on_existing: 'skip', only_valid_rows: true }) },
+  'GET /students/import-template': { roles: ['admin'] },
+  'POST /students/import/preview': { roles: ['admin'], own: true, file: () => excel([['X', 'M']]) },
+  'GET /students/import/jobs/:id': { roles: ['admin'], path: byId('/students/import/jobs', () => x.import) }, 'GET /students/import/jobs/:id/errors.csv': { roles: ['admin'], path: byId('/students/import/jobs', () => x.import, '/errors.csv') },
   'GET /students/:id/family': { roles: ['admin'], path: byId('/students', kid, '/family') },
   'GET /students/:id/qr': { roles: ['admin'], path: byId('/students', kid, '/qr') },
   'GET /sections/:id/qr-cards.pdf': { roles: ['admin'], path: byId('/sections', () => A.sectionA, '/qr-cards.pdf') },
@@ -137,7 +142,7 @@ const CASES: Record<string, Case> = {
 /** Open to everybody by design; the webhook checks Meta's signature instead. */
 const PUBLIC = ['POST /auth/login', 'POST /auth/refresh', 'GET /webhooks/whatsapp', 'POST /webhooks/whatsapp', 'GET /health'];
 
-const run = (who: keyof typeof tok | null, key: string) => { const c = CASES[key], [m, path] = key.split(' '); return as(who, m.toLowerCase() as Method, c.path?.() ?? path, c.body?.()); };
+const run = (who: keyof typeof tok | null, key: string) => { const c = CASES[key], [m, path] = key.split(' '); return as(who, m.toLowerCase() as Method, c.path?.() ?? path, c.body?.(), c.file?.()); };
 /** Everything stored about Alpha, so any change shows. */
 let tables: string[];
 const snapshot = async () => {
@@ -162,6 +167,7 @@ beforeAll(async () => {
   fx = await seedExam(t.db, A, 3, { maxAll: '100' });
   Object.assign(x, { teacherB: uid(), staffB: uid(), gate: uid(), platform: uid(), spare: uid() });
   await sql(`INSERT INTO staff_profiles(id, school_id, auth_user_id, role, name, email, can_send) VALUES ($1,$2,$3,'teacher','Section B Teacher','b@alpha.test',true)`, [x.staffB, A.schoolId, x.teacherB]);
+  await sql(`INSERT INTO staff_profiles(school_id, auth_user_id, role, name) VALUES ($1,$2,'gate','Gate')`, [A.schoolId, x.gate]);
   await sql(`UPDATE staff_profiles SET can_send = true WHERE school_id = $1 AND role = 'teacher'`, [A.schoolId]);
   await sql(`INSERT INTO teacher_assignments(school_id, staff_id, section_id) VALUES ($1,$2,$3)`, [A.schoolId, x.staffB, A.sectionB]);
   await sql(`INSERT INTO subjects(id, school_id, name) VALUES ($1,$2,'Urdu')`, [x.spare, A.schoolId]);
@@ -181,6 +187,8 @@ beforeAll(async () => {
   const diary = (date: string) => must('teacher', 'post', '/diary', { section_id: A.sectionA, date, lines: [{ subject_id: A.subjectId, homework: 'AlphaHomework' }] });
   x.diary = (await diary('2026-12-21')).id; x.unsentDiary = (await diary('2026-12-20')).id;
   x.notice = (await must('teacher', 'post', '/notices', { title: 'AlphaTitle', body: 'AlphaBody', audience_type: 'section', audience_ref: A.sectionA })).id;
+
+  x.import = (await as('admin', 'post', '/students/import/preview', undefined, excel([['AlphaImport', 'M', '01/05/2015', 'Class of Alpha', 'B', 'F', '35202-7654329-1', '03007654329']]))).body.import_job_id;
 
   tables = (await sql(`SELECT c.table_name AS n FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema, table_name) WHERE c.table_schema = 'public' AND c.column_name = 'school_id' AND t.table_type = 'BASE TABLE'`)).map((r) => r.n).concat('schools');
   const ids = new Set<string>();
@@ -233,6 +241,23 @@ it('keeps a teacher out of the sections they do not teach, even when they may se
   expect(await sql(`SELECT after FROM audit_logs WHERE school_id = $1 AND actor_id = $2`, [A.schoolId, x.teacherB])).toEqual([{ after: { accepted: 0, conflict: 1, duplicate: 0, device_id: 'd' } }]);
 });
 
+it('refuses people who were switched off, and everybody of a closed school, while their sign-in is still open', async () => {
+  const before = await snapshot(), open: string[] = [];
+  const tryAll = async (why: string, who: 'admin' | 'teacher' | 'gate') => {
+    for (const [key, c] of Object.entries(CASES)) if (c.roles.includes(who)) { const r = await run(who, key); if (r.status !== 403) open.push(`${key} as ${who}, ${why}: ${r.status}`); }
+  };
+  for (const [who, id] of [['admin', A.adminUserId], ['teacher', A.teacherUserId], ['gate', x.gate]] as const) {
+    await sql(`UPDATE staff_profiles SET is_active = false WHERE auth_user_id = $1`, [id]);
+    await tryAll('switched off', who);
+    await sql(`UPDATE staff_profiles SET is_active = true WHERE auth_user_id = $1`, [id]);
+  }
+  await sql(`UPDATE schools SET is_active = false WHERE id = $1`, [A.schoolId]);
+  for (const who of ['admin', 'teacher', 'gate'] as const) await tryAll('school closed', who);
+  await sql(`UPDATE schools SET is_active = true WHERE id = $1`, [A.schoolId]);
+  expect(open).toEqual([]);
+  expect((await changed(before)).filter((n) => n !== 'staff_profiles' && n !== 'schools')).toEqual([]); // those two only by the lines above
+});
+
 it('lets the gate phone only scan and sync, and the platform owner into no school\'s data', async () => {
   const before = await snapshot(), bad: string[] = [];
   for (const who of ['gate', 'platform'] as const) for (const [key, c] of Object.entries(CASES)) {
@@ -254,7 +279,7 @@ it('answers a teacher as openapi.yaml says too: they are shown less, and the app
 });
 
 it('accepts the same requests from the right person, and answers as openapi.yaml says', async () => {
-  const bad: string[] = [], contract: string[] = [], late = ['POST /class-subjects', 'POST /students']; // a new subject or child makes the results incomplete
+  const bad: string[] = [], contract: string[] = [], late = ['POST /class-subjects', 'POST /students', 'POST /students/import/commit']; // a new subject or child makes the results incomplete
   const keys = Object.keys(CASES).filter((k) => !late.includes(k)); keys.splice(keys.indexOf('POST /students/:id/qr/regenerate'), 0, ...late);
   for (const key of keys) {
     const c = CASES[key];

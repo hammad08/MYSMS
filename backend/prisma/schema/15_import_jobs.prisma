@@ -1,0 +1,23 @@
+// Mirrors db/migrations/0015_import_jobs.sql (task ST2). Raw-SQL-only: checks, RLS, grants, the partial index.
+
+model ImportJob {
+  id            String    @id @default(uuid()) @db.Uuid
+  schoolId      String    @map("school_id") @db.Uuid
+  fileName      String    @map("file_name")
+  status        String    @default("previewed")
+  totalRows     Int       @map("total_rows")
+  errorRows     Int       @default(0) @map("error_rows")
+  createdRows   Int       @default(0) @map("created_rows")
+  updatedRows   Int       @default(0) @map("updated_rows")
+  skippedRows   Int       @default(0) @map("skipped_rows")
+  errors        Json      @default("[]")
+  rowsEnc       String?   @map("rows_enc")
+  createdBy     String    @map("created_by") @db.Uuid
+  createdByName String?   @map("created_by_name")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  committedAt   DateTime? @map("committed_at") @db.Timestamptz(6)
+
+  @@unique([schoolId, id], map: "import_jobs_school_id_id")
+  @@map("import_jobs")
+}

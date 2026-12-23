@@ -78,6 +78,7 @@
     <string name="log_student_opt_in">Changed a WhatsApp permission</string>
     <string name="log_student_restore">Brought back a student</string>
     <string name="log_student_update">Changed a student\'s details</string>
+    <string name="log_students_import">Added students from Excel</string>
     <string name="log_subject_create">Added a subject</string>
     <string name="log_subject_delete">Deleted a subject</string>
     <string name="log_subject_update">Renamed a subject</string>

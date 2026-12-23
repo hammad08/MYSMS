@@ -23,8 +23,13 @@ fun StudentsRoute(route: Route, id: String?, me: Me, onOpen: (String) -> Unit, o
             OnResume(model::refresh)
             StudentsScreen(
                 state, admin,
-                StudentsActions(model::search, model::choose, model::next, { onOpen(Route.StudentProfile.path(it)) }, { onOpen(Route.StudentAdd.path(state.section?.id ?: NO_SECTION)) }, model::refresh), onBack,
+                StudentsActions(model::search, model::choose, model::next, { onOpen(Route.StudentProfile.path(it)) }, { onOpen(Route.StudentAdd.path(state.section?.id ?: NO_SECTION)) }, model::refresh, { onOpen(Route.StudentImportCsv.path()) }), onBack,
             )
+        }
+        Route.StudentImportCsv -> {
+            val model = hiltViewModel<ImportViewModel>()
+            val state by model.state.collectAsStateWithLifecycle()
+            ImportRoute(model, state, onBack)
         }
         Route.StudentProfile -> {
             val model = hiltViewModel<StudentViewModel>()
