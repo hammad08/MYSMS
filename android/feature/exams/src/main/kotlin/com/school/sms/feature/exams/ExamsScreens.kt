@@ -48,6 +48,7 @@ import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.page.CancelButton
+import com.school.sms.core.ui.page.ConfirmPanel
 import com.school.sms.core.ui.page.FormPage
 import com.school.sms.core.ui.page.Heading
 import com.school.sms.core.ui.page.Hint
@@ -199,9 +200,12 @@ fun GradingScreen(state: PageState<Grading>, onSave: (Int) -> Unit, onLimits: ()
     var chosen by remember { mutableStateOf<Int?>(null) }
     val saved = state.data?.scheme?.passMark
     val percent = chosen ?: saved
+    // Limits a school typed itself belong to its pass mark: with another one the standard limits take their place.
+    val ownLimits = state.data?.run { presets.find { it.passMark == saved }?.bands?.map { it.grade to plain(it.minPct) } != scheme.bands.map { it.grade to plain(it.minPct) } } == true
+    var asking by remember { mutableStateOf(false) }
     FormPage(
         stringResource(R.string.grade_title), state, onBack, onRetry, subtitle = stringResource(R.string.grade_subtitle), unsaved = percent != saved,
-        footer = if (state.data?.scheme?.frozen == true) null else ({ PrimaryButton(stringResource(R.string.grade_save), { percent?.let(onSave) }, Modifier.fillMaxWidth(), enabled = percent != saved, loading = state.busy) }),
+        footer = if (state.data?.scheme?.frozen == true) null else ({ PrimaryButton(stringResource(R.string.grade_save), { if (ownLimits) asking = true else percent?.let(onSave) }, Modifier.fillMaxWidth(), enabled = percent != saved, loading = state.busy) }),
     ) { data ->
         val frozen = data.scheme.frozen
         if (frozen) Band(stringResource(R.string.grade_locked), RegisterColors.LightAmber, RegisterColors.Amber)
@@ -222,6 +226,9 @@ fun GradingScreen(state: PageState<Grading>, onSave: (Int) -> Unit, onLimits: ()
         if (!frozen && percent == saved) PageRow(stringResource(R.string.grade_limits_change), stringResource(R.string.grade_limits_detail), onClick = onLimits)
         Hint(stringResource(R.string.grade_absent), Modifier.padding(16.dp))
     }
+    if (asking && percent != null && percent != saved) {
+        ConfirmPanel(stringResource(R.string.grade_replace_title), stringResource(R.string.grade_replace_text, saved!!), stringResource(R.string.grade_replace_do), state.busy, null, { asking = false; onSave(percent) }) { asking = false }
+    }
 }
 
 /** Only where a grade starts can be typed; it ends just below the one above. The pass mark itself is chosen on the screen before. */
@@ -236,7 +243,7 @@ fun GradeLimitsScreen(state: PageState<Grading>, onSave: (List<GradeBand>) -> Un
     FormPage(
         stringResource(R.string.grade_limits), state, onBack, onRetry, subtitle = scheme?.let { stringResource(R.string.grade_pass_is, it.passMark) } ?: " ", unsaved = limits != saved,
         footer = { data ->
-            if (tried && bands == null) Problem(R.string.grade_limits_wrong)
+            if (tried && bands == null) Problem(if (limits.any { (it.toBigDecimalOrNull() ?: HUNDRED) > HUNDRED }) R.string.grade_limits_above else R.string.grade_limits_wrong)
             PrimaryButton(stringResource(R.string.grade_limits_save), { tried = true; bands?.let(onSave) }, Modifier.fillMaxWidth(), enabled = limits != saved && !data.scheme.frozen, loading = state.busy)
             val standard = data.presets.first { it.passMark == data.scheme.passMark }.bands
             // A school's own list of grades may be longer or shorter than the standard one.

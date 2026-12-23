@@ -53,9 +53,9 @@
     <string name="log_other">Changed something</string>
     <string name="log_pass_mark">Changed the pass mark</string>
     <string name="log_reason">Reason: %1$s</string>
-    <string name="log_results_publish">Published results</string>
+    <string name="log_results_publish">Locked marks</string>
     <string name="log_results_send">Sent results to parents</string>
-    <string name="log_results_unpublish">Withdrew results</string>
+    <string name="log_results_unpublish">Unlocked marks</string>
     <string name="log_safe">Nobody can edit or delete this log.</string>
     <string name="log_school_create">Set up the school</string>
     <string name="log_school_update">Changed the school\'s name or language</string>
@@ -216,4 +216,5 @@
         <item quantity="one">%1$d teacher</item>
         <item quantity="other">%1$d teachers</item>
     </plurals>
+    <string name="log_term">Term %1$d</string>
 </resources>

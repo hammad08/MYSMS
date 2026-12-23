@@ -4,7 +4,7 @@ import com.school.sms.core.network.api.GradeBand
 import java.math.BigDecimal
 import java.math.RoundingMode
 
-private val HUNDRED = BigDecimal(100)
+internal val HUNDRED = BigDecimal(100)
 
 /** "50.00" as people write it: "50"; "42.50" becomes "42.5". */
 fun plain(n: String): String = n.toBigDecimalOrNull()?.let(::plain) ?: n

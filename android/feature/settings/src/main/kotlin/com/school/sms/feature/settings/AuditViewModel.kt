@@ -91,12 +91,13 @@ class AuditViewModel @Inject constructor(private val api: AuditApi, private val 
 
 internal fun byDay(entries: List<AuditLog>): Map<LocalDate, List<AuditLog>> = entries.groupBy { SchoolTime.today(java.time.Instant.parse(it.createdAt)) }
 
-/** What was changed, by name, as far as the server noted one: a teacher with the class and subject, a section with its class. */
-internal fun nameOf(entry: AuditLog, separator: String): String? = listOfNotNull(entry.after, entry.before).firstNotNullOfOrNull { o ->
+/** What was changed, by name, as far as the server noted one: a teacher with the class and subject, a section with its class, marks with class, subject and term. */
+internal fun nameOf(entry: AuditLog, separator: String, term: String): String? = listOfNotNull(entry.after, entry.before).firstNotNullOfOrNull { o ->
     fun word(key: String) = (o[key] as? JsonPrimitive)?.contentOrNull
     when (entry.entity) {
         "teacher_assignment" -> listOfNotNull(word("teacher_name"), word("section_label"), word("subject_name")).ifEmpty { null }?.joinToString(separator)
         "section" -> listOfNotNull(word("class_name"), word("name")).ifEmpty { null }?.joinToString(" ")
+        "mark", "result_publication" -> word("section_label")?.let { listOfNotNull(it, word("subject_name"), word("term_no")?.toIntOrNull()?.let { term.format(it) }).joinToString(separator) }
         else -> word("subject_name") ?: word("name") ?: word("title")
     }
 }
