@@ -10,7 +10,7 @@ Date: 2026-12-23. Scope: the server in `backend/src`, its database rules, its li
 |---|---|---|---|
 | 1 | High | The setup guide and the pilot checklist gave Meta the wrong webhook address (without `/api/v1`). Delivery statuses would not arrive, and **a parent's STOP would never be recorded**. | Both corrected. |
 | 2 | High | `body-parser` could be made to hang by a stranger with a crafted compressed request, because it reads the request before the sign-in check. | Pinned to 1.20.9 or later in `package.json`, `overrides`. |
-| 3 | Medium | A teacher who was switched off could still write and edit their own notices, and an admin or gate phone could go on, until the token ran out (up to an hour). | `ActiveStaffGuard` asks the database on every request, for the account and for the school. `test/security` tries every route. |
+| 3 | Medium | A teacher who was switched off could still write and edit their own notices, and an admin or gate phone could go on, until the token ran out (up to an hour). | `ActiveStaffGuard` asks the database on every request of a school's staff, for the account and for the school. This is a transaction of its own, about four trips to the database. `test/security` tries every route. |
 | 4 | Medium | `multer` had several ways to exhaust the server. Only an admin can upload (Excel import). | Pinned to 2.5.0 or later. |
 | 5 | Medium | All schools share Supabase's limit on sign-ins, since Supabase sees only the server's address. Many wrong passwords from different places could keep everybody out. | Setup guide, part 4: raise the limit. Not something the code can solve with the present keys. |
 | 6 | Low | `zod`, `qs`: known problems, not reachable here. `@nestjs/config` (with `lodash`), `@nestjs/jwt` and `argon2` were installed and never used. | Updated; the unused ones removed. |
@@ -27,6 +27,7 @@ Date: 2026-12-23. Scope: the server in `backend/src`, its database rules, its li
 ## Open, not high
 
 - **No screen to switch off an admin or a gate phone.** Until there is one, see "Shutting someone out" in the setup guide.
+- **The platform owner's account is not checked on each request**, because it belongs to no school. If it is banned in Supabase, a sign-in that is already open works until its token runs out, normally within an hour, also for creating schools and changing the WhatsApp keys.
 - **No tool to re-encrypt stored values with a new `FIELD_ENC_KEY`.** Old and new key work side by side, so a new key can be used at once, but the old one cannot be retired.
 - **Request limits are counted in the server's memory.** They start again after a restart and are not shared if there is ever more than one server.
 
@@ -40,4 +41,4 @@ Date: 2026-12-23. Scope: the server in `backend/src`, its database rules, its li
 - **QR cards:** signed per school, refused after a new card is made.
 - **App:** no backup of names off the phone; unencrypted connections only in the test build.
 
-The Excel import (pull request 13) had its own review before it was merged. The diary screens (14) and the sending screens (15) were not in main yet and are not covered.
+The Excel import (pull request 13) was reviewed in its own pull request, not here. The diary screens (14) and the sending screens (15) were not in main yet and are not covered.

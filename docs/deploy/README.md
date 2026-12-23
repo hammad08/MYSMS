@@ -65,7 +65,7 @@ Staff log in through Supabase Auth. The API reads two values from the signed tok
 2. **Data API off** (or at least the `public` schema not exposed). The app never talks to the database directly. Row level security already refuses such requests; this closes the door in front of it.
 3. **Raise the sign-in limit.** Supabase counts sign-ins and token refreshes per internet address: by default 150 in 5 minutes, at most 30 at once, wrong passwords included. It sees only the API's address, so **all schools share this one limit**, and every phone refreshes about once an hour. Raise "token refreshes" under Auth, Rate Limits before several schools use the system. The API has its own limits per visitor in front of it (`THROTTLE_LOGIN_*`, `THROTTLE_REFRESH_*`).
 
-**Shutting someone out.** An admin switches a teacher off in the app: the server refuses them at once, also on a phone where they are still signed in. There is no screen yet for an admin who leaves or a gate phone that is lost: ban that user in the Supabase dashboard (Authentication, Users). A sign-in that is already open can then still be used until its token runs out, normally within an hour. To stop it at once, also set `is_active = false` on that person's row in `staff_profiles`. A gate phone can only record scans of valid cards; it cannot read marks, phone numbers or lists.
+**Shutting someone out.** An admin switches a teacher off in the app: the server refuses them at once, also on a phone where they are still signed in. There is no screen yet for an admin who leaves or a gate phone that is lost: ban that user in the Supabase dashboard (Authentication, Users). A sign-in that is already open can then still be used until its token runs out, normally within an hour. To stop it at once, also set `is_active = false` on that person's row in `staff_profiles`. The platform owner has no such row: after a ban, their open sign-in works until the token runs out. A gate phone can only record scans of valid cards; it cannot read marks, phone numbers or lists.
 
 ## 5. Environment variables
 
@@ -155,6 +155,8 @@ npm run create-school -- --name "My School" --language en --admin-name "Full Nam
 | Supabase Pro plan (check current price) | Low monthly | No pausing, daily backups, more storage. |
 
 **Recommended minimum for a real school:** Supabase **Pro** (or equivalent paid, non-pausing database with backups) **plus** one always-on small VPS running the API and Caddy. Prices and limits change: check each provider's pricing page.
+
+**Keep the server and the Supabase project in the same region.** Every request makes several trips to the database, some of them only to check the person's account. Far apart, this is felt most while a teacher enters marks, which are saved one by one.
 
 ## 10. Connection pooling
 
