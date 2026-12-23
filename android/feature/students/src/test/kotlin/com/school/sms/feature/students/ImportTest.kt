@@ -1,0 +1,177 @@
+package com.school.sms.feature.students
+
+import com.school.sms.core.network.api.ImportApi
+import com.school.sms.core.network.api.ImportCommitRequest
+import com.school.sms.core.network.api.ImportCommitRequestOnExisting
+import com.school.sms.core.network.api.ImportJob
+import com.school.sms.core.network.api.ImportJobStatus
+import com.school.sms.core.network.api.ImportPreview
+import com.school.sms.core.network.api.ImportRowError
+import io.mockk.coEvery
+import io.mockk.coVerify
+import io.mockk.mockk
+import io.mockk.slot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.ResponseBody.Companion.toResponseBody
+import okio.Buffer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
+import java.io.IOException
+import com.school.sms.core.ui.R as UiR
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class ImportTest {
+    private val api = mockk<ImportApi>()
+    private val model = ImportViewModel(api)
+    private val state get() = model.state.value
+    private val preview = ImportPreview("job", "Class 5.xlsx", 5, 3, 1, 1, 3, listOf(error(4, "Class", "class_not_found", "Nine")), emptyList(), emptyList())
+    private val job = ImportJob("job", "Class 5.xlsx", ImportJobStatus.COMMITTED, 5, 3, 0, 1, 1, "u", "2026-12-23T05:00:00Z", "2026-12-23T05:01:00Z")
+
+    private fun error(row: Int, column: String, code: String, detail: String? = null) = ImportRowError(row, column, code, "from the server", detail)
+    private fun refused(status: Int, code: String = "validation_failed", details: String = "") =
+        HttpException(Response.error<Any>(status, """{"error":{"code":"$code","message":"m","request_id":"r","details":[$details]}}""".toResponseBody("application/json".toMediaType())))
+    private fun field(name: String, code: String) = """{"field":"$name","code":"$code","message":"m"}"""
+
+    private fun test(work: suspend TestScope.() -> Unit) = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        try {
+            work()
+        } finally {
+            Dispatchers.resetMain()
+        }
+    }
+
+    private fun TestScope.check(read: suspend () -> ByteArray? = { byteArrayOf(1, 2) }) {
+        model.check("Class 5.xlsx", read)
+        advanceUntilIdle()
+    }
+
+    @Test fun `a file is checked first, and added only when asked`() = test {
+        val sent = slot<MultipartBody.Part>()
+        coEvery { api.previewStudentImport(capture(sent)) } returns preview
+        coEvery { api.commitStudentImport(any()) } returns job
+        check()
+        assertEquals(preview, state.preview)
+        assertTrue(sent.captured.headers.toString().contains("name=\"file\"; filename=\"Class 5.xlsx\""))
+        assertEquals("0102", Buffer().also { sent.captured.body.writeTo(it) }.readByteString().hex())
+        coVerify(exactly = 0) { api.commitStudentImport(any()) }
+
+        assertEquals(3 to 0, state.adding to state.updating)
+        model.add()
+        assertEquals(ImportWork.ADD, state.work)
+        model.add() // a second tap
+        advanceUntilIdle()
+        coVerify(exactly = 1) { api.commitStudentImport(ImportCommitRequest("job", ImportCommitRequestOnExisting.SKIP, true)) }
+        assertEquals(job, state.done)
+        assertNull(state.work)
+    }
+
+    @Test fun `students who are here already are updated only by choice, and not by the choice for an earlier file`() = test {
+        coEvery { api.previewStudentImport(any()) } returns preview
+        coEvery { api.commitStudentImport(any()) } returns job
+        check()
+        model.update(true)
+        assertEquals(1, state.updating)
+        model.add()
+        advanceUntilIdle()
+        coVerify { api.commitStudentImport(ImportCommitRequest("job", ImportCommitRequestOnExisting.UPDATE, true)) }
+        check()
+        assertEquals(false, state.update)
+        assertNull(state.done)
+    }
+
+    @Test fun `a lost answer keeps the page, so the same request can go again`() = test {
+        coEvery { api.previewStudentImport(any()) } returns preview
+        coEvery { api.commitStudentImport(any()) } throws IOException() andThen job
+        check()
+        model.add()
+        advanceUntilIdle()
+        assertEquals(R.string.import_no_answer, state.note?.text)
+        assertEquals(preview, state.preview)
+        model.add()
+        advanceUntilIdle()
+        assertEquals(job, state.done)
+        assertNull(state.note)
+    }
+
+    @Test fun `when the school changed after the check, the file is needed again`() = test {
+        coEvery { api.previewStudentImport(any()) } returns preview
+        coEvery { api.commitStudentImport(any()) } throws refused(409, "conflict", field("row 3: Roll No", "roll_no_taken"))
+        check()
+        model.add()
+        advanceUntilIdle()
+        assertEquals(ImportState(note = Note(R.string.import_changed)), state)
+    }
+
+    @Test fun `says why a file cannot be used`() = test {
+        suspend fun note(e: Exception): Note? {
+            coEvery { api.previewStudentImport(any()) } throws e
+            check()
+            assertNull(state.preview)
+            return state.note
+        }
+        assertEquals(Note(R.string.import_file_not_excel), note(refused(422, details = field("file", "not_xlsx"))))
+        assertEquals(Note(R.string.import_file_unknown_column, "Bus, Colour"), note(refused(422, details = field("Bus", "unknown_column") + "," + field("Colour", "unknown_column"))))
+        assertEquals(Note(R.string.import_no_session), note(refused(409, "conflict")))
+        assertEquals(Note(UiR.string.ui_offline), note(IOException()))
+        assertEquals(Note(UiR.string.ui_unexpected), note(refused(422, details = field("file", "new_reason"))))
+        assertEquals(Note(R.string.import_file_too_large), note(HttpException(Response.error<Any>(413, """{"error":{"code":"validation_failed","message":"m","request_id":"r","details":[]}}""".toResponseBody()))))
+    }
+
+    @Test fun `a file that is too large or cannot be read is not sent`() = test {
+        check { null }
+        assertEquals(R.string.import_file_too_large, state.note?.text)
+        check { throw SecurityException("no longer allowed") }
+        assertEquals(R.string.import_file_unreadable, state.note?.text)
+        assertNull(state.work)
+        coVerify(exactly = 0) { api.previewStudentImport(any()) }
+    }
+
+    @Test fun `files to save`() = test {
+        coEvery { api.downloadImportTemplate() } returns "sample".toResponseBody()
+        coEvery { api.downloadImportErrors("job") } returns "problems".toResponseBody()
+        coEvery { api.previewStudentImport(any()) } returns preview
+        val got = mutableListOf<String>()
+        suspend fun TestScope.settle() { while (state.work != null) { Thread.sleep(5); advanceUntilIdle() } } // reading is on a real thread
+        model.template { got += String(it) }
+        settle()
+        check()
+        model.problemList { got += String(it) }
+        settle()
+        assertEquals(listOf("sample", "problems"), got)
+        model.fileSaved(false)
+        assertEquals(Note(R.string.import_file_not_saved), state.note)
+    }
+
+    @Test fun `problems are together by row, in the order of the file`() {
+        val s = ImportState(preview = preview.copy(errors = listOf(error(9, "Class", "required"), error(2, "Gender", "required"), error(9, "Section", "required"))))
+        assertEquals(listOf(2 to 1, 9 to 2), s.problems.map { (row, all) -> row to all.size })
+    }
+
+    @Test fun `every problem the server knows has a text`() {
+        for (code in listOf(
+            "required", "too_long", "invalid", "invalid_gender", "invalid_date", "in_future", "invalid_roll_no", "invalid_cnic", "invalid_number", "invalid_choice", "cell_error", "class_not_found",
+            "class_unclear", "section_not_found", "student_exists", "number_reserved", "number_taken", "twice_in_file", "opted_out", "roll_no_taken",
+        )) assertNotNull(code, error(2, "Class", code).text())
+        assertNull(error(2, "Class", "a newer one").text())
+        assertEquals(R.string.import_row_class, error(2, "Class", "class_not_found", "Nine").text())
+        assertEquals(R.string.import_row_class_unnamed, error(2, "Class", "class_not_found").text())
+        assertEquals(R.string.import_row_section_unnamed, error(2, "Section", "section_not_found").text())
+        assertEquals(R.string.import_row_permission, error(2, "WhatsApp Permission", "invalid_choice").text())
+        assertEquals(R.string.import_row_language, error(2, "Message Language", "invalid_choice").text())
+    }
+}

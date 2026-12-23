@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Adding students from an Excel file. -->
+<resources>
+    <string name="import_again">فائل دوبارہ چنیں</string>
+    <string name="import_already">سکول میں پہلے سے</string>
+    <string name="import_already_hint">داخلہ نمبر سے، یا نام، تاریخ پیدائش اور والد کے شناختی کارڈ سے پہچانے گئے۔</string>
+    <string name="import_changed">فائل دیکھنے کے بعد ایپ میں طلبہ بدل گئے ہیں، اس لیے کوئی شامل نہیں ہوا۔ فائل دوبارہ چنیں۔</string>
+    <string name="import_check_title">فائل دیکھ لیں</string>
+    <string name="import_choose">اپنی فائل چنیں</string>
+    <string name="import_done_added">شامل ہوئے</string>
+    <string name="import_done_errors">چھوڑ دیے گئے، ایکسل میں ٹھیک کریں</string>
+    <string name="import_done_errors_hint">ایکسل میں یہ قطاریں ٹھیک کر کے فائل دوبارہ چنیں۔ جو طلبہ پہلے سے موجود ہیں وہ دوبارہ شامل نہیں ہوں گے۔</string>
+    <string name="import_done_same">پہلے سے موجود، کچھ نہیں بدلا</string>
+    <string name="import_done_title">طلبہ شامل ہو گئے</string>
+    <string name="import_done_title_none">کام مکمل ہو گیا</string>
+    <string name="import_done_updated">تفصیلات بدلی گئیں</string>
+    <string name="import_file_column_twice">فائل میں یہ کالم ایک سے زیادہ بار ہے: %1$s۔</string>
+    <string name="import_file_empty">اس فائل میں کوئی طالب علم نہیں۔</string>
+    <string name="import_file_missing_column">فائل میں یہ کالم نہیں ہے: %1$s۔ نمونے کی فائل استعمال کریں۔</string>
+    <string name="import_file_no_headings">کالموں کے ناموں والی قطار نہیں ملی۔ نمونے کی فائل استعمال کریں اور اس کی پہلی قطار رہنے دیں۔</string>
+    <string name="import_file_not_excel">یہ ایکسل کی فائل (⁦.xlsx⁩) نہیں ہے۔ ایکسل میں ⁦“Save as”⁩ اور پھر ⁦“Excel Workbook”⁩ چنیں۔</string>
+    <string name="import_file_not_saved">فائل محفوظ نہیں ہو سکی۔ کوئی اور فولڈر چنیں۔</string>
+    <string name="import_file_saved">فائل محفوظ ہو گئی۔</string>
+    <string name="import_file_too_large">یہ فائل بہت بڑی ہے۔ صرف طلبہ کو نمونے کی فائل میں کاپی کریں۔</string>
+    <string name="import_file_too_many">اس فائل میں 3,000 سے زیادہ طلبہ ہیں۔ اسے دو فائلوں میں تقسیم کریں۔</string>
+    <string name="import_file_unknown_column">یہ کالم معلوم نہیں: %1$s۔ اسے ہٹا دیں یا نمونے کی فائل والا نام لکھیں۔</string>
+    <string name="import_file_unreadable">فائل نہیں کھل سکی۔ پہلے اسے اس فون پر محفوظ کریں، پھر دوبارہ چنیں۔</string>
+    <string name="import_first">پہلے چند نئے طلبہ</string>
+    <string name="import_first_hint">دیکھ لیں کہ نام اور کلاس صحیح جگہ پر ہیں۔</string>
+    <string name="import_left_out">جن قطاروں کو ٹھیک کرنا ہے وہ ابھی شامل نہیں ہوں گی۔</string>
+    <string name="import_no_answer">سرور سے جواب نہیں آیا۔ بٹن دوبارہ دبائیں۔ کوئی طالب علم دو بار شامل نہیں ہو گا۔</string>
+    <string name="import_no_session">کوئی موجودہ سیشن نہیں ہے۔ پہلے سیٹنگز میں مقرر کریں۔</string>
+    <string name="import_nothing">اس فائل میں کوئی نیا طالب علم نہیں۔</string>
+    <string name="import_problem_list">غلطیوں کی فہرست ڈاؤن لوڈ کریں</string>
+    <string name="import_ready">شامل ہونے کو تیار</string>
+    <string name="import_row_cell">اس خانے میں ایکسل غلطی دکھا رہا ہے۔</string>
+    <string name="import_row_class">اس سیشن میں %1$s نام کی کوئی کلاس نہیں جس میں سیکشن ہو۔</string>
+    <string name="import_row_class_unclear">یہ ایک سے زیادہ کلاسیں ہو سکتی ہیں: %1$s۔ پورا نام لکھیں۔</string>
+    <string name="import_row_class_unnamed">اس سیشن میں اس نام کی کوئی کلاس نہیں جس میں سیکشن ہو۔</string>
+    <string name="import_row_cnic">شناختی کارڈ نمبر میں 13 ہندسے ہوتے ہیں، مثلاً ⁦35202-1234567-1⁩</string>
+    <string name="import_row_date">پہلے دن لکھیں، مثلاً ⁦25/03/2015⁩</string>
+    <string name="import_row_exists">یہ طالب علم پہلے سے سکول میں ہے، داخلہ نمبر %1$s۔</string>
+    <string name="import_row_future">یہ تاریخ ابھی نہیں آئی۔</string>
+    <string name="import_row_gender">⁦M⁩ یا ⁦F⁩ لکھیں۔</string>
+    <string name="import_row_invalid">یہ یہاں نہیں لکھا جا سکتا۔</string>
+    <string name="import_row_language">⁦English⁩ یا ⁦Urdu⁩ لکھیں، یا خالی چھوڑ دیں۔</string>
+    <string name="import_row_number">نمبر دیکھ لیں۔ مثلاً ⁦03001234567⁩</string>
+    <string name="import_row_permission">⁦Yes⁩ یا ⁦No⁩ لکھیں، یا خالی چھوڑ دیں۔</string>
+    <string name="import_row_required">یہ خالی ہے۔</string>
+    <string name="import_row_reserved">یہ نمبر ایک ہٹائے گئے طالب علم کا تھا۔ دوبارہ استعمال نہیں ہو سکتا۔</string>
+    <string name="import_row_roll">پورا عدد لکھیں، 1 یا اس سے زیادہ۔</string>
+    <string name="import_row_roll_taken">اس سیکشن میں یہ رول نمبر کسی اور طالب علم کا ہے۔</string>
+    <string name="import_row_section">اس کلاس میں سیکشن %1$s نہیں ہے۔</string>
+    <string name="import_row_section_unnamed">اس کلاس میں اس نام کا سیکشن نہیں ہے۔</string>
+    <string name="import_row_stopped">ان والدین نے STOP لکھ کر بھیجا تھا۔ صرف وہی پیغام دوبارہ شروع کر سکتے ہیں۔ ⁦No⁩ لکھیں۔</string>
+    <string name="import_row_taken">یہ نمبر ایک اور طالب علم کا ہے، %1$s۔</string>
+    <string name="import_row_too_long">یہ بہت لمبا ہے۔</string>
+    <string name="import_row_twice">یہی طالب علم قطار %1$s میں بھی ہے۔</string>
+    <string name="import_row_twice_admission">یہی نمبر قطار %1$s میں بھی ہے۔</string>
+    <string name="import_row_twice_roll">یہی رول نمبر اسی سیکشن میں قطار %1$s میں بھی ہے۔</string>
+    <string name="import_short">ایکسل سے</string>
+    <string name="import_skip">رہنے دیں</string>
+    <string name="import_step_fill">فائل بھریں</string>
+    <string name="import_step_fill_text">ہر قطار میں ایک طالب علم۔ نئے طلبہ کا داخلہ نمبر خالی چھوڑ دیں۔</string>
+    <string name="import_step_permission">والدین سے پوچھیں</string>
+    <string name="import_step_permission_text">⁦WhatsApp Permission⁩ میں ⁦Yes⁩ صرف تب لکھیں جب والدین راضی ہوں۔ اس کے بغیر انہیں کچھ نہیں بھیجا جاتا۔</string>
+    <string name="import_step_sample">نمونے کی فائل لیں</string>
+    <string name="import_step_sample_button">نمونے کی فائل ڈاؤن لوڈ کریں</string>
+    <string name="import_step_sample_text">اس میں صحیح کالم اور آپ کے سکول کی کلاسیں ہیں۔</string>
+    <string name="import_step_send_text">کسی کو شامل کرنے سے پہلے آپ کو دکھایا جائے گا کہ اس میں کیا ہے۔</string>
+    <string name="import_students">طلبہ کی فہرست دیکھیں</string>
+    <string name="import_subtitle">ایک فائل میں 3,000 طلبہ تک</string>
+    <string name="import_title">ایکسل سے طلبہ شامل کریں</string>
+    <string name="import_to_fix">ٹھیک کرنے ہیں</string>
+    <string name="import_update">تفصیلات بدلیں</string>
+    <string name="import_update_hint">ان کی تفصیلات فائل کے مطابق بدل جائیں گی۔ خالی خانہ کچھ نہیں بدلتا۔</string>
+    <string name="import_wait_add">طلبہ شامل ہو رہے ہیں۔ اس میں ایک منٹ لگ سکتا ہے، اس صفحے پر رہیں۔</string>
+    <string name="import_wait_check">فائل دیکھی جا رہی ہے۔ ابھی کوئی شامل نہیں ہوا۔</string>
+    <plurals name="import_add">
+        <item quantity="one">%1$d طالب علم شامل کریں</item>
+        <item quantity="other">%1$d طلبہ شامل کریں</item>
+    </plurals>
+    <plurals name="import_fix">
+        <item quantity="one">%1$d قطار ایکسل میں ٹھیک کریں</item>
+        <item quantity="other">%1$d قطاریں ایکسل میں ٹھیک کریں</item>
+    </plurals>
+    <plurals name="import_rows">
+        <item quantity="one">%1$d قطار</item>
+        <item quantity="other">%1$d قطاریں</item>
+    </plurals>
+    <plurals name="import_update_count">
+        <item quantity="one">%1$d طالب علم کی تفصیلات بدلیں</item>
+        <item quantity="other">%1$d طلبہ کی تفصیلات بدلیں</item>
+    </plurals>
+    <string name="import_add_and_update">%1$d شامل کریں، %2$d کی تفصیلات بدلیں</string>
+</resources>
