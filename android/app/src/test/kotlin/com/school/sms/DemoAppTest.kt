@@ -6,7 +6,10 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -14,7 +17,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.testing.WorkManagerTestInitHelper
@@ -25,6 +30,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -38,6 +44,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowLooper
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -55,6 +62,7 @@ import java.util.Collections
 import java.util.Date
 import java.util.Enumeration
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
 import javax.crypto.KeyGenerator
 import javax.crypto.KeyGeneratorSpi
 import javax.crypto.SecretKey
@@ -98,7 +106,7 @@ class DemoAppTest {
                 "admin" -> {
                     compose.waitUntilAtLeastOneExists(hasText("classes marked", substring = true) or hasText("All classes are marked") or hasText("weekly holiday", substring = true), WAIT)
                     compose.onNodeWithContentDescription("Settings").performClick()
-                    compose.onNodeWithText("Sign out").performClick()
+                    compose.onNodeWithText("Sign out").performScrollTo().performClick()
                 }
                 else -> compose.onNodeWithText("Sign out").performClick()
             }
@@ -206,6 +214,170 @@ class DemoAppTest {
         }
     }
 
+    @Test fun `the admin sets up a class and a teacher, who can then sign in`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        signIn("admin", "Send reports")
+        compose.onNodeWithContentDescription("Settings").performClick()
+        see(hasText("School year", substring = true) and hasText("2026", substring = true) or hasText("Late after", substring = true))
+
+        compose.onNodeWithText("Classes and sections").performClick()
+        see(hasText("Class 5"))
+        compose.onNodeWithText("Add a class").performClick()
+        compose.onNode(hasText("Class name") and hasSetTextAction()).performTextInput("Class 9")
+        compose.onNodeWithText("Save").performClick()
+        see(hasContentDescription("Add a section to Class 9"))
+        compose.onNodeWithContentDescription("Add a section to Class 9").performScrollTo().performClick()
+        compose.onNodeWithText("Save").performClick() // B is filled in
+        compose.waitUntilDoesNotExist(hasText("Section name"), WAIT)
+        // The same name once more is refused, in words.
+        compose.onNodeWithText("Add a class").performClick()
+        compose.onNode(hasText("Class name") and hasSetTextAction()).performTextInput("Class 9")
+        compose.onNodeWithText("Save").performClick()
+        see(hasText("There is already a class with this name."))
+        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        compose.onNodeWithText("Subjects").performClick()
+        see(hasText("Class") and hasClickAction())
+        compose.onNodeWithText("Class").performClick()
+        compose.onNodeWithText("Class 9").performClick()
+        see(hasText("Tick what Class 9 studies."))
+        compose.onAllNodes(isToggleable())[0].performClick()
+        compose.onNodeWithText("Save subjects").performClick()
+        see(hasText("Saved"))
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        compose.onNodeWithText("Teachers").performClick()
+        see(hasText("Add a teacher"))
+        compose.onNodeWithText("Add a teacher").performClick()
+        see(hasText("Teacher's name"))
+        compose.onNode(hasText("Teacher's name") and hasSetTextAction()).performTextInput("Bilal Khan")
+        compose.onNode(hasText("Email for signing in") and hasSetTextAction()).performTextInput("bilal@demo.test")
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("a-first-password")
+        compose.onNodeWithText("Add teacher").performClick()
+        see(hasText("Give a class"))
+        compose.onNodeWithText("Give a class").performClick()
+        compose.onNodeWithText("Class\u00A09\u00A0B", substring = true).performClick()
+        compose.onNode(hasText("Give ", substring = true) and hasText("9", substring = true)).performClick()
+        compose.waitUntilDoesNotExist(hasText("Which subject?"), WAIT)
+        see(hasText("All subjects"))
+        compose.onNodeWithText("Set a new password").performScrollTo().performClick()
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("a-second-password")
+        compose.onNodeWithText("Save").performClick()
+        compose.waitUntilDoesNotExist(hasText("Password") and hasSetTextAction(), WAIT)
+        compose.onNodeWithContentDescription("Back").performClick()
+        see(hasText("Bilal Khan"))
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        see(hasText("Activity log"))
+        compose.onNodeWithText("Activity log").performScrollTo().performClick()
+        see(hasText("Gave a teacher a new password", substring = true))
+        see(hasText("Added a class", substring = true))
+        see(hasText("Bilal Khan", substring = true) and hasText("Class 9 B", substring = true))
+        compose.onNodeWithContentDescription("Back").performClick()
+        see(hasText("Sign out"))
+        compose.onNodeWithText("Sign out").performScrollTo().performClick()
+
+        signIn("bilal", "Enter marks", "a-second-password")
+        see(hasText("Class 9 B"))
+        compose.onNodeWithContentDescription("Sign out").performClick()
+
+        // A teacher is shown less of a student than the admin, and must still be able to open the page.
+        signIn("teacher", "Enter marks")
+        compose.onNodeWithText("My students").performScrollTo().performClick()
+        see(hasText("Bilal Ahmed", substring = true))
+        compose.onNodeWithText("Bilal Ahmed", substring = true).performClick()
+        see(hasText("****", substring = true))
+        for (hidden in listOf("Father's CNIC", "Edit student", "QR card")) compose.onNodeWithText(hidden).assertDoesNotExist()
+    }
+
+    @Test fun `the admin adds a student, changes the number, replaces the card and removes the student`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
+        fun back() = compose.onNodeWithContentDescription("Back").performClick()
+        signIn("admin", "Send reports")
+        compose.onNodeWithText("Students").performClick()
+        see(hasText("Ali Raza"))
+        compose.onNode(hasText("Name or admission number") and hasSetTextAction()).performTextInput("ayesha")
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS) // the search waits until the typing stops
+        compose.waitUntilDoesNotExist(hasText("Ali Raza"), WAIT)
+        see(hasText("Ayesha Noor"))
+        compose.onNodeWithContentDescription("Clear").performClick()
+
+        compose.onNodeWithText("Add student").performClick()
+        see(hasText("Student name"))
+        type("Student name", "Hiba Khan")
+        compose.onNodeWithText("Girl").performClick()
+        type("Date of birth", "12042015")
+        compose.onNodeWithText("Choose a class").performScrollTo().performClick()
+        compose.onNodeWithText("Class\u00A05\u00A0A", substring = true).performClick()
+        type("Father's name", "Imran Khan")
+        type("Father's CNIC", "3520299999991")
+        type("Address", "Multan")
+        type("WhatsApp number", "0300 7654321")
+        compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
+        compose.onNodeWithText("Save student").performClick()
+        compose.waitUntilDoesNotExist(hasText("Save student"), WAIT)
+        see(hasText("Hiba Khan", substring = true))
+        compose.onNodeWithText("Hiba Khan", substring = true).performClick()
+        see(hasText("0300 7654321", substring = true))
+        see(hasText("Yes, ", substring = true))
+
+        compose.onNodeWithText("Edit student").performClick()
+        see(hasText("WhatsApp number"))
+        compose.onNode(hasText("WhatsApp number") and hasSetTextAction()).performScrollTo().performTextReplacement("0300 7654322")
+        compose.onNodeWithText("Save changes").performClick()
+        see(hasText("0300 7654322", substring = true))
+        see(hasText("Not yet, so nothing is sent")) // another number has not agreed
+
+        compose.onNodeWithText("QR card").performClick()
+        see(hasText("Print this card"))
+        val id = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Hiba", adminToken))!!.groupValues[1]
+        fun version() = Regex("\"qr_version\":(\\d+)").find(call("/students/$id/qr", adminToken))!!.groupValues[1]
+        assertEquals("1", version())
+        compose.onNodeWithText("Make a new card").performClick()
+        compose.onAllNodesWithText("Make a new card").onLast().performClick()
+        compose.waitUntilDoesNotExist(hasText("Make a new card?"), WAIT)
+        assertEquals("2", version())
+        back()
+
+        see(hasText("Edit student"))
+        compose.onNodeWithText("Edit student").performClick()
+        see(hasText("Remove this student"))
+        compose.onNodeWithText("Remove this student").performScrollTo().performClick()
+        compose.onAllNodesWithText("Remove this student").onLast().performClick()
+        see(hasText("Ali Raza")) // the list again
+        compose.waitUntilDoesNotExist(hasText("Hiba Khan"), WAIT)
+        assertTrue("\"total\":0" in call("/students?q=Hiba", adminToken))
+    }
+
+    /** The demo server has weeks of attendance; the numbers on the screen are its own. */
+    @Test fun `the reports show what the server counted`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        signIn("teacher", "Enter marks")
+        compose.onNodeWithText("Reports").performClick()
+        see(hasText("Not marked") or hasText("5\u00A0A", substring = true) or hasText("weekly holiday", substring = true))
+        compose.onNodeWithText("Month").performClick()
+        compose.onNodeWithContentDescription("Month before").performClick() // the last full weeks may lie in it
+        compose.onNodeWithContentDescription("Next month").performClick()
+        val month = SchoolTime.today().toString().take(7)
+        val ali = Regex("\"name\":\"Ali Raza\".*?\"absent\":(\\d+),\"late\":(\\d+),\"leave\":(\\d+)").find(call("/attendance/monthly?sectionId=$section&month=$month"))!!.groupValues
+        see(hasContentDescription("Absent ${ali[1]}, Late ${ali[2]}, Leave ${ali[3]}", substring = true) and hasContentDescription("Ali Raza", substring = true) or hasText("No attendance was saved in this month."))
+        compose.onNodeWithText("Student").performClick()
+        see(hasText("Choose a student"))
+        see(hasText("Hamza Khan"))
+        compose.onNodeWithText("Hamza Khan").performClick()
+        see(hasText("See the whole session"))
+        compose.onNodeWithText("See the whole session").performClick()
+        see(hasText("This session so far"))
+        val id = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Hamza"))!!.groupValues[1]
+        val absent = Regex("\"absent\":(\\d+)").find(call("/attendance/student/$id"))!!.groupValues[1]
+        see(hasText("Absent") and hasText(absent)) // read together
+    }
+
     private var cable: Cable? = null
     @After fun unplug() { cable?.cut() }
 
@@ -215,10 +387,10 @@ class DemoAppTest {
         throw AssertionError("Not on the screen: ${what.description}\n" + compose.onAllNodes(isRoot()).printToString(Int.MAX_VALUE), e)
     }
 
-    private fun signIn(who: String, landing: String) {
+    private fun signIn(who: String, landing: String, password: String = "demo-password") {
         see(hasText("Email") and hasSetTextAction())
         compose.onNode(hasText("Email") and hasSetTextAction()).performTextInput("$who@demo.test")
-        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("demo-password")
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput(password)
         compose.onNodeWithText("Sign in").performClick()
         see(hasText(landing))
     }

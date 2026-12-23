@@ -2,7 +2,7 @@ import { IsISO8601, IsOptional, IsString, IsUUID, MaxLength } from 'class-valida
 import { PaginationQuery } from '../common/http/pagination';
 
 export class AuditLogQuery extends PaginationQuery {
-  @IsOptional() @IsString() @MaxLength(100) entity?: string;
+  @IsOptional() @IsString() @MaxLength(300) entity?: string; // one, or several with commas
   @IsOptional() @IsUUID() actor?: string;
   @IsOptional() @IsISO8601({ strict: true }) from?: string;
   @IsOptional() @IsISO8601({ strict: true }) to?: string;

@@ -11,13 +11,22 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
+import com.school.sms.core.ui.R
 import com.school.sms.core.ui.theme.Spacing
 
 /** Text field that shows [error] inline under the field (and marks the field as invalid). */
@@ -34,7 +43,10 @@ fun SchoolTextField(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    /** For numbers, email addresses and the like: in Urdu "0300 1234567" would otherwise be shown as "1234567 0300". */
+    leftToRight: Boolean = false,
 ) {
+    val end = LocalLayoutDirection.current == LayoutDirection.Rtl
     val message = error ?: helperText
     OutlinedTextField(
         value = value,
@@ -43,6 +55,7 @@ fun SchoolTextField(
         label = { Text(label) },
         enabled = enabled,
         singleLine = singleLine,
+        textStyle = LocalTextStyle.current.run { if (leftToRight) copy(textDirection = TextDirection.Ltr, textAlign = if (end) TextAlign.Right else TextAlign.Left) else this },
         isError = error != null,
         supportingText = if (message != null) {
             { Text(message) }
@@ -56,13 +69,13 @@ fun SchoolTextField(
     )
 }
 
-/** Rounded search field with a clear button; typing is reported through [onQueryChange]. */
+/** Search field with a clear button; typing is reported through [onQueryChange]. */
 @Composable
 fun SchoolSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    placeholder: String = "Search by name or admission number",
+    placeholder: String,
 ) {
     OutlinedTextField(
         value = query,
@@ -74,14 +87,15 @@ fun SchoolSearchBar(
         trailingIcon = if (query.isNotEmpty()) {
             {
                 IconButton(onClick = { onQueryChange("") }) {
-                    Icon(Icons.Default.Close, contentDescription = "Clear search")
+                    Icon(Icons.Default.Close, contentDescription = stringResource(R.string.ui_clear))
                 }
             }
         } else {
             null
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
-        shape = MaterialTheme.shapes.extraLarge,
+        colors = OutlinedTextFieldDefaults.colors(focusedContainerColor = Color.White, unfocusedContainerColor = Color.White),
+        shape = MaterialTheme.shapes.small,
     )
 }
 
@@ -102,8 +116,8 @@ private fun TextFieldPreview() {
 private fun SearchBarPreview() {
     PreviewHost {
         Column(Modifier.padding(Spacing.md), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
-            SchoolSearchBar(query = "", onQueryChange = {})
-            SchoolSearchBar(query = "Aisha", onQueryChange = {})
+            SchoolSearchBar(query = "", onQueryChange = {}, placeholder = "Name or admission number")
+            SchoolSearchBar(query = "Aisha", onQueryChange = {}, placeholder = "Name or admission number")
         }
     }
 }

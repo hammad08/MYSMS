@@ -16,7 +16,6 @@
     <string name="att_date">تاریخ</string>
     <string name="att_pick_date">تاریخ چنیں</string>
     <string name="att_open">%1$s کھولیں</string>
-    <string name="att_ok">ٹھیک ہے</string>
     <string name="att_ask_title">جانے سے پہلے محفوظ کریں؟</string>
     <string name="att_ask_text">%1$s کی حاضری ابھی محفوظ نہیں ہوئی۔</string>
     <string name="att_save_and_leave">محفوظ کر کے جائیں</string>
@@ -65,6 +64,7 @@
     <string name="why_moved">طالب علم اب اس کلاس میں نہیں۔</string>
     <string name="why_other">اسکول کا سرور یہ اندراج استعمال نہیں کر سکا۔ دوبارہ نشان لگائیں۔</string>
     <string name="att_hint_scanned">جس کا کارڈ سکین نہیں ہوا وہ غیر حاضر ہے۔ دیکھ کر محفوظ کریں۔</string>
+    <string name="att_hint_taken">حاضری لگ چکی ہے۔ آپ اب بھی تبدیلی کر سکتے ہیں۔</string>
     <string name="att_scan">کارڈ سکین کریں</string>
     <string name="scan_title">کارڈ سکین کریں</string>
     <string name="scan_count">%2$d میں سے %1$d</string>
@@ -110,4 +110,46 @@
     <string name="scan_hint">کارڈ کو فریم کے اندر رکھیں۔</string>
     <string name="att_day_passed">یہ نشان %1$s کے ہیں، آج کے نہیں۔ پہلے انہیں محفوظ کریں۔</string>
     <string name="att_joined_later">بعد میں کلاس میں آیا</string>
+    <string name="rep_title">حاضری کی رپورٹیں</string>
+    <string name="rep_day">دن</string>
+    <string name="rep_month">مہینہ</string>
+    <string name="rep_student">طالب علم</string>
+    <string name="rep_day_before">پچھلا دن</string>
+    <string name="rep_day_after">اگلا دن</string>
+    <string name="rep_month_before">پچھلا مہینہ</string>
+    <string name="rep_month_after">اگلا مہینہ</string>
+    <string name="rep_session">اس تعلیمی سال میں اب تک</string>
+    <string name="rep_whole_session">پورا تعلیمی سال دیکھیں</string>
+    <string name="rep_choose_class">مہینے کی رپورٹ کے لیے کلاس چنیں۔</string>
+    <string name="rep_choose_student">حاضری دیکھنے کے لیے طالب علم چنیں۔</string>
+    <string name="rep_choose">طالب علم چنیں</string>
+    <string name="rep_day_off">یہ ہفتہ وار چھٹی کا دن ہے۔</string>
+    <string name="rep_no_classes">اس دن طلبہ والی کوئی کلاس نہیں ہے۔</string>
+    <string name="rep_separator">"، "</string>
+    <string name="rep_class">کلاس</string>
+    <string name="rep_total">کل</string>
+    <string name="rep_not_marked">حاضری نہیں لگی</string>
+    <string name="rep_letter_present">·</string>
+    <string name="rep_letter_absent">غ</string>
+    <string name="rep_letter_late">د</string>
+    <string name="rep_letter_leave">چ</string>
+    <string name="rep_month_empty">اس مہینے میں کوئی حاضری محفوظ نہیں ہوئی۔</string>
+    <string name="rep_name">نام</string>
+    <string name="rep_blank">خالی خانے کا مطلب ہے کہ اس دن طالب علم کا اندراج نہیں ہے۔</string>
+    <string name="rep_student_empty">اس عرصے میں اس طالب علم کی کوئی حاضری محفوظ نہیں ہے۔</string>
+    <string name="rep_attendance">حاضری</string>
+    <string name="rep_leave_free">چھٹی کے دن طالب علم کے خلاف شمار نہیں ہوتے۔</string>
+    <string name="rep_loading">لوڈ ہو رہا ہے…</string>
+    <string name="rep_all_present">سب حاضر تھے۔</string>
+    <string name="rep_file">ایکسل ٹیبل کے طور پر محفوظ کریں</string>
+    <string name="rep_file_saved">ٹیبل محفوظ ہو گیا۔</string>
+    <string name="rep_file_failed">ٹیبل محفوظ نہیں ہو سکا۔ کوئی اور فولڈر چنیں۔</string>
+    <plurals name="rep_left">
+        <item quantity="one">%1$d کلاس کی حاضری نہیں لگی: %2$s</item>
+        <item quantity="other">%1$d کلاسوں کی حاضری نہیں لگی: %2$s</item>
+    </plurals>
+    <plurals name="rep_unmarked">
+        <item quantity="one">%1$d طالب علم کا اس دن کا اندراج نہیں ہے۔</item>
+        <item quantity="other">%1$d طلبہ کا اس دن کا اندراج نہیں ہے۔</item>
+    </plurals>
 </resources>

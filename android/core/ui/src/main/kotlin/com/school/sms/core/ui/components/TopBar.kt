@@ -2,6 +2,10 @@ package com.school.sms.core.ui.components
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,8 +52,13 @@ fun SchoolTopAppBar(
             }
         },
         actions = actions,
-        // Nastaliq letters need far more height; two lines of them do not fit the usual bar.
-        expandedHeight = if (subtitle != null && LocalConfiguration.current.locales[0].language == "ur") 100.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+        // Two lines need more height with large letters, and Nastaliq letters need far more than Latin ones.
+        expandedHeight = LocalConfiguration.current.run {
+            if (subtitle == null) TopAppBarDefaults.TopAppBarExpandedHeight
+            else (if (locales[0].language == "ur") 100.dp else TopAppBarDefaults.TopAppBarExpandedHeight) * fontScale.coerceAtLeast(1f)
+        },
+        // On a phone on its side, the camera hole must not cover the back arrow.
+        windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.primary,
             titleContentColor = MaterialTheme.colorScheme.onPrimary,

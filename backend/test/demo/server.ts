@@ -7,6 +7,7 @@ import { writeFileSync } from 'fs';
 import { randomUUID } from 'crypto';
 import { signTestToken } from '../../src/auth/testing/tokens';
 import { createApiTestApp } from '../../src/common/testing/test-app';
+import { schoolDate } from '../../src/attendance/dates';
 import { SchoolsService } from '../../src/schools/schools.service';
 import { OutboxWorker } from '../../src/whatsapp/outbox.worker';
 import { FakeMeta } from '../fake-meta';
@@ -17,7 +18,7 @@ const CHILDREN = ['Ali Raza', 'Ayesha Noor', 'Bilal Ahmed', 'Fatima Tariq', 'Ham
 async function main() {
   const meta = await FakeMeta.start();
   process.env.WHATSAPP_GRAPH_BASE_URL = meta.url;
-  const t = await createApiTestApp(Number(process.env.DEMO_DB_PORT ?? 54790), { env: { THROTTLE_DEFAULT_LIMIT: '100000' } });
+  const t = await createApiTestApp(Number(process.env.DEMO_DB_PORT ?? 54790), { env: { THROTTLE_DEFAULT_LIMIT: '100000', THROTTLE_LOGIN_IP_LIMIT: '1000', THROTTLE_LOGIN_ACCOUNT_LIMIT: '1000' } });
   await t.app.listen(PORT, process.env.HOST ?? '0.0.0.0');
   const call = async (token: string | null, method: string, path: string, body?: object) => {
     const r = await fetch(`http://127.0.0.1:${PORT}/api/v1${path}`, { method, headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
@@ -45,11 +46,23 @@ async function main() {
     for (const [i, s] of subjects.entries()) { const cs = await post('/class-subjects', { class_id: cls.id, subject_id: s.id, display_order: i + 1 }); for (const term_no of [1, 2, 3]) items.push({ class_subject_id: cs.id, term_no, max_marks: '100' }); }
     await call(admin, 'PUT', '/exams/max-marks', { items });
   }
+  const students: string[] = [];
   for (const [i, name] of CHILDREN.entries()) {
-    await post('/students', {
+    const student = await post('/students', {
       name, gender: ['Ayesha Noor', 'Fatima Tariq', 'Hira Aslam', 'Maryam Iqbal', 'Sana Javed'].includes(name) ? 'F' : 'M', date_of_birth: '2015-05-01', section_id: sections[i < 7 ? 2 : 0], roll_no: i + 1,
       father_name: `Father of ${name.split(' ')[0]}`, father_cnic: `35202-${1000000 + i}-1`, whatsapp_number: `+92300${5550000 + i}`, whatsapp_opt_in: i !== 3, preferred_language: i % 4 === 1 ? 'ur' : 'en', address: 'Demo Street, Lahore',
     });
+    students.push(student.id);
+  }
+  // Attendance of the last weeks, so that the reports have something to show. Today is left to whoever tries the app.
+  const today = schoolDate(new Date());
+  for (let back = 40; back > 0; back--) {
+    const day = new Date(Date.parse(today) - back * 86_400_000), date = day.toISOString().slice(0, 10);
+    if (day.getUTCDay() === 0 || date < session.start_date) continue;
+    for (const [section, from, to] of [[sections[2], 0, 7], [sections[0], 7, CHILDREN.length]] as const) {
+      const status = (i: number) => (({ 0: 'absent', 5: 'late', 11: 'leave' }) as Record<number, string>)[(i * 7 + back * 3) % 23] ?? 'present';
+      await post('/attendance/manual', { section_id: section, date, entries: students.slice(from, to).map((id, k) => ({ student_id: id, status: status(from + k) })) });
+    }
   }
   const teacher = await post('/teachers', { name: 'Demo Teacher', email: 'teacher@demo.test', temporary_password: PASSWORD, can_send: true });
   await post('/teacher-assignments', { user_id: teacher.id, section_id: sections[2] });

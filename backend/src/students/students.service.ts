@@ -110,6 +110,7 @@ export class StudentsService {
       const { section, year } = await this.resolveSection(db, dto.section_id, dto.session_id);
       const hash = this.hash.cnicHash(dto.father_cnic);
       if (!hash) throw fieldErr('father_cnic', 'invalid_cnic', 'father_cnic must be 13 digits');
+      await this.assertNewStudent(db, dto.name, dob, hash);
       await this.assertRollFree(db, section.id, dto.roll_no, null);
 
       let admissionNo = dto.admission_no?.trim() || '';
@@ -268,6 +269,16 @@ export class StudentsService {
     const year = section.class.academicYear;
     if (sessionId && sessionId !== year.id) throw fieldErr('session_id', 'mismatch', 'The section belongs to a different academic session');
     return { section, year };
+  }
+
+  /**
+   * The same name, birth date and father's CNIC is the same child: added twice by two people, or sent again after the first answer
+   * got lost. Both would get every message. The lock makes two requests at the same moment wait for each other.
+   */
+  private async assertNewStudent(db: Tx, name: string, dateOfBirth: Date, fatherCnicHash: string) {
+    await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${fatherCnicHash}, 0))`;
+    const same = await db.student.findFirst({ where: { name: { equals: name, mode: 'insensitive' }, dateOfBirth, fatherCnicHash, deletedAt: null }, select: { admissionNo: true } });
+    if (same) throw new ApiError(409, 'duplicate', `This student is already in the list, with admission number ${same.admissionNo}`, [{ field: 'name', code: 'student_exists', message: 'Same name, date of birth and father' }]);
   }
 
   private async assertRollFree(db: Tx, sectionId: string, rollNo: number | undefined | null, ownEnrollmentId: string | null) {

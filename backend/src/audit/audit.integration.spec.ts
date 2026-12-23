@@ -68,6 +68,11 @@ describe('audit trail (PGlite)', () => {
       await request(env.t.http).post('/api/v1/probe-audit/log').set('Authorization', await bearer('teacher', env.A)).send({ action: 'a.teacher', details: {} });
     });
 
+    it('filters by one kind of thing or by several', async () => {
+      const total = async (entity: string) => (await get('admin', env.B, `?entity=${entity}`)).body.pagination.total;
+      expect(await total('probe')).toBe(5); expect(await total('staff,probe')).toBe(5); expect(await total('staff,student')).toBe(0);
+    });
+
     it('an admin sees only their own school, newest first, with the contract fields', async () => {
       const r = await get('admin', env.A);
       expect(r.status).toBe(200);

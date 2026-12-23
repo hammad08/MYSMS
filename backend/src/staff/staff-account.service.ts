@@ -62,6 +62,13 @@ export class StaffAccountService {
     }
   }
 
+  async setPassword(userId: string, password: string): Promise<void> {
+    try { await this.admin.setPassword(userId, password); } catch (e) {
+      if (e instanceof SupabaseError && e.kind === 'conflict') throw ApiError.validation([{ field: 'temporary_password', code: 'weak', message: 'Choose a stronger password' }]);
+      throw this.mapError(e);
+    }
+  }
+
   mapError(e: unknown): unknown {
     if (e instanceof SupabaseError) {
       if (e.kind === 'conflict') return ApiError.conflict('An account with this email already exists');

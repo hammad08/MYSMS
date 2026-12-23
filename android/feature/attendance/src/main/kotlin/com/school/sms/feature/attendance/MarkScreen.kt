@@ -4,9 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -15,17 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +39,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -52,17 +51,19 @@ import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.EmptyState
 import com.school.sms.core.ui.components.HeaderButton
+import com.school.sms.core.ui.components.PickDate
+import com.school.sms.core.ui.components.PanelTitle
+import com.school.sms.core.ui.components.ChoiceButton
 import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.components.SecondaryButton
+import com.school.sms.core.ui.components.besideCutout
 import com.school.sms.core.ui.components.marginLine
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.theme.RegisterColors
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneOffset
 
 internal class StatusLook(val label: Int, val color: Color, val ground: Color)
 
@@ -112,24 +113,27 @@ fun MarkScreen(
             },
         )
         when {
-            state.rows.isNotEmpty() -> {
-                Row(
-                    Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    val scanned = state.rows.any { it.child.known?.status == AttendanceStatus.PRESENT || it.child.waiting?.token != null } && state.rows.any { it.open }
-                    Text(
-                        if (state.dayPassed) stringResource(R.string.att_day_passed, SchoolTime.shortDate(state.date, locale))
-                        else stringResource(if (state.dayOff) R.string.att_day_off else if (scanned) R.string.att_hint_scanned else R.string.att_hint),
-                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                    )
-                    if (state.canScan && !state.dayOff) SecondaryButton(stringResource(R.string.att_scan), { onScan(true) }, enabled = !state.busy)
+            state.rows.isNotEmpty() -> BoxWithConstraints(Modifier.weight(1f)) {
+                val save = { afterReason = {}; onSave(null) {} }
+                if (maxWidth > maxHeight * WIDE) Row(Modifier.besideCutout()) {
+                    Children(state, onMark, Modifier.weight(1f).fillMaxHeight())
+                    VerticalDivider(color = RegisterColors.Rule)
+                    // Large letters: this scrolls, totals first, and the button always stays.
+                    Column(Modifier.width(280.dp).fillMaxHeight()) {
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            Totals(state, perLine = 2, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                            Hint(state, onScan)
+                        }
+                        Save(state, save)
+                    }
+                } else Column {
+                    Hint(state, onScan)
+                    HorizontalDivider(color = RegisterColors.Rule)
+                    Children(state, onMark, Modifier.weight(1f))
+                    HorizontalDivider(color = RegisterColors.Rule)
+                    Totals(state, perLine = 4, Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp))
+                    Save(state, save)
                 }
-                HorizontalDivider(color = RegisterColors.Rule)
-                LazyColumn(Modifier.weight(1f).marginLine(47.dp)) {
-                    items(state.rows, key = { it.child.studentId }) { ChildRow(it, !state.dayOff, onMark) }
-                }
-                Footer(state) { afterReason = {}; onSave(null) {} }
             }
             state.loading -> LoadingState(Modifier.weight(1f))
             state.empty != null -> EmptyState(stringResource(R.string.att_title), messageText(state.empty), Modifier.weight(1f))
@@ -148,6 +152,35 @@ fun MarkScreen(
     }
     if (state.askReasonFor > 0) ReasonPanel(state.askReasonFor, { onSave(it, afterReason) }, onCancelReason)
 }
+
+/** How much wider than high the space below the header must be for the totals to stand beside the list: a phone on its side. */
+private const val WIDE = 1.2f
+
+@Composable
+private fun Hint(state: MarkUiState, onScan: (Boolean) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    Row(
+        Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val text = when {
+            state.dayPassed -> stringResource(R.string.att_day_passed, SchoolTime.shortDate(state.date, locale))
+            state.dayOff -> stringResource(R.string.att_day_off)
+            // Nobody marked them, and still they are shown as absent: because cards were scanned.
+            state.rows.any { it.open && it.choice == AttendanceStatus.ABSENT } -> stringResource(R.string.att_hint_scanned)
+            state.taken -> stringResource(R.string.att_hint_taken)
+            else -> stringResource(R.string.att_hint)
+        }
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        if (state.canScan && !state.dayOff) SecondaryButton(stringResource(R.string.att_scan), { onScan(true) }, enabled = !state.busy)
+    }
+}
+
+@Composable
+private fun Children(state: MarkUiState, onMark: (String, AttendanceStatus) -> Unit, modifier: Modifier) =
+    LazyColumn(modifier.marginLine(47.dp)) {
+        items(state.rows, key = { it.child.studentId }) { ChildRow(it, !state.dayOff, onMark) }
+    }
 
 @Composable
 private fun ChildRow(row: MarkRow, enabled: Boolean, onMark: (String, AttendanceStatus) -> Unit) {
@@ -181,12 +214,10 @@ private fun ChildRow(row: MarkRow, enabled: Boolean, onMark: (String, Attendance
 }
 
 @Composable
-private fun Footer(state: MarkUiState, onSave: () -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
-    HorizontalDivider(color = RegisterColors.Rule)
-    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun Totals(state: MarkUiState, perLine: Int, modifier: Modifier) = Column(modifier.fillMaxWidth()) {
+    AttendanceStatus.entries.chunked(perLine).forEach { line ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            AttendanceStatus.entries.forEach { status ->
+            line.forEach { status ->
                 val look = look(status)
                 Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(state.rows.count { it.choice == status && !it.joinedLater }.toString(), Modifier.alignByBaseline(), color = look.color, style = MaterialTheme.typography.headlineMedium)
@@ -194,6 +225,13 @@ private fun Footer(state: MarkUiState, onSave: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun Save(state: MarkUiState, onSave: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val saved = state.save !is SaveState.NotSaved
         val text = when (val s = state.save) {
             SaveState.NotSaved -> stringResource(state.message ?: R.string.att_not_saved)
@@ -210,9 +248,6 @@ private fun Footer(state: MarkUiState, onSave: () -> Unit) {
         PrimaryButton(stringResource(if (saved) R.string.att_saved else R.string.att_save), onSave, Modifier.fillMaxWidth(), enabled = !saved && !state.dayOff, loading = state.busy)
     }
 }
-
-@Composable
-private fun PanelTitle(text: String, modifier: Modifier = Modifier) = Text(text, modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
 
 @Composable
 private fun AskPanel(section: String, onSave: () -> Unit, onLeave: () -> Unit, onStay: () -> Unit) = BottomPanel(onStay) {
@@ -240,17 +275,6 @@ private fun ReasonPanel(count: Int, onSave: (String) -> Unit, onCancel: () -> Un
 }
 
 @Composable
-private fun Choice(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) = Surface(
-    onClick, modifier.heightIn(min = 52.dp).semantics { selected = on },
-    shape = MaterialTheme.shapes.small,
-    color = if (on) RegisterColors.Blue else Color.White,
-    contentColor = if (on) Color.White else RegisterColors.Ink,
-    border = BorderStroke(1.5.dp, if (on) RegisterColors.Blue else RegisterColors.ControlBorder),
-) {
-    Row(Modifier.padding(horizontal = 6.dp), Arrangement.Center, Alignment.CenterVertically) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall) }
-}
-
-@Composable
 private fun ChoosePanel(state: MarkUiState, onOpen: (SectionRow, LocalDate) -> Unit, onClose: () -> Unit) = BottomPanel(onClose) {
     val locale = LocalConfiguration.current.locales[0]
     var section by remember { mutableStateOf(state.section) }
@@ -262,36 +286,16 @@ private fun ChoosePanel(state: MarkUiState, onOpen: (SectionRow, LocalDate) -> U
     }
     state.sections.chunked(3).forEach { line ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            line.forEach { s -> Choice(s.label, s.sectionId == section?.sectionId, Modifier.weight(1f)) { section = s } }
+            line.forEach { s -> ChoiceButton(s.label, s.sectionId == section?.sectionId, Modifier.weight(1f)) { section = s } }
             repeat(3 - line.size) { Spacer(Modifier.weight(1f)) }
         }
     }
     Text(stringResource(R.string.att_date), style = MaterialTheme.typography.titleSmall)
     val recent = listOf(state.today.minusDays(1), state.today)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        recent.forEach { d -> Choice(SchoolTime.shortDate(d, locale), d == date, Modifier.weight(1f)) { date = d } }
-        Choice(if (date in recent) stringResource(R.string.att_pick_date) else SchoolTime.shortDate(date, locale), date !in recent, Modifier.weight(1f)) { picking = true }
+        recent.forEach { d -> ChoiceButton(SchoolTime.shortDate(d, locale), d == date, Modifier.weight(1f)) { date = d } }
+        ChoiceButton(if (date in recent) stringResource(R.string.att_pick_date) else SchoolTime.shortDate(date, locale), date !in recent, Modifier.weight(1f)) { picking = true }
     }
     PrimaryButton(section?.let { stringResource(R.string.att_open, it.label) } ?: stringResource(R.string.att_choose), { section?.let { onOpen(it, date) } }, Modifier.fillMaxWidth(), enabled = section != null)
-    if (picking) PickDate(date, state.today, { date = it; picking = false }) { picking = false }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun PickDate(date: LocalDate, today: LocalDate, onPick: (LocalDate) -> Unit, onClose: () -> Unit) {
-    fun millis(d: LocalDate) = d.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    val picker = rememberDatePickerState(
-        initialSelectedDateMillis = millis(date),
-        yearRange = today.year - 1..today.year,
-        selectableDates = object : SelectableDates {
-            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis <= millis(today)
-        },
-    )
-    DatePickerDialog(
-        onDismissRequest = onClose,
-        confirmButton = {
-            TextButton({ picker.selectedDateMillis?.let { onPick(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate()) } ?: onClose() }) { Text(stringResource(R.string.att_ok)) }
-        },
-        dismissButton = { TextButton(onClose) { Text(stringResource(R.string.att_close)) } },
-    ) { DatePicker(picker) }
+    if (picking) PickDate(date, state.today.year - 1..state.today.year, { it <= state.today }, { date = it; picking = false }) { picking = false }
 }

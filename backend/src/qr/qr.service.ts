@@ -110,13 +110,15 @@ export class QrService {
   }
 
   /** Data for a section's sheet of cards, in roll order. */
-  sectionCards(sectionId: string) {
+  /** Of the whole section, or of one of its students. */
+  sectionCards(sectionId: string, studentId?: string) {
     return this.tx.run(async (db) => {
       const sec = await db.section.findFirst({ where: { id: sectionId, deletedAt: null }, include: { class: true } });
       if (!sec) throw ApiError.notFound('Section not found');
       await this.scope.assertSection(sectionId);
       const school = await db.school.findFirst({ where: { id: this.schoolId }, include: { settings: { select: { defaultLanguage: true } } } });
-      const rows = await db.enrollment.findMany({ where: { sectionId, deletedAt: null, student: { deletedAt: null } }, include: { student: true } });
+      const rows = await db.enrollment.findMany({ where: { sectionId, ...(studentId ? { studentId } : {}), deletedAt: null, student: { deletedAt: null } }, include: { student: true } });
+      if (studentId && !rows.length) throw ApiError.notFound('Student not found in this section');
       rows.sort((a, b) => (a.rollNo ?? Infinity) - (b.rollNo ?? Infinity) || a.student.name.localeCompare(b.student.name));
       const sign = await this.signer(db);
       return {

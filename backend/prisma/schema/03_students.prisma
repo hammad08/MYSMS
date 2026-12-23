@@ -75,6 +75,16 @@ model Guardian {
   @@map("guardians")
 }
 
+/// Numbers whose owner replied STOP. Kept per number, so it outlives the guardian row.
+model WhatsappStop {
+  schoolId       String   @map("school_id") @db.Uuid
+  whatsappNumber String   @map("whatsapp_number")
+  stoppedAt      DateTime @default(now()) @map("stopped_at") @db.Timestamptz(6)
+
+  @@id([schoolId, whatsappNumber])
+  @@map("whatsapp_stops")
+}
+
 model AdmissionCounter {
   schoolId  String   @map("school_id") @db.Uuid
   year      Int

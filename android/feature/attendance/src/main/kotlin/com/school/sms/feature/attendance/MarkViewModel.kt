@@ -59,6 +59,8 @@ data class MarkUiState(
     val lastScan: ScanAnswer? = null,
     /** The screen stayed open past midnight with marks that are not saved: they belong to [date], not to today. */
     val dayPassed: Boolean = false,
+    /** Attendance of this day was taken already, on the server or on this phone. */
+    val taken: Boolean = false,
     /** Number of entries that the school already has and that would change; the reason is asked while this is above zero. */
     val askReasonFor: Int = 0,
     @StringRes val message: Int? = null,
@@ -207,7 +209,7 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
         val m = marks
         val rows = d.children.map { MarkRow(it, m[it.studentId] ?: proposed(it, d, scanned), open = it.known == null && (it.waiting == null || it.waiting!!.problem != null) && it.studentId !in m, joinedLater = it.studentId !in m && joinedLater(it, d)) }
         val save = saveState(rows, d)
-        _state.update { it.copy(rows = rows, touched = m.isNotEmpty() || (scanned && save == SaveState.NotSaved), save = save) }
+        _state.update { it.copy(rows = rows, taken = d.saved || d.saving != null, touched = m.isNotEmpty() || (scanned && save == SaveState.NotSaved), save = save) }
     }
 
     /** For the screen that opens with the camera. Only the first time: after going back to the list the camera stays off. */

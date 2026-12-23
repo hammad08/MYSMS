@@ -27,6 +27,8 @@ import com.school.sms.feature.attendance.GateScreen
 import com.school.sms.feature.attendance.GateViewModel
 import com.school.sms.feature.attendance.MarkScreen
 import com.school.sms.feature.attendance.MarkViewModel
+import com.school.sms.feature.attendance.ReportsRoute
+import com.school.sms.feature.attendance.ReportsViewModel
 import com.school.sms.feature.attendance.WaitingScreen
 import com.school.sms.feature.attendance.WaitingViewModel
 import com.school.sms.feature.auth.LoginScreen
@@ -34,6 +36,9 @@ import com.school.sms.feature.auth.LoginViewModel
 import com.school.sms.feature.home.HomeScreen
 import com.school.sms.feature.home.HomeViewModel
 import com.school.sms.feature.scanner.CameraScanner
+import com.school.sms.feature.settings.SettingsRoute
+import com.school.sms.feature.students.STUDENT_ID
+import com.school.sms.feature.students.StudentsRoute
 import com.school.sms.core.network.api.Role as ApiRole
 
 /** The role the screens are guarded for. The platform owner has no screens here and never gets past sign-in. */
@@ -82,7 +87,7 @@ fun AppNavHost(
         modifier = modifier,
     ) {
         RouteCatalog.all.forEach { route ->
-            composable(route.pattern) {
+            composable(route.pattern) { entry ->
                 if (RouteGuard.decide(currentRole, route) != GuardDecision.Allow) {
                     // Forbidden: draw nothing while the redirect effect runs.
                     Box(Modifier)
@@ -116,11 +121,23 @@ fun AppNavHost(
                             }
                             WaitingScreen(state, model::settle, model::remove) { navController.popBackStack(route.pattern, inclusive = true) }
                         }
-                        else -> PlaceholderScreen(
-                            route = route,
-                            onBack = onBack,
-                            onSignOut = if (route == Route.SettingsHome) onSignOut else null,
-                        )
+                        Route.AttendanceReports -> {
+                            val model = hiltViewModel<ReportsViewModel>()
+                            val state by model.state.collectAsStateWithLifecycle()
+                            LifecycleResumeEffect(Unit) {
+                                model.refresh()
+                                onPauseOrDispose { }
+                            }
+                            ReportsRoute(model, state) { navController.popBackStack(route.pattern, inclusive = true) }
+                        }
+                        else -> {
+                            val back = { navController.popBackStack(route.pattern, inclusive = true); Unit }
+                            val shown = currentMe?.let {
+                                SettingsRoute(route, it, navController::navigate, back, onSignOut, onLanguage) ||
+                                    StudentsRoute(route, entry.arguments?.getString(STUDENT_ID), it, navController::navigate, { navController.popBackStack(Route.StudentList.pattern, inclusive = false) }, back)
+                            } == true
+                            if (!shown) PlaceholderScreen(route = route, onBack = onBack)
+                        }
                     }
                 }
             }

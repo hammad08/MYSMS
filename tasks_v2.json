@@ -388,9 +388,9 @@
    "est_hours": 8,
    "needs_emulator": true,
    "acceptance": "Matches UI spec; teachers see only allowed tiles",
-   "status": "blocked",
+   "status": "review",
    "assignee": null,
-   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
+   "blocked_reason": null
   },
   {
    "id": "AN4",
@@ -405,9 +405,9 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "No CNIC for teachers; consent never pre-ticked",
-   "status": "blocked",
+   "status": "review",
    "assignee": null,
-   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
+   "blocked_reason": null
   },
   {
    "id": "AN5",
@@ -439,9 +439,9 @@
    "est_hours": 14,
    "needs_emulator": true,
    "acceptance": "Autosave needs network and says so; locked marks read-only",
-   "status": "blocked",
+   "status": "in_progress",
    "assignee": null,
-   "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
+   "blocked_reason": null
   },
   {
    "id": "AN7",

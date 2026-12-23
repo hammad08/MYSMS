@@ -22,6 +22,7 @@ const daily = async (date = '2026-12-22', section = A.sectionA) => (await as('ad
 beforeAll(async () => {
   env = await startEnv(PORT); A = env.A;
   fx = await seedExam(env.t.db, A, 5); fxB = await seedExam(env.t.db, env.B, 1);
+  await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
   env.t.app.get(AttendanceService).now = () => new Date(NOW);
 });
 afterAll(() => env?.close());
@@ -61,6 +62,9 @@ describe('QR cards', () => {
     expect(r.status).toBe(200); expect(r.headers['content-type']).toBe('application/pdf');
     expect((await as('teacher', 'get', `/sections/${A.sectionA}/qr-cards.pdf`)).status).toBe(403);
     expect((await as('admin', 'get', `/sections/${env.B.sectionA}/qr-cards.pdf`)).status).toBe(404);
+    const one = await as('admin', 'get', `/sections/${A.sectionA}/qr-cards.pdf?studentId=${kid(1).studentId}`);
+    expect(one.status).toBe(200); expect(one.body.length).toBeLessThan(r.body.length);
+    expect((await as('admin', 'get', `/sections/${A.sectionB}/qr-cards.pdf?studentId=${kid(1).studentId}`)).status).toBe(404);
   });
 });
 
@@ -116,9 +120,9 @@ describe('Save attendance', () => {
     const status = async (who: Who, q = '') => (await as(who, 'get', `/attendance/status${q}`)).body;
     await sync([item(0, { source: 'qr', token: await cardOf(kid(0).studentId) })]); // a scan alone does not save the day
     const none = await status('teacher');
-    expect(none).toEqual({ date: '2026-12-22', day_off: false, sections: [{ section_id: A.sectionA, class_name: expect.any(String), section_name: 'A', saved: false }] });
+    expect(none).toEqual({ date: '2026-12-22', day_off: false, sections: [{ section_id: A.sectionA, class_name: expect.any(String), section_name: 'A', saved: false, counts: null }] });
     await as('teacher', 'post', '/attendance/review/confirm', { section_id: A.sectionA, date: '2026-12-22', decisions: [] });
-    expect((await status('teacher')).sections).toEqual([{ ...none.sections[0], saved: true }]);
+    expect((await status('teacher')).sections).toEqual([{ ...none.sections[0], saved: true, counts: { present: 1, absent: 4, late: 0, leave: 0 } }]);
     expect((await status('admin')).sections.map((s: any) => s.section_id)).toEqual([A.sectionA]); // section B has no children
     expect((await status('admin', '?date=2026-12-20')).day_off).toBe(true);
     expect((await status('admin', '?date=2031-01-01')).sections).toEqual([]);
@@ -133,7 +137,12 @@ describe('Save attendance', () => {
     const rev = (await as('teacher', 'get', `/attendance/review?sectionId=${A.sectionA}&date=2026-12-22`)).body;
     expect(rev.saved).toBe(true); expect(rev.unscanned.map((u: any) => u.proposed_status)).toEqual(['absent', 'absent', 'absent', null]);
     expect((await as('teacher', 'post', '/attendance/review/confirm', { section_id: A.sectionA, date: '2026-12-22', decisions: [] })).body).toEqual({ saved: 3, duplicates: [], unmarked: 1 });
-    expect((await daily()).counts).toEqual({ present: 1, absent: 3, late: 0, leave: 0, unmarked: 1 });
+    // The child who joined on the 23rd is not missing on the 22nd.
+    expect((await daily()).counts).toEqual({ present: 1, absent: 3, late: 0, leave: 0, unmarked: 0 });
+    await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
+    expect((await daily()).counts.unmarked).toBe(1);
+    const log = (await as('admin', 'get', '/audit-logs?entity=attendance,attendance_day')).body.data;
+    expect(log.map((l: any) => l.action)).toContain('attendance.save');
   });
 
   it('manual save keeps earlier entries and reports a different status as a conflict', async () => {
@@ -236,7 +245,8 @@ describe('reports', () => {
     await scan(await cardOf(kid(0).studentId).then((t) => t), '2026-12-22T03:00:00Z'); // scanned, day not saved
     const m = (await as('teacher', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-12`)).body;
     expect(m.days_taken).toBe(4); expect(m.rows[1].unmarked).toBe(4); // saved days without an entry are shown, not hidden
-    expect(m.rows[0]).toEqual({ student_id: kid(0).studentId, name: 'Student 1', roll_no: 1, present: 1, absent: 1, late: 1, leave: 1, unmarked: 0, percentage: '66.67' });
+    expect(m.rows[0]).toEqual({ student_id: kid(0).studentId, name: 'Student 1', roll_no: 1, present: 1, absent: 1, late: 1, leave: 1, unmarked: 0, marks: ['present', 'late', 'absent', 'leave'], percentage: '66.67' });
+    expect(m.dates).toEqual(['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']); expect(m.rows[1].marks).toEqual([null, null, null, null]);
     expect(m.rows[1].percentage).toBeNull();
     await sql(`INSERT INTO attendance(school_id, enrollment_id, section_id, date, status, source, marked_at, marked_by) VALUES ($1,$2,$3,'2026-12-01','present','manual',now(),$4)`, [A.schoolId, kid(1).enrollmentId, A.sectionB, A.adminUserId]);
     expect((await as('teacher', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-12`)).body.rows[1].unmarked).toBe(3); // marked in section B that day, before moving here
@@ -244,8 +254,16 @@ describe('reports', () => {
     expect(s.body).toMatchObject({ days_taken: 5, present: 1, absent: 2, late: 1, leave: 1, percentage: '50.00' });
     const csv = await as('teacher', 'get', `/attendance/student/${kid(0).studentId}.csv?from=2026-12-01&to=2026-12-31`);
     expect(csv.headers['content-type']).toContain('text/csv'); expect(csv.text.trim().split('\r\n')).toHaveLength(5);
-    expect((await as('admin', 'get', `/attendance/monthly.csv?sectionId=${A.sectionA}&month=2026-12`)).text).toContain('1,Alpha-1,Student 1,2026-12,4,1,1,1,1,0,66.67');
+    expect((await as('admin', 'get', `/attendance/monthly.csv?sectionId=${A.sectionA}&month=2026-12`)).text).toContain('1,Alpha-1,Student 1,2026-12,4,1,1,1,1,0,66.67,Present,Late,Absent,Leave');
     expect((await as('admin', 'get', `/attendance/daily.csv?sectionId=${A.sectionA}&date=2026-12-02`)).text).toContain('1,Alpha-1,Student 1,2026-12-02,Late,Manual,');
+  });
+  it('an entry from before the child joined does not make up for a day missed since', async () => {
+    await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
+    const entry = (child: number, date: string) => item(child, { date, status: 'present', recorded_at: `${date}T03:00:00Z` });
+    await sync([entry(0, '2026-12-01'), entry(0, '2026-12-15'), entry(1, '2026-12-01')]);
+    await sql(`UPDATE enrollments SET created_at = '2026-12-10T05:00:00Z' WHERE id = $1`, [kid(1).enrollmentId]);
+    expect((await as('teacher', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-12`)).body.rows[1].unmarked).toBe(1);
+    await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
   });
   it('a teacher sees only their sections and a school only its own', async () => {
     expect((await as('teacher', 'get', `/attendance/daily?sectionId=${A.sectionB}&date=2026-12-22`)).status).toBe(403);
@@ -253,6 +271,6 @@ describe('reports', () => {
     expect((await as('admin', 'get', `/attendance/student/${fxB.students[0].studentId}`)).status).toBe(404);
     expect((await as('admin', 'get', `/attendance/daily?sectionId=${env.B.sectionA}&date=2026-12-22`)).status).toBe(404);
     expect((await as('gate', 'get', `/attendance/daily?sectionId=${A.sectionA}&date=2026-12-22`)).status).toBe(403);
-    expect((await as('admin', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-13`)).status).toBe(422);
+    expect((await as('teacher', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-13`)).status).toBe(422);
   });
 });

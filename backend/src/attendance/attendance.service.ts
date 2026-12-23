@@ -111,7 +111,7 @@ export class AttendanceService {
     await this.markSaved(db, [{ sectionId, date }]);
     const saved = placed.filter((p) => p.kind === 'accepted').length;
     const kept = placed.flatMap((p) => (p.kind === 'duplicate' || p.kind === 'conflict' ? [p.row] : []));
-    await this.audit.log('attendance.save', 'section', sectionId, { after: { date, saved, already_marked: kept.length } });
+    await this.audit.log('attendance.save', 'attendance_day', sectionId, { after: { date, saved, already_marked: kept.length } });
     const views = await entryViews(db, kept);
     // Children left without any entry. Reports cannot count them, so the app shows this number.
     const unmarked = roster.size - (await db.attendance.count({ where: { enrollmentId: { in: [...roster.values()] }, date: toDb(date) } }));
@@ -144,14 +144,17 @@ export class AttendanceService {
         }),
       ]);
       const sectionId = { in: all.map((s) => s.id) };
-      const [children, days] = await Promise.all([
+      const [children, days, entries] = await Promise.all([
         db.enrollment.groupBy({ by: ['sectionId'], where: { sectionId, deletedAt: null, student: { deletedAt: null } }, _count: true }),
         db.attendanceDay.findMany({ where: { sectionId, date: toDb(date) }, select: { sectionId: true } }),
+        db.attendance.groupBy({ by: ['sectionId', 'status'], where: { sectionId, date: toDb(date) }, _count: true }),
       ]);
-      const used = new Set(children.map((c) => c.sectionId)), saved = new Set(days.map((d) => d.sectionId));
+      const counts = new Map(days.map((d) => [d.sectionId, { present: 0, absent: 0, late: 0, leave: 0 }]));
+      for (const e of entries) { const c = counts.get(e.sectionId); if (c) c[e.status as Status] = e._count; }
+      const used = new Set(children.map((c) => c.sectionId));
       return {
         date, day_off: settings.weeklyOff.includes(toDb(date).getUTCDay()),
-        sections: all.filter((s) => used.has(s.id)).map((s) => ({ section_id: s.id, class_name: s.class.name, section_name: s.name, saved: saved.has(s.id) })),
+        sections: all.filter((s) => used.has(s.id)).map((s) => ({ section_id: s.id, class_name: s.class.name, section_name: s.name, saved: counts.has(s.id), counts: counts.get(s.id) ?? null })),
       };
     });
   }

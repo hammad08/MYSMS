@@ -17,9 +17,6 @@ object AppLanguage {
     /** The activity has to be recreated afterwards. */
     fun choose(context: Context, language: String) = prefs(context).edit().putString(FIELD, language).apply()
 
-    /** For attachBaseContext: texts, fonts and the direction of the layout all follow from this configuration. */
-    fun wrap(base: Context): Context {
-        val locale = Locale.forLanguageTag(current(base))
-        return base.createConfigurationContext(Configuration(base.resources.configuration).apply { setLocale(locale); setLayoutDirection(locale) })
-    }
+    /** Only what differs from the phone's own settings: texts, fonts and the direction of the layout all follow from this. */
+    fun configuration(context: Context) = Configuration().apply { setLocale(Locale.forLanguageTag(current(context))) }
 }

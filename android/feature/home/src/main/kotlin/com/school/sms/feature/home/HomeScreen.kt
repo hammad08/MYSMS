@@ -48,6 +48,7 @@ import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.HeaderButton
 import com.school.sms.core.ui.components.LanguageSwitch
 import com.school.sms.core.ui.components.RegisterMenuRow
+import com.school.sms.core.ui.components.besideCutout
 import com.school.sms.core.ui.components.marginLine
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.nav.Route
@@ -72,29 +73,42 @@ fun HomeScreen(
     val admin = me.role == Role.ADMIN
     // Small phone or large letters: the green panel gives its room to attendance.
     val compact = LocalConfiguration.current.run { screenHeightDp / fontScale } < 700
-    // The strip behind the clock and the battery stays blue, and nothing scrolls into it.
-    Column(Modifier.fillMaxSize().background(RegisterColors.Blue).statusBarsPadding().background(MaterialTheme.colorScheme.background)) {
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Column(Modifier.fillMaxWidth().background(RegisterColors.Blue).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                TopLine(me, date, admin, compact, onOpen, onSignOut, onLanguage)
-                AttendanceToday(today, onOpen, onRetry)
-                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HeaderButton({ onOpen(Route.Scanner) }, Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), filled = true) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (!compact) Icon(painterResource(UiR.drawable.ic_scan), contentDescription = null, Modifier.size(22.dp))
-                            Text(stringResource(R.string.home_scan), style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                    HeaderButton({ onOpen(Route.AttendanceTake) }, Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp)) {
-                        Text(stringResource(R.string.home_by_hand), style = MaterialTheme.typography.labelLarge)
+    val sideways = LocalConfiguration.current.run { screenWidthDp > screenHeightDp }
+    val top: @Composable () -> Unit = {
+        Column(Modifier.fillMaxWidth().background(RegisterColors.Blue).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            TopLine(me, date, admin, compact, onOpen, onSignOut, onLanguage)
+            AttendanceToday(today, onOpen, onRetry)
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                HeaderButton({ onOpen(Route.Scanner) }, Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp), filled = true) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!compact) Icon(painterResource(UiR.drawable.ic_scan), contentDescription = null, Modifier.size(22.dp))
+                        Text(stringResource(R.string.home_scan), style = MaterialTheme.typography.labelLarge)
                     }
                 }
+                HeaderButton({ onOpen(Route.AttendanceTake) }, Modifier.weight(1f).fillMaxHeight().heightIn(min = 52.dp)) {
+                    Text(stringResource(R.string.home_by_hand), style = MaterialTheme.typography.labelLarge)
+                }
             }
-            if (phone.waiting > 0) PhoneStrip(pluralStringResource(R.plurals.home_waiting, phone.waiting, phone.waiting), RegisterColors.LightBlue, RegisterColors.Ink) { onOpen(Route.AttendanceWaiting) }
-            if (phone.toCheck > 0) PhoneStrip(pluralStringResource(R.plurals.home_to_check, phone.toCheck, phone.toCheck), RegisterColors.LightAmber, RegisterColors.Amber) { onOpen(Route.AttendanceWaiting) }
-            Column(Modifier.marginLine(64.dp)) { if (admin) AdminRows(onOpen) else TeacherRows(me, onOpen) }
         }
-        if (admin) SendPanel { AdminSending(compact, onOpen) } else if ("diary.send_scoped" in me.permissions) SendPanel { TeacherSending(onOpen) }
+        if (phone.waiting > 0) PhoneStrip(pluralStringResource(R.plurals.home_waiting, phone.waiting, phone.waiting), RegisterColors.LightBlue, RegisterColors.Ink) { onOpen(Route.AttendanceWaiting) }
+        if (phone.toCheck > 0) PhoneStrip(pluralStringResource(R.plurals.home_to_check, phone.toCheck, phone.toCheck), RegisterColors.LightAmber, RegisterColors.Amber) { onOpen(Route.AttendanceWaiting) }
+    }
+    val rows: @Composable () -> Unit = { Column(Modifier.marginLine(64.dp)) { if (admin) AdminRows(onOpen) else TeacherRows(me, onOpen) } }
+    val send: @Composable () -> Unit = { if (admin) SendPanel { AdminSending(compact, onOpen) } else if ("diary.send_scoped" in me.permissions) SendPanel { TeacherSending(onOpen) } }
+    // The strip behind the clock and the battery stays blue, and nothing scrolls into it.
+    val page = Modifier.fillMaxSize().background(RegisterColors.Blue).statusBarsPadding()
+    if (sideways) Row(page.besideCutout()) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { top() }
+        Column(Modifier.weight(1f).fillMaxHeight().background(MaterialTheme.colorScheme.background)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { rows() }
+            send()
+        }
+    } else Column(page.background(MaterialTheme.colorScheme.background)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            top()
+            rows()
+        }
+        send()
     }
 }
 

@@ -243,6 +243,16 @@ it('lets the gate phone only scan and sync, and the platform owner into no schoo
   expect(await changed(before)).toEqual([]);
 });
 
+it('answers a teacher as openapi.yaml says too: they are shown less, and the app must be able to read it', async () => {
+  const wrong: string[] = [];
+  for (const [key, c] of Object.entries(CASES)) {
+    if (!key.startsWith('GET') || !c.roles.includes('teacher') || key === 'GET /auth/me') continue;
+    const r = await run('teacher', key), [method, path] = key.split(' ');
+    const seen = r.status < 300 ? contractProblems(method, path, r) : [`answers ${r.status}`]; if (seen.length) wrong.push(`${key}: ${seen.join('; ')}`);
+  }
+  expect(wrong).toEqual([]);
+});
+
 it('accepts the same requests from the right person, and answers as openapi.yaml says', async () => {
   const bad: string[] = [], contract: string[] = [], late = ['POST /class-subjects', 'POST /students']; // a new subject or child makes the results incomplete
   const keys = Object.keys(CASES).filter((k) => !late.includes(k)); keys.splice(keys.indexOf('POST /students/:id/qr/regenerate'), 0, ...late);

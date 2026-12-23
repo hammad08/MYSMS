@@ -86,6 +86,10 @@ export class HttpSupabaseAdminClient implements SupabaseAdminClient {
     const r = await call(this.f, `${this.base}/users/${encodeURIComponent(userId)}`, { method: 'PUT', headers: this.headers(), body: JSON.stringify({ ban_duration: duration }) });
     if (r.status !== 200) this.fail(r.status, what);
   }
+  async setPassword(userId: string, password: string): Promise<void> {
+    const r = await call(this.f, `${this.base}/users/${encodeURIComponent(userId)}`, { method: 'PUT', headers: this.headers(), body: JSON.stringify({ password }) });
+    if (r.status !== 200) this.fail(r.status, 'set password');
+  }
   disableUser(userId: string) { return this.ban(userId, '876000h', 'disable user'); }
   enableUser(userId: string) { return this.ban(userId, 'none', 'enable user'); }
 }

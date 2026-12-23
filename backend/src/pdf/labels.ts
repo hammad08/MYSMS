@@ -1,4 +1,5 @@
 import type { TermNo } from '../exams/errors';
+import { afterClass as cl } from '../common/class-name';
 import { isolate as i } from './text';
 
 export type PdfLang = 'en' | 'ur';
@@ -35,10 +36,10 @@ export const LABELS: Record<PdfLang, Labels> = {
     pass: 'PASS', fail: 'FAIL', absent: 'ABS', gradeLine: (g) => `Grade ${g}`,
     passNote: (m) => `Pass mark is ${m}% in every subject.`, bandNote: true, absentNote: (a) => `${a} means absent and counts as 0.`,
     teacher: 'Class teacher', principal: 'Principal',
-    sheetLine: (c, t, s) => `Class ${c}, ${t}, session ${s}.`, everyOutOf: (m) => `Every subject is out of ${m}.`,
+    sheetLine: (c, t, s) => `Class ${cl(c)}, ${t}, session ${s}.`, everyOutOf: (m) => `Every subject is out of ${m}.`,
     sheetFooter: (p, f) => `${p} passed, ${f} failed. Marks below the pass mark are in bold.`,
-    diaryLine: (s, d) => `Class ${s}, ${d}`, handIn: (d) => `Hand in ${d}`,
-    cardClass: (c, s) => `Class ${c}-${s}`, rollShort: 'Roll',
+    diaryLine: (s, d) => `Class ${cl(s)}, ${d}`, handIn: (d) => `Hand in ${d}`,
+    cardClass: (c, s) => `Class ${cl(c)}-${s}`, rollShort: 'Roll',
     page: (n, of) => `Page ${n} of ${of}`,
   },
   ur: {
@@ -51,10 +52,10 @@ export const LABELS: Record<PdfLang, Labels> = {
     pass: 'پاس', fail: 'فیل', absent: 'غیر حاضر', gradeLine: (g) => `گریڈ ${i(g)}`,
     passNote: (m) => `ہر مضمون میں پاس ہونے کے لیے ${m} فیصد نمبر ضروری ہیں۔`, bandNote: false, absentNote: () => 'غیر حاضری کے نمبر 0 شمار ہوتے ہیں۔',
     teacher: 'کلاس ٹیچر', principal: 'پرنسپل',
-    sheetLine: (c, t, s) => `جماعت ${i(c)}، ${t}، سیشن ${i(s)}۔`, everyOutOf: (m) => `ہر مضمون کے کل نمبر ${m} ہیں۔`,
+    sheetLine: (c, t, s) => `جماعت ${i(cl(c))}، ${t}، سیشن ${i(s)}۔`, everyOutOf: (m) => `ہر مضمون کے کل نمبر ${m} ہیں۔`,
     sheetFooter: (p, f) => `${p} پاس، ${f} فیل۔ پاس مارک سے کم نمبر موٹے لکھے گئے ہیں۔`,
-    diaryLine: (s, d) => `جماعت ${i(s)}، ${d}`, handIn: (d) => `جمع کروانے کی تاریخ: ${d}`,
-    cardClass: (c, s) => `جماعت ${i(`${c}-${s}`)}`, rollShort: 'رول نمبر',
+    diaryLine: (s, d) => `جماعت ${i(cl(s))}، ${d}`, handIn: (d) => `جمع کروانے کی تاریخ: ${d}`,
+    cardClass: (c, s) => `جماعت ${i(`${cl(c)}-${s}`)}`, rollShort: 'رول نمبر',
     page: (n, of) => `صفحہ ${n} از ${of}`,
   },
 };

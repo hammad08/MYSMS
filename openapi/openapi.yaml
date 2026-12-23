@@ -3406,6 +3406,13 @@ paths:
           type: string
           format: uuid
         description: Resource id
+      - name: studentId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+        description: Only the card of this student
       responses:
         '200':
           description: File
@@ -6642,6 +6649,7 @@ paths:
       - $ref: '#/components/parameters/PageSize'
       - name: entity
         in: query
+        description: One kind of thing, such as `student`, or several with commas.
         required: false
         schema:
           type: string
@@ -7358,6 +7366,11 @@ components:
           type: string
           format: password
           writeOnly: true
+          minLength: 10
+          maxLength: 72
+        can_send:
+          type: boolean
+          description: May send the diary and notices of their own sections. Results stay with the admin.
       additionalProperties: false
       required:
       - name
@@ -7373,6 +7386,16 @@ components:
           $ref: '#/components/schemas/Language'
         is_active:
           type: boolean
+        temporary_password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 10
+          maxLength: 72
+          description: A new password from the admin, for a teacher who forgot theirs.
+        can_send:
+          type: boolean
+          description: May send the diary and notices of their own sections. Results stay with the admin.
       additionalProperties: false
     AdmissionNumbering:
       type: object
@@ -7875,8 +7898,6 @@ components:
       - opted_out_by_stop
       - preferred_language
       - qr_version
-      - father_cnic_masked
-      - family_id
       - created_at
       - updated_at
       - opted_in_at
@@ -9515,6 +9536,12 @@ components:
           pattern: ^\d{4}-\d{2}$
         days_taken:
           type: integer
+        dates:
+          type: array
+          description: The saved days, in order.
+          items:
+            type: string
+            format: date
         rows:
           type: array
           items:
@@ -9540,6 +9567,13 @@ components:
               unmarked:
                 type: integer
                 description: Saved days since the child joined without an entry. Not in the percentage.
+              marks:
+                type: array
+                description: One for each of dates. Null where the child has no entry in this section.
+                items:
+                  oneOf:
+                  - $ref: '#/components/schemas/AttendanceStatus'
+                  - type: 'null'
               percentage:
                 oneOf:
                 - $ref: '#/components/schemas/Decimal'
@@ -9554,12 +9588,14 @@ components:
             - late
             - leave
             - unmarked
+            - marks
             - percentage
       additionalProperties: false
       required:
       - section_id
       - month
       - days_taken
+      - dates
       - rows
       description: percentage = (present+late)/(present+late+absent) over saved days; leave days are left out. Null when there is nothing to measure.
     StudentAttendanceReport:
@@ -11093,6 +11129,23 @@ components:
         display_order:
           type: integer
       additionalProperties: false
+    StatusCounts:
+      type: object
+      properties:
+        present:
+          type: integer
+        absent:
+          type: integer
+        late:
+          type: integer
+        leave:
+          type: integer
+      additionalProperties: false
+      required:
+      - present
+      - absent
+      - late
+      - leave
     SectionDayStatus:
       type: object
       required:
@@ -11100,6 +11153,7 @@ components:
       - class_name
       - section_name
       - saved
+      - counts
       properties:
         section_id:
           type: string
@@ -11110,3 +11164,8 @@ components:
           type: string
         saved:
           type: boolean
+        counts:
+          description: Entries by status. Null until Save attendance. A child without an entry is in none of them.
+          oneOf:
+          - $ref: '#/components/schemas/StatusCounts'
+          - type: 'null'
