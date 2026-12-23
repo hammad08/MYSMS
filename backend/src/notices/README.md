@@ -2,7 +2,7 @@
 
 Routes: `/notices`, see `openapi/ENDPOINTS.md`.
 
-- **Who may do what.** Any teacher may write a draft. Sending needs an admin, or a teacher with `can_send`, who can send only their own notices, to their own sections, to a class when they have all its sections, or to one of their students. The history of all sends is for admins.
+- **Who may do what.** Any teacher may write a draft. Sending needs an admin, or a teacher with `can_send_notices`, who can send only their own notices, to their own sections, to a class when they have all its sections, or to one of their students. The history of all sends is for admins.
 - **Audience:** all parents, a class, a section or one student, always in the current session.
 - **Two languages.** `translation` holds the same notice in the other language. Each parent gets the one they prefer; without a translation everyone gets the original.
 - **Text or PDF.** Text goes on one line (WhatsApp allows no line breaks in a value). Above 650 characters in either language the notice is sent as a PDF; `as_pdf` asks for that on a short one.

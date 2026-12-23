@@ -40,10 +40,10 @@ class RouteGuardTest {
     }
 
     @Test
-    fun teacherSeesEverythingButSendReportsAndSettings() {
+    fun teacherSeesEverythingButSettings() {
         assertEquals(RouteCatalog.homeTiles, RouteGuard.visible(Role.ADMIN, RouteCatalog.homeTiles))
-        assertEquals(RouteCatalog.homeTiles - Route.SendReportsWizard, RouteGuard.visible(Role.TEACHER, RouteCatalog.homeTiles))
-        listOf(Route.SettingsHome, Route.StudentAdd, Route.StudentImportCsv, Route.StudentQrCard, Route.SendReportsStatus)
+        assertEquals(RouteCatalog.homeTiles, RouteGuard.visible(Role.TEACHER, RouteCatalog.homeTiles))
+        listOf(Route.SettingsHome, Route.StudentAdd, Route.StudentImportCsv, Route.StudentQrCard)
             .forEach { assertFalse(it.pattern, RouteGuard.canOpen(Role.TEACHER, it)) }
     }
 

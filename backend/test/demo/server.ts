@@ -80,7 +80,7 @@ async function main() {
   };
   for (const term of [1, 2, 3]) await marks(sections[0], taught[0], term, 7, CHILDREN.length, () => false);
   await marks(sections[2], taught[1], 1, 0, 7, (child, subject) => subject === 2 && child > 1);
-  const teacher = await post('/teachers', { name: 'Demo Teacher', email: 'teacher@demo.test', temporary_password: PASSWORD, can_send: true });
+  const teacher = await post('/teachers', { name: 'Demo Teacher', email: 'teacher@demo.test', temporary_password: PASSWORD, can_send_results: true, can_send_diary: true, can_send_notices: true });
   await post('/teacher-assignments', { user_id: teacher.id, section_id: sections[2] });
 
   const worker = t.app.get(OutboxWorker);

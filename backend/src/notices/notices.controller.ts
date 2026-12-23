@@ -16,6 +16,6 @@ export class NoticesController {
   @Roles('admin') @Get('history') history(@Query() q: NoticeHistoryQuery) { return this.s.history(q); }
   @Get(':id') get(@Param('id', uuidParam()) id: string) { return this.s.get(id); }
   @Patch(':id') update(@Param('id', uuidParam()) id: string, @Body() b: NoticePatchDto) { return this.s.update(id, b); }
-  @RequireCanSend() @Post(':id/preview') @HttpCode(200) preview(@Param('id', uuidParam()) id: string, @Body() b: NoticePreviewDto) { return this.sending.preview(id, b); }
-  @RequireCanSend() @Post(':id/send') @HttpCode(202) send(@Param('id', uuidParam()) id: string, @Body() b: NoticeSendDto) { return this.sending.send(id, b); }
+  @RequireCanSend('notices') @Post(':id/preview') @HttpCode(200) preview(@Param('id', uuidParam()) id: string, @Body() b: NoticePreviewDto) { return this.sending.preview(id, b); }
+  @RequireCanSend('notices') @Post(':id/send') @HttpCode(202) send(@Param('id', uuidParam()) id: string, @Body() b: NoticeSendDto) { return this.sending.send(id, b); }
 }

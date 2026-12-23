@@ -1558,8 +1558,12 @@ data class StaffUser(
     @SerialName("preferred_language") val preferredLanguage: Language,
     @SerialName("is_active") val isActive: Boolean,
     @SerialName("created_at") val createdAt: String,
-    /** Teachers: may send the diary and notices. Always false for admins. */
-    @SerialName("can_send") val canSend: Boolean,
+    /** Teachers: may send results to the parents of their own sections. Always false for admins, who can send anything. */
+    @SerialName("can_send_results") val canSendResults: Boolean,
+    /** Teachers: may send the diary of their own sections. Always false for admins. */
+    @SerialName("can_send_diary") val canSendDiary: Boolean,
+    /** Teachers: may send their own notices to their own sections. Always false for admins. */
+    @SerialName("can_send_notices") val canSendNotices: Boolean,
 )
 
 @Serializable
@@ -1835,8 +1839,12 @@ data class TeacherCreate(
     val phone: String? = null,
     @SerialName("preferred_language") val preferredLanguage: Language? = null,
     @SerialName("temporary_password") val temporaryPassword: String? = null,
-    /** May send the diary and notices of their own sections. Results stay with the admin. */
-    @SerialName("can_send") val canSend: Boolean? = null,
+    /** May send results to the parents of their own sections, which locks the marks. Unlocking stays with the admin. Off unless set. */
+    @SerialName("can_send_results") val canSendResults: Boolean? = null,
+    /** May send the diary of their own sections. Off unless set. */
+    @SerialName("can_send_diary") val canSendDiary: Boolean? = null,
+    /** May send their own notices to their own sections. Off unless set. */
+    @SerialName("can_send_notices") val canSendNotices: Boolean? = null,
 )
 
 @Serializable
@@ -1847,8 +1855,12 @@ data class TeacherUpdate(
     @SerialName("is_active") val isActive: Boolean? = null,
     /** A new password from the admin, for a teacher who forgot theirs. */
     @SerialName("temporary_password") val temporaryPassword: String? = null,
-    /** May send the diary and notices of their own sections. Results stay with the admin. */
-    @SerialName("can_send") val canSend: Boolean? = null,
+    /** May send results to the parents of their own sections, which locks the marks. Unlocking stays with the admin. Off unless set. */
+    @SerialName("can_send_results") val canSendResults: Boolean? = null,
+    /** May send the diary of their own sections. Off unless set. */
+    @SerialName("can_send_diary") val canSendDiary: Boolean? = null,
+    /** May send their own notices to their own sections. Off unless set. */
+    @SerialName("can_send_notices") val canSendNotices: Boolean? = null,
 )
 
 @Serializable

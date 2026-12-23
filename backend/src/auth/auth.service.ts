@@ -4,7 +4,7 @@ import { AuthContext } from '../tenancy/auth-context';
 import { RequestContext } from '../tenancy/request-context';
 import { TenantTx } from '../tenancy/tenant-tx';
 import { JwtVerifier, TokenRejected } from './jwt-verifier.service';
-import { CAN_SEND_PERMISSIONS, PERMISSIONS } from './permissions';
+import { sendPermissions, PERMISSIONS } from './permissions';
 import { timeToHHMM } from '../schools/school.mapper';
 import { SUPABASE_AUTH_CLIENT, SupabaseAuthClient, SupabaseError, SupabaseSession } from './supabase/auth-client';
 
@@ -63,7 +63,7 @@ export class AuthService {
       return {
         id: auth.userId, name: staff.name, email: staff.email ?? auth.email, role: auth.role, school_id: school.id, school_name: school.name,
         preferred_language: staff.preferredLanguage === 'ur' ? 'ur' : 'en',
-        permissions: auth.role === 'teacher' && staff.canSend ? [...base.permissions, ...CAN_SEND_PERMISSIONS] : base.permissions,
+        permissions: auth.role === 'teacher' ? [...base.permissions, ...sendPermissions(staff)] : base.permissions,
         late_cutoff: settings ? timeToHHMM(settings.lateCutoff) : '08:30',
         assignments: rows.map((a) => ({
           id: a.id, user_id: auth.userId, teacher_name: staff.name, section_id: a.sectionId,

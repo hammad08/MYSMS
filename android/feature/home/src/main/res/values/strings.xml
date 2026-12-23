@@ -25,7 +25,6 @@
     <string name="home_diary_detail">Homework for each class</string>
     <string name="home_write_notice">Write a notice</string>
     <string name="home_write_notice_detail">The admin approves it before it is sent</string>
-    <string name="home_write_notice_own">To the parents of your classes</string>
     <string name="home_send">Send to parents on WhatsApp</string>
     <string name="home_send_reports">Send reports</string>
     <string name="home_send_reports_detail">Term results</string>

@@ -4,6 +4,7 @@ import { HashService } from '../common/crypto/hash.service';
 import { ApiError } from '../common/errors/api-error';
 import { maskPhone } from '../common/http/mask';
 import { paginate } from '../common/http/pagination';
+import { TeacherScopeService } from '../tenancy/teacher-scope.service';
 import { TenantTx } from '../tenancy/tenant-tx';
 import type { Tx } from '../tenancy/prisma-client';
 import { noticeKey } from './enqueue.service';
@@ -30,11 +31,24 @@ const MSG_SELECT = `SELECT m.id, m.batch_id, m.student_id, s.name AS student_nam
   m.attempts, m.error_code, m.error_message, m.sent_at, m.delivered_at, m.read_at, m.created_at, m.updated_at
   FROM messages m LEFT JOIN students s ON s.school_id = m.school_id AND s.id = m.student_id`;
 
+/** Results a teacher may see and send again: of the children now in their sections, and those sent for these sections. ? is the list of sections. */
+const OWN_RESULT = `(m.kind = 'result' AND m.id IN (SELECT r.id FROM messages r JOIN message_batches b ON b.school_id = r.school_id AND b.id = r.batch_id, (SELECT ?::text[] AS ids) own
+  WHERE r.kind = 'result' AND (b.ref->>'section_id' = ANY(own.ids) OR EXISTS (SELECT 1 FROM enrollments e WHERE e.student_id = r.student_id AND e.academic_year_id::text = b.ref->>'session_id' AND e.deleted_at IS NULL AND e.section_id::text = ANY(own.ids)))))`;
+
 @Injectable()
 export class MessagesService {
-  constructor(private readonly tenant: TenantTx, private readonly audit: AuditService, private readonly hash: HashService) {}
+  constructor(private readonly tenant: TenantTx, private readonly audit: AuditService, private readonly hash: HashService, private readonly scope: TeacherScopeService) {}
 
-  list(q: MessageListQuery) {
+  /** For a teacher: result batches of their own sections. An admin sees all. Anything else looks as if it did not exist. */
+  private async ownBatch(id: string): Promise<void> {
+    const own = await this.scope.sectionIds();
+    if (!own) return;
+    const rows = await this.tenant.run((db) => db.$queryRawUnsafe<unknown[]>(`SELECT 1 FROM message_batches b WHERE b.id = $1::uuid AND b.kind = 'result' AND b.ref->>'section_id' = ANY($2::text[])`, id, own));
+    if (!rows.length) throw ApiError.notFound('Batch not found');
+  }
+
+  async list(q: MessageListQuery) {
+    const own = await this.scope.sectionIds();
     return this.tenant.run(async (db) => {
       const where: string[] = []; const params: unknown[] = [];
       const add = (sql: string, v: unknown) => { params.push(v); where.push(sql.replace('?', `$${params.length}`)); };
@@ -42,6 +56,7 @@ export class MessagesService {
       if (q.studentId) add('m.student_id = ?::uuid', q.studentId);
       if (q.status) add('m.status = ?', q.status);
       if (q.kind) add('m.kind = ?', q.kind);
+      if (own) add(OWN_RESULT, own);
       const w = where.length ? ` WHERE ${where.join(' AND ')}` : '';
       const total = Number((await db.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM messages m${w}`, ...params))[0].n);
       const rows = await db.$queryRawUnsafe<MsgRow[]>(`${MSG_SELECT}${w} ORDER BY m.created_at DESC, m.id LIMIT ${q.page_size} OFFSET ${(q.page - 1) * q.page_size}`, ...params);
@@ -75,7 +90,8 @@ export class MessagesService {
     });
   }
 
-  getBatch(id: string) {
+  async getBatch(id: string) {
+    await this.ownBatch(id);
     return this.tenant.run(async (db) => {
       const rows = await this.batchRows(db, 'WHERE b.id = $1::uuid', [id]);
       if (!rows.length) throw ApiError.notFound('Batch not found');
@@ -118,8 +134,10 @@ export class MessagesService {
     return { ok: true };
   }
 
-  retry(id: string) {
+  async retry(id: string) {
+    const own = await this.scope.sectionIds();
     return this.tenant.run(async (db) => {
+      if (own && !(await db.$queryRawUnsafe<unknown[]>(`SELECT 1 FROM messages m WHERE m.id = $1::uuid AND ${OWN_RESULT.replace('?', '$2')}`, id, own)).length) throw ApiError.notFound('Message not found');
       const r = await this.retryOne(db, id);
       if (!r.ok) throw ApiError.conflict(r.reason);
       await this.audit.log('message.retry', 'message', id, { count: 1 });
@@ -149,7 +167,8 @@ export class MessagesService {
     });
   }
 
-  retryFailed(batchId: string) {
+  async retryFailed(batchId: string) {
+    await this.ownBatch(batchId);
     return this.tenant.run(async (db) => {
       const b = (await db.$queryRawUnsafe<{ id: string }[]>(`SELECT id FROM message_batches WHERE id = $1::uuid`, batchId))[0];
       if (!b) throw ApiError.notFound('Batch not found');

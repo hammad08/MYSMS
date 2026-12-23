@@ -5,7 +5,10 @@ import androidx.lifecycle.viewModelScope
 import com.school.sms.core.database.AttendanceStore
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
+import com.school.sms.core.network.SessionStore
 import com.school.sms.core.network.api.AttendanceDayStatus
+import com.school.sms.core.network.api.AuthApi
+import com.school.sms.core.network.apiCall
 import com.school.sms.core.ui.SchoolTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -28,7 +31,7 @@ sealed interface TodayState {
 data class PhoneState(val waiting: Int = 0, val toCheck: Int = 0)
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(private val store: AttendanceStore) : ViewModel() {
+class HomeViewModel @Inject constructor(private val store: AttendanceStore, private val auth: AuthApi, private val session: SessionStore) : ViewModel() {
     private val _today = MutableStateFlow<TodayState>(TodayState.Loading)
     val today: StateFlow<TodayState> = _today.asStateFlow()
     private val twice = MutableStateFlow(0)
@@ -50,6 +53,7 @@ class HomeViewModel @Inject constructor(private val store: AttendanceStore) : Vi
                 is ApiResult.Failure -> TodayState.Failed(offline = r.error == ApiFailure.Offline)
             }
             if (r !is ApiResult.Success) return@launch
+            (apiCall { auth.getMe() } as? ApiResult.Success)?.let { session.update(it.value) }
             (store.markedTwice() as? ApiResult.Success)?.let { twice.value = it.value.pagination.total }
             // A teacher's few classes are fetched ahead, so that they open without internet. An admin of a large school opens them as needed.
             if (r.value.sections.size <= FETCH_AHEAD) r.value.sections.forEach { store.refreshDay(it.sectionId, SchoolTime.today().toString()) }

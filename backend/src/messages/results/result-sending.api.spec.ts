@@ -226,9 +226,56 @@ describe('sending results', () => {
     expect((await worker.tick({ limit: 500 })).sent).toBe(1);
   });
 
-  it('is for admins of the school only', async () => {
+  it('a teacher sends results only when allowed, only for their own section, and cannot unlock them', async () => {
+    const allow = (on: boolean) => sql(`UPDATE staff_profiles SET can_send_results = $1, can_send_diary = true, can_send_notices = true WHERE role = 'teacher' AND school_id = $2`, [on, S.schoolId]);
+    const go = (who: 'teacher' | 'admin', over: object = {}) => api.post(who, '/messages/results/send', body({ confirm_lock: true, ...over }));
+    // The diary and notices alone are not enough, for anything about results.
+    await allow(false);
+    expect((await go('teacher')).status).toBe(403);
+    expect((await api.get('teacher', '/messages')).status).toBe(403);
+    expect(await sql(`SELECT 1 FROM result_publications`)).toEqual([]);
+
+    await allow(true);
+    for (const path of ['preview', 'send']) expect((await api.post('teacher', `/messages/results/${path}`, body({ section_id: S.sectionB, confirm_lock: path === 'send' ? true : undefined }))).status).toBe(403);
+    expect((await api.post('teacher', '/messages/results/preview', body())).body.counts.selectable).toBe(N);
+    expect((await api.post('teacher', '/messages/results/send', body())).status).toBe(422); // the lock must be confirmed
+    const r = await go('teacher');
+    expect(r.body).toMatchObject({ queued: N, duplicates: 0 });
+    expect((await go('admin')).body).toMatchObject({ queued: 0, duplicates: N });
+    expect((await api.post('teacher', '/exams/unpublish', { section_id: S.sectionA, term_no: 1, reason: 'Wrong marks' })).status).toBe(403);
+    expect(await sql(`SELECT 1 FROM result_publications`)).toHaveLength(1);
+
+    // They follow and retry their own batch.
+    await sql(`UPDATE messages SET status = 'failed', error_code = 'INVALID_NUMBER' WHERE student_id = $1`, [kid(0)]);
+    expect((await api.get('teacher', `/messages/batches/${r.body.batch_id}`)).body.id).toBe(r.body.batch_id);
+    const failed = (await api.get('teacher', `/messages?batchId=${r.body.batch_id}&status=failed`)).body;
+    expect(failed.pagination.total).toBe(1); expect(JSON.stringify(failed)).not.toContain(phone(0).slice(1));
+    expect((await api.post('teacher', `/messages/${failed.data[0].id}/retry`, {})).status).toBeLessThan(300);
+    expect((await api.post('teacher', `/messages/${failed.data[0].id}/cancel`, {})).status).toBe(403);
+    await sql(`UPDATE messages SET status = 'failed' WHERE student_id = $1`, [kid(0)]);
+    expect((await api.post('teacher', `/messages/batches/${r.body.batch_id}/retry-failed`, {})).status).toBeLessThan(300);
+
+    // The batch of another section, or another kind of message, looks as if it did not exist.
+    const [m] = await sql(`SELECT id FROM messages WHERE student_id = $1`, [kid(1)]);
+    const hidden = async () => {
+      expect((await api.get('teacher', `/messages/batches/${r.body.batch_id}`)).status).toBe(404);
+      expect((await api.post('teacher', `/messages/batches/${r.body.batch_id}/retry-failed`, {})).status).toBe(404);
+    };
+    await sql(`UPDATE enrollments SET section_id = $1`, [S.sectionB]);
+    await sql(`UPDATE message_batches SET ref = jsonb_set(ref, '{section_id}', to_jsonb($1::text))`, [S.sectionB]);
+    await hidden();
+    expect((await api.get('teacher', '/messages')).body.data).toEqual([]);
+    expect((await api.post('teacher', `/messages/${m.id}/retry`, {})).status).toBe(404);
+    await sql(`UPDATE enrollments SET section_id = $1`, [S.sectionA]);
+    expect((await api.get('teacher', '/messages')).body.pagination.total).toBe(N); // children who moved to them since
+    await sql(`UPDATE message_batches SET ref = jsonb_set(ref, '{section_id}', to_jsonb($1::text))`, [S.sectionA]);
+    await sql(`ALTER TABLE message_batches DISABLE TRIGGER ALL`);
+    await sql(`UPDATE message_batches SET kind = 'diary'`); await hidden();
+    await sql(`ALTER TABLE message_batches ENABLE TRIGGER ALL`);
+  });
+
+  it('is for the staff of the school only', async () => {
     for (const path of ['preview', 'send']) {
-      expect((await api.post('teacher', `/messages/results/${path}`, body({ ...(path === 'send' ? { confirm_lock: true } : {}) }))).status).toBe(403);
       expect((await api.as(B, 'admin', 'post', `/messages/results/${path}`, body({ ...(path === 'send' ? { confirm_lock: true } : {}) }))).status).toBe(404);
     }
     expect((await send({ session_id: randomUUID() })).status).toBe(422);

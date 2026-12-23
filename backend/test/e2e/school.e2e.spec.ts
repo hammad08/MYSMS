@@ -69,7 +69,7 @@ describe('a school from setup to results', () => {
     }
     await ok('admin', 'post', '/grading/apply-preset', { pass_mark: 40 });
     await ok('admin', 'put', '/exams/max-marks', { items: ['csMaths', 'csEnglish'].flatMap((cs) => [1, 2, 3].map((term_no) => ({ class_subject_id: id[cs], term_no, max_marks: '100' }))) });
-    id.teacher = (await ok('admin', 'post', '/teachers', { name: 'Class Teacher', email: 'teacher@iqra.test', temporary_password: PASSWORD, can_send: true })).id;
+    id.teacher = (await ok('admin', 'post', '/teachers', { name: 'Class Teacher', email: 'teacher@iqra.test', temporary_password: PASSWORD, can_send_diary: true, can_send_notices: true })).id;
     await ok('admin', 'post', '/teacher-assignments', { user_id: id.teacher, section_id: id.section });
     await login('teacher', 'teacher@iqra.test');
     expect((await ok('teacher', 'get', '/sections')).data.map((s: any) => s.id)).toEqual([id.section]);

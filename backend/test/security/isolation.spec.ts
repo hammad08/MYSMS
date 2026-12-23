@@ -112,10 +112,10 @@ const CASES: Record<string, Case> = {
   'PUT /exams/marks': { roles: AT, body: () => ({ ...term(), entries: [mark()] }) }, 'PATCH /exams/marks': { roles: AT, body: () => ({ ...term(), entry: mark() }) },
   'GET /results/student/:id': { roles: AT, path: byId('/results/student', kid, '?term=1') }, 'GET /results/section/:id': { roles: AT, path: byId('/results/section', () => A.sectionA, '?term=1') },
   'GET /results/student/:id/pdf': { roles: ['admin'], path: byId('/results/student', kid, '/pdf?term=1') }, 'GET /results/section/:id/pdf': { roles: ['admin'], path: byId('/results/section', () => A.sectionA, '/pdf?term=1') },
-  'POST /messages/results/preview': { roles: ['admin'], body: res }, 'POST /messages/results/send': { roles: ['admin'], body: () => ({ ...res(), confirm_lock: true }) },
-  'GET /messages': { roles: ['admin'], path: () => `/messages?batchId=${x.batch}` }, 'GET /messages/batches': { roles: ['admin'] }, 'GET /messages/batches/:id': { roles: ['admin'], path: byId('/messages/batches', () => x.batch) },
-  'POST /messages/batches/:id/retry-failed': { roles: ['admin'], path: byId('/messages/batches', () => x.batch, '/retry-failed') },
-  'POST /messages/:id/retry': { roles: ['admin'], path: byId('/messages', () => x.failed, '/retry') }, 'POST /messages/:id/cancel': { roles: ['admin'], path: byId('/messages', () => x.pending, '/cancel') },
+  'POST /messages/results/preview': { roles: AT, body: res }, 'POST /messages/results/send': { roles: AT, body: () => ({ ...res(), confirm_lock: true }) },
+  'GET /messages': { roles: AT, path: () => `/messages?batchId=${x.batch}` }, 'GET /messages/batches': { roles: ['admin'] }, 'GET /messages/batches/:id': { roles: AT, path: byId('/messages/batches', () => x.batch) },
+  'POST /messages/batches/:id/retry-failed': { roles: AT, path: byId('/messages/batches', () => x.batch, '/retry-failed') },
+  'POST /messages/:id/retry': { roles: AT, path: byId('/messages', () => x.failed, '/retry') }, 'POST /messages/:id/cancel': { roles: ['admin'], path: byId('/messages', () => x.pending, '/cancel') },
   'POST /messages/batches/:id/cancel': { roles: ['admin'], path: byId('/messages/batches', () => x.batch, '/cancel') },
   'POST /exams/unpublish': { roles: ['admin'], body: () => ({ ...term(1), reason: 'Wrong marks' }) }, 'POST /exams/publish': { roles: ['admin'], body: () => term(1) },
 
@@ -166,9 +166,9 @@ beforeAll(async () => {
   }
   fx = await seedExam(t.db, A, 3, { maxAll: '100' });
   Object.assign(x, { teacherB: uid(), staffB: uid(), gate: uid(), platform: uid(), spare: uid() });
-  await sql(`INSERT INTO staff_profiles(id, school_id, auth_user_id, role, name, email, can_send) VALUES ($1,$2,$3,'teacher','Section B Teacher','b@alpha.test',true)`, [x.staffB, A.schoolId, x.teacherB]);
+  await sql(`INSERT INTO staff_profiles(id, school_id, auth_user_id, role, name, email, can_send_results, can_send_diary, can_send_notices) VALUES ($1,$2,$3,'teacher','Section B Teacher','b@alpha.test',true,true,true)`, [x.staffB, A.schoolId, x.teacherB]);
   await sql(`INSERT INTO staff_profiles(school_id, auth_user_id, role, name) VALUES ($1,$2,'gate','Gate')`, [A.schoolId, x.gate]);
-  await sql(`UPDATE staff_profiles SET can_send = true WHERE school_id = $1 AND role = 'teacher'`, [A.schoolId]);
+  await sql(`UPDATE staff_profiles SET can_send_results = true, can_send_diary = true, can_send_notices = true WHERE school_id = $1 AND role = 'teacher'`, [A.schoolId]);
   await sql(`INSERT INTO teacher_assignments(school_id, staff_id, section_id) VALUES ($1,$2,$3)`, [A.schoolId, x.staffB, A.sectionB]);
   await sql(`INSERT INTO subjects(id, school_id, name) VALUES ($1,$2,'Urdu')`, [x.spare, A.schoolId]);
   [{ id: x.assignment }] = await sql(`SELECT id FROM teacher_assignments WHERE staff_id = $1`, [A.teacherStaffId]);

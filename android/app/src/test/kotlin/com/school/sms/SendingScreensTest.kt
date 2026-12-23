@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -137,7 +138,7 @@ class SendingScreensTest {
     private val reportActions = SendReportsActions({}, {}, {}, { done += "toggle $it" }, {}, { done += "check $it" }, { done += "send" }, { fix, id, m -> done += "$fix $id $m" }, {})
 
     @Test fun chooseReports() {
-        show("en") { SendReportsScreen(reports(), school, reportActions) {} }
+        show("en") { SendReportsScreen(reports(), school, true, reportActions) {} }
         compose.onNodeWithText("3 cannot be sent yet").assertIsDisplayed()
         compose.onNodeWithText("Not on WhatsApp").assertIsDisplayed()
         compose.onNodeWithContentDescription("Change number, Maryam Iqbal").performClick()
@@ -149,12 +150,12 @@ class SendingScreensTest {
     }
 
     @Test fun chooseReportsUrdu() {
-        show("ur") { SendReportsScreen(reports(), school, reportActions) {} }
+        show("ur") { SendReportsScreen(reports(), school, true, reportActions) {} }
         picture("reports-choose-ur")
     }
 
     @Test fun chooseReportsNothingChosen() {
-        show("en") { SendReportsScreen(SendReportsState(listOf(session), session, listOf(room), loading = false), school, reportActions) {} }
+        show("en") { SendReportsScreen(SendReportsState(listOf(session), session, listOf(room), loading = false), school, true, reportActions) {} }
         compose.onNodeWithText("Choose a class and a term to see who gets a report.").assertIsDisplayed()
         picture("reports-start")
         compose.onNodeWithContentDescription("Class: Choose").performClick()
@@ -163,7 +164,7 @@ class SendingScreensTest {
     }
 
     @Test fun marksMissing() {
-        show("en") { SendReportsScreen(reports(listOf(recipient("Ali Raza", 1, "84.00", ResultRecipientBlocker.SECTION_INCOMPLETE), recipient("Ayesha Noor", 2, "0", ResultRecipientBlocker.INCOMPLETE_MARKS))), school, reportActions) {} }
+        show("en") { SendReportsScreen(reports(listOf(recipient("Ali Raza", 1, "84.00", ResultRecipientBlocker.SECTION_INCOMPLETE), recipient("Ayesha Noor", 2, "0", ResultRecipientBlocker.INCOMPLETE_MARKS))), school, true, reportActions) {} }
         compose.onNodeWithText("Marks are missing").assertIsDisplayed()
         compose.onNodeWithText("Next: check", substring = true).assertDoesNotExist()
         picture("reports-marks-missing")
@@ -171,7 +172,7 @@ class SendingScreensTest {
 
     @Test fun checkReports() {
         compose.mainClock.autoAdvance = false
-        show("en") { SendReportsScreen(reports().copy(checking = true, off = setOf("Bilal Ahmed")), school, reportActions) {} }
+        show("en") { SendReportsScreen(reports().copy(checking = true, off = setOf("Bilal Ahmed")), school, true, reportActions) {} }
         compose.mainClock.advanceTimeBy(300)
         compose.onNodeWithText("Send 3 reports").assertIsNotEnabled() // a second tap on "Next" does not send
         compose.mainClock.advanceTimeBy(1000)
@@ -184,7 +185,7 @@ class SendingScreensTest {
     }
 
     @Test fun backWaitsWhileSending() {
-        show("en") { SendReportsScreen(reports().copy(checking = true, busy = true), school, reportActions) {} }
+        show("en") { SendReportsScreen(reports().copy(checking = true, busy = true), school, true, reportActions) {} }
         compose.onNodeWithContentDescription("Back").performClick()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
@@ -192,7 +193,7 @@ class SendingScreensTest {
     }
 
     @Test fun checkReportsUrdu() {
-        show("ur") { SendReportsScreen(reports().copy(checking = true), school, reportActions) {} }
+        show("ur") { SendReportsScreen(reports().copy(checking = true), school, true, reportActions) {} }
         picture("reports-check-ur")
     }
 
@@ -211,7 +212,7 @@ class SendingScreensTest {
     private val statusActions = StatusActions({ fix, m -> done += "$fix ${m.id}" }, {}, {}, {}, {})
 
     @Test fun status() {
-        show("en") { StatusScreen(PageState(batch(BatchStatus.SENDING), loading = false), statusActions) {} }
+        show("en") { StatusScreen(PageState(batch(BatchStatus.SENDING), loading = false), true, statusActions) {} }
         compose.onNodeWithText("3 of 7 sent").assertIsDisplayed()
         picture("status")
         compose.onNodeWithContentDescription("Try again, Maryam Iqbal").performClick()
@@ -224,7 +225,7 @@ class SendingScreensTest {
     }
 
     @Test fun statusUrdu() {
-        show("ur") { StatusScreen(PageState(batch(BatchStatus.entries.first { it != BatchStatus.SENDING }, MessageKind.NOTICE), loading = false), statusActions) {} }
+        show("ur") { StatusScreen(PageState(batch(BatchStatus.entries.first { it != BatchStatus.SENDING }, MessageKind.NOTICE), loading = false), true, statusActions) {} }
         picture("status-ur")
     }
 
@@ -301,7 +302,7 @@ class SendingScreensTest {
     }
 
     @Test @Config(qualifiers = "w320dp-h568dp-xhdpi", fontScale = 1.5f) fun smallPhoneLargeLetters() {
-        show("en") { SendReportsScreen(reports(), school, reportActions) {} }
+        show("en") { SendReportsScreen(reports(), school, true, reportActions) {} }
         compose.onNodeWithText("Next: check 4 messages").assertIsDisplayed()
         picture("reports-choose-small")
     }
@@ -310,9 +311,26 @@ class SendingScreensTest {
         picture("notice-send-small-ur")
     }
     @Test @Config(qualifiers = "w844dp-h390dp-land-xhdpi") fun sideways() {
-        show("en") { SendReportsScreen(reports().copy(checking = true), school, reportActions) {} }
+        show("en") { SendReportsScreen(reports().copy(checking = true), school, true, reportActions) {} }
         picture("reports-check-sideways")
     }
 
     private companion object { const val AT = "2026-12-21T05:00:00Z" }
+
+    /** A teacher retries, but only an admin changes a number or a consent. */
+    @Test fun aTeacherSendsReports() {
+        val failed = reports().copy(failed = mapOf("m7" to message("m7", "Maryam Iqbal", MessageStatus.FAILED, "NETWORK_ERROR")))
+        show("en") { SendReportsScreen(failed, school, false, reportActions) {} }
+        compose.onNodeWithText("Ask an admin", substring = true).assertIsDisplayed()
+        for (name in listOf("Hamza Khan", "Hira Aslam")) compose.onNode(hasContentDescription(", $name", substring = true)).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Try again, Maryam Iqbal").performClick()
+        assertEquals(listOf("RETRY Maryam Iqbal m7"), done)
+        picture("send-reports-teacher-en")
+    }
+
+    @Test fun aTeacherSeesTheStatus() {
+        show("ur") { StatusScreen(PageState(batch(BatchStatus.entries.first { it != BatchStatus.SENDING }), loading = false), false, statusActions) {} }
+        compose.onNodeWithText("ایڈمن سے کہیں", substring = true).assertIsDisplayed()
+        picture("send-status-teacher-ur")
+    }
 }

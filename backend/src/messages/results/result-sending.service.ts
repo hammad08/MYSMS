@@ -11,6 +11,7 @@ import { FinalResult, ResultsService, SectionComputation, StudentResultView } fr
 import { GuardiansService, SectionRecipient } from '../../students/guardians.service';
 import type { Tx } from '../../tenancy/prisma-client';
 import { RequestContext } from '../../tenancy/request-context';
+import { TeacherScopeService } from '../../tenancy/teacher-scope.service';
 import { TenantTx } from '../../tenancy/tenant-tx';
 import { EnqueueItem, EnqueueService, isE164, isRevivable, PDF_NOT_MADE } from '../../whatsapp/enqueue.service';
 import type { Lang } from '../../whatsapp/templates.registry';
@@ -69,6 +70,7 @@ export class ResultSendingService {
   constructor(
     private readonly tx: TenantTx, private readonly ctx: RequestContext, private readonly results: ResultsService, private readonly publications: PublicationService,
     private readonly guardians: GuardiansService, private readonly pdfs: PdfService, private readonly files: PdfFilesService, private readonly queue: EnqueueService, private readonly audit: AuditService,
+    private readonly scope: TeacherScopeService,
   ) {}
 
   private get schoolId() { return this.ctx.auth!.schoolId!; }
@@ -120,7 +122,8 @@ export class ResultSendingService {
     return out;
   }
 
-  preview(q: ResultPreviewDto) {
+  async preview(q: ResultPreviewDto) {
+    await this.scope.assertSection(q.section_id);
     return this.tx.run(async (db) => {
       const l = await this.load(db, q), { lang: schoolLang } = await this.pdfs.school(db, this.schoolId);
       const recipients = l.comp.students.map((s) => {
@@ -145,12 +148,13 @@ export class ResultSendingService {
    * A failure before step 3 leaves no trace but unused PDFs, which the clean-up deletes.
    */
   async send(q: ResultSendDto) {
+    await this.scope.assertSection(q.section_id);
     const first = await this.tx.run(async (db) => { const l = await this.load(db, q); return { l, chosen: this.choose(l, q) }; });
     const draw = first.chosen.filter((id) => this.needsPdf(first.l, id));
     const refs = await this.store(draw.map((id) => first.l.cards.get(id)!));
 
     return this.tx.run(async (db) => {
-      // Two admins sending the same section take turns here; the second finds the messages already queued. Marks cannot change meanwhile.
+      // Two people sending the same section take turns here; the second finds the messages already queued. Marks cannot change meanwhile.
       await this.publications.lockSection(db, q.section_id);
       const now = await this.load(db, q), chosen = this.choose(now, q);
       const same = now.comp.publication.version === first.l.comp.publication.version && chosen.join() === first.chosen.join()

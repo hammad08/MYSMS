@@ -138,6 +138,7 @@ import com.school.sms.feature.settings.AuditWhen
 import com.school.sms.feature.settings.ClassActions
 import com.school.sms.feature.settings.ClassesScreen
 import com.school.sms.feature.settings.ClassList
+import com.school.sms.feature.settings.MaySend
 import com.school.sms.feature.settings.Numbering
 import com.school.sms.feature.settings.NumberingScreen
 import com.school.sms.feature.settings.Overview
@@ -271,8 +272,26 @@ class ScreensTest {
         show("en") { Home(me(Role.TEACHER, listOf("diary.send_scoped"), listOf("Class 5 A")), day(1, 0), phone = PhoneState(3, 1)) }
         compose.onNodeWithText("${sectionLabel("Class 1", "A")} is not marked yet").assertIsDisplayed()
         compose.onNodeWithText("Send today’s diary").assertIsDisplayed()
-        compose.onNodeWithText("Send reports").assertDoesNotExist()
+        for (hidden in listOf("Send reports", "Send notice")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        compose.onNodeWithText("Write a notice").performScrollTo().assertIsDisplayed()
         picture("home-teacher-en")
+    }
+
+    @Test fun teacherSeesAButtonForEverythingTheyMaySend() {
+        val opened = mutableListOf<Route>()
+        val all = listOf("results.send_scoped", "diary.send_scoped", "notices.send_scoped")
+        show("en") { Home(me(Role.TEACHER, all, listOf("Class 5 A")), day(1, 0), opened::add) }
+        picture("home-teacher-all-en")
+        for (button in listOf("Send reports", "Send notice", "Send today’s diary")) compose.onNodeWithText(button).assertIsDisplayed().performClick()
+        assertEquals(listOf(Route.SendReportsWizard, Route.SendNoticeCompose, Route.DiaryPicker), opened)
+        compose.onNodeWithText("Write a notice").assertDoesNotExist()
+    }
+
+    @Test fun teacherWhoMaySendOnlyResults() {
+        show("ur") { Home(me(Role.TEACHER, listOf("results.send_scoped"), listOf("Class 5 A")), day(1, 0)) }
+        compose.onNodeWithText("رپورٹ بھیجیں").assertIsDisplayed()
+        for (hidden in listOf("نوٹس بھیجیں", "آج کی ڈائری بھیجیں")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        picture("home-teacher-results-ur")
     }
 
     @Test fun teacherWhoMayNotSendHasNoSendPanelAndOfflineCanBeRetried() {
@@ -553,7 +572,7 @@ class ScreensTest {
     private val classFive = SchoolClass("5", "y", "Class 5", 2)
     private fun section(c: SchoolClass, name: String) = Section(c.id + name, c.id, c.name, name, 24)
     private val subjects = listOf("English", "Urdu", "Mathematics", "Science").mapIndexed { i, n -> Subject("s$i", n, i) }
-    private val sara = StaffUser("t", "Sara Ahmed", "sara@alnoor.example", null, StaffUserRole.TEACHER, Language.EN, true, "2026-04-01T04:00:00Z", true)
+    private val sara = StaffUser("t", "Sara Ahmed", "sara@alnoor.example", null, StaffUserRole.TEACHER, Language.EN, true, "2026-04-01T04:00:00Z", false, true, true)
     private fun given(section: String, subject: String?) = TeacherAssignment(section, "t", "Sara Ahmed", section, section, subject?.let { "m" }, subject)
     private val teacher = TeacherData(sara, listOf(given("Class 5 A", null), given("Class 4 B", "Mathematics")), listOf(section(classFour, "A"), section(classFour, "B"), section(classFive, "A")), mapOf("4" to listOf(ClassSubject("cs", "4", "m", "Mathematics", 1))))
     private val overview = Overview(School("s", "Al-Noor Public School", Language.EN, true, "GHS", true, 4, null, "08:30", 40, "2026-04-01T04:00:00Z"), year, 2, 3, 4, 0, AttendanceSettings("08:30", listOf(0)), "GHS-2026-0042")
@@ -659,7 +678,8 @@ class ScreensTest {
     @Test fun oneTeacher() {
         val log = tapped { log -> TeacherScreen(PageState(teacher), teacherActions(log), {}, {}) }
         picture("setup-teacher-en")
-        compose.onNodeWithText("May send to parents").performScrollTo().performClick()
+        for (what in listOf("Results", "Daily diary", "Notices")) compose.onNodeWithText(what).performScrollTo().performClick()
+        screen("setup-teacher-send-en")
         compose.onNodeWithText("Give another class").performScrollTo().performClick()
         compose.onNodeWithText(sectionLabel("Class 4", "A")).performClick()
         tap("Mathematics")
@@ -667,9 +687,10 @@ class ScreensTest {
         compose.onNodeWithText("Give ${sectionLabel("Class 4", "A")}").performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Stop signing in").performScrollTo().performClick()
-        assertEquals(2, log.size)
+        assertEquals(4, log.size)
         tap("Stop signing in")
-        assertEquals(listOf<Any?>(false, "4A m", "sign-in false"), log)
+        // Sara may send the diary and notices; every tap changes only its own switch.
+        assertEquals(listOf<Any?>(MaySend(true, true, true), MaySend(false, false, true), MaySend(false, true, false), "4A m", "sign-in false"), log)
     }
 
     @Test fun oneTeacherUrdu() {
@@ -685,9 +706,11 @@ class ScreensTest {
         type("Password", "too-short")
         compose.onNodeWithText("Add teacher").assertIsNotEnabled()
         type("Password", "-no-more")
+        compose.onNodeWithText("Results").performScrollTo().performClick()
+        compose.onNodeWithText("Notices").performScrollTo().performClick()
         picture("setup-teacher-new-en")
         compose.onNodeWithText("Add teacher").performClick()
-        assertEquals(1, log.size)
+        assertEquals(listOf<Any?>(listOf("Bilal Khan", "bilal@alnoor.example", "too-short-no-more", MaySend(results = true, notices = true))), log)
     }
 
     @Test fun attendanceTimes() {
@@ -970,8 +993,8 @@ class ScreensTest {
     private fun results(term: Int = 1, locked: Boolean = false) = PageState(SectionResult("5A", term, open(locked), locked, listOf(
         result(1, listOf("42.00", "40.50", "45.00", "41.00"), term), result(2, listOf("30.00", "15.00", "33.00", "28.00"), term), result(3, listOf("35.00", "0", "31.00", "38.00"), term),
     ) + if (locked) emptyList() else listOf(result(4, listOf("44.00", null, null, "40.00"), term))))
-    private fun resultsActions(log: MutableList<Any?> = mutableListOf()) =
-        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {}, { log += "send" })
+    private fun resultsActions(log: MutableList<Any?> = mutableListOf(), send: Boolean = true) =
+        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {}, { log += "send" }.takeIf { send })
 
     @Test fun classResults() {
         val log = tapped { log -> ResultsScreen(results(), true, resultsActions(log)) {} }
@@ -995,9 +1018,16 @@ class ScreensTest {
         assertEquals(listOf<Any?>("send", "Wrong mark in Urdu"), log)
     }
     @Test fun classResultsForATeacher() {
-        show("en") { ResultsScreen(results(locked = true), false, resultsActions()) {} }
+        show("en") { ResultsScreen(results(locked = true), false, resultsActions(send = false)) {} }
         for (hidden in listOf("Unlock marks", "Get PDF", "Send reports on WhatsApp")) compose.onNodeWithText(hidden).assertDoesNotExist()
         picture("results-teacher-en")
+    }
+    @Test fun aTeacherWhoMaySendResultsCannotUnlockThem() {
+        val log = tapped { log -> ResultsScreen(results(locked = true), false, resultsActions(log)) {} }
+        for (hidden in listOf("Unlock marks", "Get PDF")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        compose.onNodeWithText("Send reports on WhatsApp").performClick()
+        assertEquals(listOf<Any?>("send"), log)
+        picture("results-teacher-send-en")
     }
 
     private fun three() = PageState(listOf(result(1, listOf("42.00", "40.50", "45.00", "41.00")), result(1, listOf("44.00", null, "30.00", "40.00"), 2), result(1, listOf("72.00", "68.00", "81.00", "76.00"), 3)))

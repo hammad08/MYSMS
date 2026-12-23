@@ -144,6 +144,10 @@ class TeachersViewModel @Inject constructor(private val sessions: SessionsApi, p
     }
 }
 
+/** What a teacher may send to the parents of their own classes. Nothing, unless the admin says so. */
+data class MaySend(val results: Boolean = false, val diary: Boolean = false, val notices: Boolean = false)
+internal val StaffUser.maySend get() = MaySend(canSendResults, canSendDiary, canSendNotices)
+
 /** [teacher] is null while the account is not made yet. [subjects] are those of each class. */
 data class TeacherData(val teacher: StaffUser?, val given: List<TeacherAssignment> = emptyList(), val sections: List<Section> = emptyList(), val subjects: Map<String, List<ClassSubject>> = emptyMap())
 
@@ -167,11 +171,11 @@ class TeacherViewModel @Inject constructor(
     }
 
     /** Stays on the screen afterwards: the next step is to give the teacher a class. */
-    fun create(name: String, email: String, password: String, canSend: Boolean) = change(R.string.teacher_email_taken, R.string.teacher_invalid) {
-        saved[ID] = staff.createTeacher(TeacherCreate(name.trim(), email.trim(), temporaryPassword = password, canSend = canSend)).id
+    fun create(name: String, email: String, password: String, send: MaySend) = change(R.string.teacher_email_taken, R.string.teacher_invalid) {
+        saved[ID] = staff.createTeacher(TeacherCreate(name.trim(), email.trim(), temporaryPassword = password, canSendResults = send.results, canSendDiary = send.diary, canSendNotices = send.notices)).id
     }
     fun rename(name: String) = update(TeacherUpdate(name = name.trim()))
-    fun allowSending(allowed: Boolean) = update(TeacherUpdate(canSend = allowed))
+    fun allowSending(send: MaySend) = update(TeacherUpdate(canSendResults = send.results, canSendDiary = send.diary, canSendNotices = send.notices))
     fun allowSignIn(allowed: Boolean, then: () -> Unit) = update(TeacherUpdate(isActive = allowed), then)
     fun setPassword(password: String, then: () -> Unit) = update(TeacherUpdate(temporaryPassword = password), then)
     private fun update(body: TeacherUpdate, then: () -> Unit = {}) = change(invalid = R.string.teacher_password_weak, then = then) { staff.updateTeacher(id!!, body) }

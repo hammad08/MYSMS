@@ -168,7 +168,11 @@
     <string name="teacher_all_subjects">All subjects</string>
     <string name="teacher_allow">Allow signing in again</string>
     <string name="teacher_can_send">May send to parents</string>
-    <string name="teacher_can_send_hint">Diary and notices, only to their own classes</string>
+    <string name="teacher_can_send_hint">Only to the parents of their own classes. You can change this at any time.</string>
+    <string name="teacher_send_results">Results</string>
+    <string name="teacher_send_results_hint">Sending them locks the marks. Only an admin can unlock them.</string>
+    <string name="teacher_send_diary">Daily diary</string>
+    <string name="teacher_send_notices">Notices</string>
     <string name="teacher_classes">Classes</string>
     <string name="teacher_create">Add teacher</string>
     <string name="teacher_email">Email for signing in</string>
@@ -179,7 +183,7 @@
     <string name="teacher_give_this">Give %1$s</string>
     <string name="teacher_has_it">The teacher already has this class and subject.</string>
     <string name="teacher_invalid">Check the name, email and password.</string>
-    <string name="teacher_limits">Teachers see only the classes given to them. Only an admin can send results.</string>
+    <string name="teacher_limits">Teachers see only the classes given to them.</string>
     <string name="teacher_name">Teacher\'s name</string>
     <string name="teacher_new_password">Set a new password</string>
     <string name="teacher_no_class">Not given a class yet</string>

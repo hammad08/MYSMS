@@ -9,15 +9,18 @@ import com.school.sms.core.network.api.ResultRecipient
 import com.school.sms.core.network.api.ResultRecipientBlocker
 
 /** What staff can do about a message that did not reach a parent; [label] is on the button. */
-enum class Fix(@StringRes val label: Int) {
-    MARKS(R.string.wa_fix_marks), ADD_NUMBER(R.string.wa_fix_add_number), CHANGE_NUMBER(R.string.wa_fix_change_number), CONSENT(R.string.wa_fix_consent),
+enum class Fix(@StringRes val label: Int, private val adminOnly: Boolean = false) {
+    MARKS(R.string.wa_fix_marks), ADD_NUMBER(R.string.wa_fix_add_number, true), CHANGE_NUMBER(R.string.wa_fix_change_number, true), CONSENT(R.string.wa_fix_consent, true),
     RETRY(R.string.wa_fix_retry),
 
     /** The parent may already have it, so it asks first. */
     RETRY_ANYWAY(R.string.wa_fix_retry),
 
     /** The message cannot be repeated; sending from the start makes a new one. */
-    SEND_ANEW(R.string.wa_fix_anew),
+    SEND_ANEW(R.string.wa_fix_anew);
+
+    /** Numbers and consent are part of the student's record, which only admins change. */
+    fun open(admin: Boolean) = admin || !adminOnly
 }
 
 /** Why a parent has no message, in words for staff. */

@@ -6,7 +6,7 @@ import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
 import { TenantTx } from '../tenancy/tenant-tx';
 import { AssignmentListQuery, AssignmentPatchDto, AssignmentWriteDto, TeacherCreateDto, TeacherListQuery, TeacherUpdateDto } from './staff.dto';
-import { StaffAccountService, toStaffUser } from './staff-account.service';
+import { canSend, StaffAccountService, toStaffUser } from './staff-account.service';
 
 const assignmentDto = (a: any) => ({
   id: a.id, user_id: a.staff.authUserId, teacher_name: a.staff.name, section_id: a.sectionId,
@@ -42,9 +42,9 @@ export class StaffService {
       const schoolId = this.ctx.auth!.schoolId!;
       const t = await this.accounts.create(db, {
         schoolId, role: 'teacher', name: dto.name, email: dto.email, phone: dto.phone, preferredLanguage: dto.preferred_language,
-        temporaryPassword: dto.temporary_password, canSend: dto.can_send,
+        temporaryPassword: dto.temporary_password, canSendResults: dto.can_send_results, canSendDiary: dto.can_send_diary, canSendNotices: dto.can_send_notices,
       });
-      await this.audit.log('staff.create', 'staff', t.authUserId, { after: { name: t.name, email: t.email, role: 'teacher', phone: t.phone, can_send: t.canSend, invite: !dto.temporary_password } });
+      await this.audit.log('staff.create', 'staff', t.authUserId, { after: { name: t.name, email: t.email, role: 'teacher', phone: t.phone, ...canSend(t), invite: !dto.temporary_password } });
       return toStaffUser(t);
     });
   }
@@ -55,7 +55,9 @@ export class StaffService {
       const data = {
         ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
         ...(dto.preferred_language !== undefined ? { preferredLanguage: dto.preferred_language } : {}),
-        ...(dto.is_active !== undefined ? { isActive: dto.is_active } : {}), ...(dto.can_send !== undefined ? { canSend: dto.can_send } : {}),
+        ...(dto.is_active !== undefined ? { isActive: dto.is_active } : {}),
+        ...(dto.can_send_results !== undefined ? { canSendResults: dto.can_send_results } : {}), ...(dto.can_send_diary !== undefined ? { canSendDiary: dto.can_send_diary } : {}),
+        ...(dto.can_send_notices !== undefined ? { canSendNotices: dto.can_send_notices } : {}),
       };
       if (dto.temporary_password !== undefined) await this.audit.log('staff.password_reset', 'staff', cur.authUserId, { after: { name: cur.name } });
       if (!Object.keys(data).length) {
@@ -65,8 +67,8 @@ export class StaffService {
       const next = await db.staffProfile.update({ where: { id: cur.id }, data });
       // Database first, then the identity provider: if the provider call fails the transaction rolls back and nothing changed.
       if (dto.is_active !== undefined && dto.is_active !== cur.isActive) await this.accounts.setActive(cur.authUserId, dto.is_active);
-      const pick = (s: typeof cur) => ({ name: s.name, phone: s.phone, preferred_language: s.preferredLanguage, is_active: s.isActive, can_send: s.canSend });
-      await this.audit.log(dto.can_send !== undefined && dto.can_send !== cur.canSend ? 'staff.can_send_change' : 'staff.update', 'staff', cur.authUserId, { before: pick(cur), after: pick(next) });
+      const pick = (s: typeof cur) => ({ name: s.name, phone: s.phone, preferred_language: s.preferredLanguage, is_active: s.isActive, ...canSend(s) });
+      await this.audit.log(JSON.stringify(canSend(cur)) !== JSON.stringify(canSend(next)) ? 'staff.can_send_change' : 'staff.update', 'staff', cur.authUserId, { before: pick(cur), after: pick(next) });
       if (dto.temporary_password !== undefined) await this.accounts.setPassword(cur.authUserId, dto.temporary_password);
       return toStaffUser(next);
     });
@@ -77,7 +79,7 @@ export class StaffService {
       const cur = await this.teacher(db, id);
       const now = new Date();
       await db.teacherAssignment.updateMany({ where: { staffId: cur.id, deletedAt: null }, data: { deletedAt: now } });
-      await db.staffProfile.update({ where: { id: cur.id }, data: { deletedAt: now, isActive: false, canSend: false } });
+      await db.staffProfile.update({ where: { id: cur.id }, data: { deletedAt: now, isActive: false, canSendResults: false, canSendDiary: false, canSendNotices: false } });
       await this.accounts.setActive(cur.authUserId, false);
       await this.audit.log('staff.delete', 'staff', cur.authUserId, { before: { name: cur.name, email: cur.email, role: cur.role } });
     });

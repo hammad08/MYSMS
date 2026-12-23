@@ -24,7 +24,7 @@ describe('schools (PGlite)', () => {
     expect(String(s.late_cutoff)).toMatch(/^08:30/);
     const staff = (await env.t.db.admin.query<any>(`SELECT * FROM staff_profiles WHERE school_id = $1`, [id])).rows;
     expect(staff).toHaveLength(1);
-    expect(staff[0]).toMatchObject({ role: 'admin', name: 'Hina Shah', email: 'hina@green.test', phone: '+923001234567', can_send: false, is_active: true });
+    expect(staff[0]).toMatchObject({ role: 'admin', name: 'Hina Shah', email: 'hina@green.test', phone: '+923001234567', can_send_results: false, can_send_diary: false, can_send_notices: false, is_active: true });
     const u = env.t.supabase.byEmail('hina@green.test')!;
     expect(u.appMetadata).toEqual({ role: 'admin', school_id: id }); expect(u.id).toBe(staff[0].auth_user_id); expect(u.password).toBe('Temp-pass-12345');
     expect(JSON.stringify(r.body)).not.toMatch(/Temp-pass|hina@/i);
@@ -174,7 +174,7 @@ describe('schools (PGlite)', () => {
       const args = parseCreateSchoolArgs([...base, '--admin-email', 'cli-admin@pilot.test', '--gate-email', 'gate@pilot.test', '--admin-phone', '03001234567'], { ...env0, GATE_PASSWORD: 'Gate-pass-12345' });
       const out = await runCreateSchool(args, { schools: env.t.app.get(SchoolsService), normalizePhone, log: (l) => lines.push(l) });
       expect(out.gateCreated).toBe(true);
-      const staff = (await env.t.db.admin.query<any>(`SELECT role, email, can_send FROM staff_profiles WHERE school_id = $1 ORDER BY role`, [out.schoolId])).rows;
+      const staff = (await env.t.db.admin.query<any>(`SELECT role, email, can_send_results OR can_send_diary OR can_send_notices AS can_send FROM staff_profiles WHERE school_id = $1 ORDER BY role`, [out.schoolId])).rows;
       expect(staff).toEqual([{ role: 'admin', email: 'cli-admin@pilot.test', can_send: false }, { role: 'gate', email: 'gate@pilot.test', can_send: false }]);
       expect(env.t.supabase.byEmail('gate@pilot.test')!.appMetadata).toEqual({ role: 'gate', school_id: out.schoolId });
       const audit = (await env.t.db.admin.query<any>(`SELECT action, actor_id, actor_role, actor_name FROM audit_logs WHERE school_id = $1 ORDER BY created_at`, [out.schoolId])).rows;

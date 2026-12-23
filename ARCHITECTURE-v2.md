@@ -81,7 +81,7 @@ Calculation functions in `src/results/results.calc.ts` and `src/grading/bands.ts
 
 ## Changes agreed on 22 Dec 2026 (review of plan)
 
-- **Teacher permission flag:** each teacher has `can_send`, set by an admin. It allows sending the diary and notices (for the teacher's own sections for the diary). Results stay admin-only.
+- **What a teacher may send:** an admin chooses it for each teacher, when adding them or later: `can_send_results`, `can_send_diary`, `can_send_notices`, all off at first. A teacher sends only to the parents of their own sections. Sending results locks the marks; only an admin unlocks them. (Decided by the owner on 23 December 2026; before, one flag covered diary and notices, and results were for admins only.)
 - **Gate scanner role:** a limited login that can only scan and sync attendance, for the school's gate device.
 - **Year rollover:** promoting students to the next class and year, transfers and withdrawals (task YR1, after the pilot).
 - **PDF retention:** stored PDFs are deleted after 7 days. Meta keeps its own copy of sent media.

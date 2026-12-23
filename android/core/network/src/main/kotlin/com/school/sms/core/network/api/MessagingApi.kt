@@ -8,15 +8,15 @@ import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface MessagingApi {
-    /** Recipients and status for a session, section and term. Roles: admin. */
+    /** Recipients and status for a session, section and term. Roles: admin, teacher. */
     @POST("messages/results/preview")
     suspend fun previewResultMessages(@Body body: ResultSendPreviewRequest): ResultSendPreview
 
-    /** Send results (all selectable, or selected students). Roles: admin. */
+    /** Send results (all selectable, or selected students). Roles: admin, teacher. */
     @POST("messages/results/send")
     suspend fun sendResultMessages(@Body body: ResultSendRequest): SendAccepted
 
-    /** Message status list. Roles: admin. */
+    /** Message status list. Roles: admin, teacher. */
     @GET("messages")
     suspend fun listMessages(
         @Query("page") page: Int? = null,
@@ -36,11 +36,11 @@ interface MessagingApi {
         @Query("sectionId") sectionId: String? = null,
     ): MessageBatchPage
 
-    /** Live status per student. Roles: admin. */
+    /** Live status per student. Roles: admin, teacher. */
     @GET("messages/batches/{id}")
     suspend fun getMessageBatch(@Path("id") id: String): BatchDetail
 
-    /** Retry one failed message. Roles: admin. */
+    /** Retry one failed message. Roles: admin, teacher. */
     @POST("messages/{id}/retry")
     suspend fun retryMessage(@Path("id") id: String): Message
 
@@ -48,7 +48,7 @@ interface MessagingApi {
     @POST("messages/{id}/cancel")
     suspend fun cancelMessage(@Path("id") id: String): CancelResult
 
-    /** Retry every failed message in a batch. Roles: admin. */
+    /** Retry every failed message in a batch. Roles: admin, teacher. */
     @POST("messages/batches/{id}/retry-failed")
     suspend fun retryFailedInBatch(@Path("id") id: String): RetryResult
 

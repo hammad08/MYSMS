@@ -183,4 +183,5 @@
         <item quantity="one">Yes, send to %1$d parent</item>
         <item quantity="other">Yes, send to %1$d parents</item>
     </plurals>
+    <string name="wa_ask_admin">Ask an admin to correct a number or to record that a parent agreed.</string>
 </resources>

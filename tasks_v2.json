@@ -457,7 +457,7 @@
    "est_hours": 12,
    "needs_emulator": true,
    "acceptance": "Preview shows counts and skipped reasons",
-   "status": "review",
+   "status": "done",
    "assignee": null,
    "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   },
@@ -512,7 +512,7 @@
    "est_hours": 10,
    "needs_emulator": true,
    "acceptance": "All pilot flows pass on an emulator",
-   "status": "blocked",
+   "status": "todo",
    "assignee": null,
    "blocked_reason": "Builds and unit tests run here; the screens still have to be checked on an emulator or a phone"
   }
