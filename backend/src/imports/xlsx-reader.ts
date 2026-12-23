@@ -20,6 +20,8 @@ const MAX_UNPACKED = 25 * 1024 * 1024;
 const MAX_CELL = 600, MAX_TEXT = 5_000_000, MAX_COLUMNS = 200, MAX_ATTRIBUTES = 100;
 /** Excel's own limit. */
 const MAX_FORMAT = 255;
+/** Ten times what Excel allows. */
+const MAX_FORMATS = 2500;
 const WANTED = /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|styles\.xml|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/i;
 const tooLarge = () => new XlsxError('too_large', 'This Excel file is too large when opened. Copy the students into the template and try again');
 const notXlsx = () => new XlsxError('not_xlsx', 'This is not an Excel file (.xlsx)');
@@ -96,14 +98,14 @@ const isDateFormat = (id: number, code: string | undefined) =>
 
 /** For each cell style, whether it shows a number as a date. */
 function dateStyles(file: Uint8Array | undefined): boolean[] {
-  const out: boolean[] = [], codes = new Map<number, string>();
+  const out: boolean[] = [], codes = new Map<number, string>(), known = new Map<number, boolean>(); // each format is worked out once, however many styles use it
   if (!file) return out;
   let inCellXfs = false;
   parse(strFromU8(file), {
     open: (tag, a) => {
-      if (tag === 'numFmt') codes.set(Number(a('numFmtId')), (a('formatCode') ?? '').slice(0, MAX_FORMAT));
+      if (tag === 'numFmt' && codes.size < MAX_FORMATS) codes.set(Number(a('numFmtId')), (a('formatCode') ?? '').slice(0, MAX_FORMAT));
       else if (tag === 'cellXfs') inCellXfs = true;
-      else if (tag === 'xf' && inCellXfs) { const id = Number(a('numFmtId') ?? 0); out.push(isDateFormat(id, codes.get(id))); }
+      else if (tag === 'xf' && inCellXfs) { const id = Number(a('numFmtId') ?? 0); let date = known.get(id); if (date === undefined) known.set(id, date = isDateFormat(id, codes.get(id))); out.push(date); }
     },
     close: (tag) => { if (tag === 'cellXfs') inCellXfs = false; },
   });

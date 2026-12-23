@@ -46,6 +46,7 @@ describe('reading .xlsx', () => {
     const everywhere = Array.from({ length: 3000 }, (_v, i) => `<row r="${i + 1}">${NEEDED.map((_h, c) => cell(`${'ABCDEFGH'[c]}${i + 1}`)).join('')}</row>`).join('');
     expect(codeOf(() => readRows(excel([], [], { ...shared, ...sheet(everywhere) })))).toBe('too_large');
     expect(texts(excel([], [], { 'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="${'['.repeat(200_000)}"/></numFmts><cellXfs><xf numFmtId="164"/></cellXfs></styleSheet>`, ...sheet('<row><c s="0"><v>5</v></c></row>') }))).toEqual([[1, '0:5']]);
+    expect(texts(excel([], [], { 'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="200" formatCode="${'['.repeat(255)}"/></numFmts><cellXfs>${'<xf numFmtId="200"/>'.repeat(1_100_000)}</cellXfs></styleSheet>`, ...sheet('<row><c s="0"><v>5</v></c></row>') }))).toEqual([[1, '0:5']]);
     expect(codeOf(() => readRows(excel([], [], sheet('<row><c><v>1</v></c></row>'.repeat(500_000)))))).toBe('too_many_rows');
     expect(codeOf(() => readRows(excel([], [], sheet(`<row ${Array.from({ length: 500_000 }, (_v, i) => `a${i}=""`).join(' ')}/>`))))).toBe('not_xlsx');
     expect(Date.now() - start).toBeLessThan(30_000); // takes about a second; without the limits, minutes
