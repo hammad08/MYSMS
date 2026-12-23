@@ -3132,6 +3132,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '409':
+          description: There is no current academic session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '413':
           description: Payload too large
           content:
@@ -8192,18 +8198,27 @@ components:
           type: integer
         ready_rows:
           type: integer
+          description: New students without errors. ready_rows, existing_rows and error_rows add up to total_rows.
         error_rows:
           type: integer
         existing_rows:
           type: integer
+          description: Rows without errors about a student the school already has; on_existing decides what happens to them.
         generated_admission_rows:
           type: integer
+          description: New students who will get the next admission number.
         errors:
           type: array
           items:
             $ref: '#/components/schemas/ImportRowError'
         sample_ready:
           type: array
+          description: The first 10 new students.
+          items:
+            $ref: '#/components/schemas/ImportRowPreview'
+        existing:
+          type: array
+          description: Every row counted in existing_rows, with the admission number the student has now.
           items:
             $ref: '#/components/schemas/ImportRowPreview'
       additionalProperties: false
@@ -8217,6 +8232,7 @@ components:
       - generated_admission_rows
       - errors
       - sample_ready
+      - existing
     ImportRowError:
       type: object
       properties:
@@ -8228,12 +8244,18 @@ components:
           type: string
         message:
           type: string
+        detail:
+          type:
+          - string
+          - 'null'
+          description: 'What the message names, to say it in another language: the other rows ("5, 12"), a class or section, an admission number or a student. Null when there is nothing to name'
       additionalProperties: false
       required:
       - row
       - column
       - code
       - message
+      - detail
     ImportRowPreview:
       type: object
       properties:
@@ -8279,7 +8301,7 @@ components:
         only_valid_rows:
           type: boolean
           default: true
-          description: If false and any row has errors, nothing is imported (422).
+          description: If false and any row has errors, nothing is imported (422). If true, the rows without errors are imported, all of them or none.
       additionalProperties: false
       required:
       - import_job_id
@@ -8299,6 +8321,7 @@ components:
           - previewed
           - committed
           - failed
+          description: failed means the last try to import was undone completely; it can be tried again.
         total_rows:
           type: integer
         created_rows:

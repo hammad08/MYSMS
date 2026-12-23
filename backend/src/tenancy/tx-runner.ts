@@ -13,7 +13,7 @@ export interface TxIdentity { kind: TxKind; schoolId: string | null; role: strin
 export class TxRunner {
   constructor(private readonly prisma: PrismaService, private readonly ctx: RequestContext, @Inject(APP_CONFIG) private readonly cfg: AppConfig) {}
 
-  async execute<T>(id: TxIdentity, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  async execute<T>(id: TxIdentity, fn: (tx: Tx) => Promise<T>, timeoutMs = this.cfg.db.txTimeoutMs): Promise<T> {
     const base = this.ctx.store();
     const active = base?.activeTx;
     if (active) {
@@ -26,6 +26,6 @@ export class TxRunner {
       await tx.$queryRaw`SELECT set_config('app.school_id', ${id.schoolId ?? ''}, true), set_config('app.role', ${id.role}, true)`;
       if (!base) return fn(tx);
       return this.ctx.runWith({ ...base, activeTx: { kind: id.kind, client: tx } }, () => fn(tx));
-    }, { timeout: this.cfg.db.txTimeoutMs, maxWait: 5000 });
+    }, { timeout: timeoutMs, maxWait: 5000 });
   }
 }

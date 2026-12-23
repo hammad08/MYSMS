@@ -145,9 +145,18 @@ export class GuardiansService {
   }
 
   /** number -> STOP consent state, for numbers that ever replied STOP to this school, also when no guardian has them now. */
-  private async stoppedNumbers(db: Tx, numbers: string[]): Promise<Map<string, ConsentState>> {
+  async stoppedNumbers(db: Tx, numbers: string[]): Promise<Map<string, ConsentState>> {
     const rows = await db.whatsappStop.findMany({ where: { whatsappNumber: { in: numbers } } });
     return new Map(rows.map((r) => [r.whatsappNumber, { ...NO_CONSENT, optedOutAt: r.stoppedAt, optOutSource: 'stop_reply' }]));
+  }
+
+  /**
+   * "school number" of those that replied STOP. Asked again whenever messages are sent: a STOP that arrives while a student with this
+   * number is being saved finds no row of that student to switch off.
+   */
+  private async stops(db: Tx, of: { schoolId: string; number: string | null }[]): Promise<Set<string>> {
+    const rows = await db.whatsappStop.findMany({ where: { whatsappNumber: { in: [...new Set(of.flatMap((x) => x.number ?? []))] }, schoolId: { in: [...new Set(of.map((x) => x.schoolId))] } } });
+    return new Set(rows.map((r) => `${r.schoolId} ${r.whatsappNumber}`));
   }
 
   // ------------------------------------------------------------------ for other tasks (messaging, attendance)
@@ -173,12 +182,13 @@ export class GuardiansService {
       include: { student: { include: { guardians: { where: { isPrimary: true, deletedAt: null }, take: 1 } } } },
     });
     const sections = new Map((await db.section.findMany({ where: { id: { in: [...new Set(enrollments.map((e) => e.sectionId))] } }, include: { class: { select: { name: true } } } })).map((x) => [x.id, x]));
+    const stops = await this.stops(db, enrollments.map((e) => ({ schoolId: e.schoolId, number: e.student.guardians[0]?.whatsappNumber ?? e.student.whatsappNumber })));
     return enrollments
       .map((e) => {
         const g = e.student.guardians[0] ?? null;
         const number = g?.whatsappNumber ?? e.student.whatsappNumber ?? null;
         const optedIn = g ? g.whatsappOptIn : e.student.whatsappOptIn;
-        const stop = (g ? g.optOutSource : e.student.optOutSource) === 'stop_reply';
+        const stop = (g ? g.optOutSource : e.student.optOutSource) === 'stop_reply' || stops.has(`${e.schoolId} ${number}`);
         return {
           studentId: e.student.id, admissionNo: e.student.admissionNo, name: e.student.name, rollNo: e.rollNo,
           sectionId: e.sectionId, sectionName: sections.get(e.sectionId)!.name, className: sections.get(e.sectionId)!.class.name,
@@ -193,8 +203,9 @@ export class GuardiansService {
   /** The primary contacts (full number, for sending) by student id. A student without a guardian, or deleted, is absent. */
   async getPrimaryContacts(db: Tx, studentIds: string[]): Promise<Map<string, PrimaryContact>> {
     const rows = await db.guardian.findMany({ where: { studentId: { in: studentIds }, isPrimary: true, deletedAt: null, student: { deletedAt: null } } });
+    const stops = await this.stops(db, rows.map((g) => ({ schoolId: g.schoolId, number: g.whatsappNumber })));
     return new Map(rows.map((g) => [g.studentId, {
-      guardianId: g.id, whatsappE164: g.whatsappNumber, whatsappMasked: maskPhone(g.whatsappNumber), optedIn: g.whatsappOptIn, optedOutByStop: g.optOutSource === 'stop_reply',
+      guardianId: g.id, whatsappE164: g.whatsappNumber, whatsappMasked: maskPhone(g.whatsappNumber), optedIn: g.whatsappOptIn, optedOutByStop: g.optOutSource === 'stop_reply' || stops.has(`${g.schoolId} ${g.whatsappNumber}`),
     }]));
   }
 

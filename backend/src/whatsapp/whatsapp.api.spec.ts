@@ -579,6 +579,16 @@ describe('webhook', () => {
     expect((await rows())[0].status).toBe('failed');
   });
 
+  it('a STOP that arrived while the student was being saved still holds, when choosing who gets a message and when sending', async () => {
+    const a = await addStudent(A, { number: '+923007770009' }), b = await addStudent(B, { number: '+923007770009' });
+    await enq(A, 'notice', [noticeItem(a.id)]); await enq(B, 'notice', [noticeItem(b.id)]);
+    // The student is saved with permission although the number is on the list, for school A only.
+    await sql(`INSERT INTO whatsapp_stops(school_id, whatsapp_number) VALUES ($1, '+923007770009')`, [A.schoolId]);
+    await tickAll();
+    expect((await rows()).map((r: any) => [r.school_id === A.schoolId, r.status, r.error_code]).sort()).toEqual([[false, 'sent', null], [true, 'cancelled', 'OPTED_OUT']]);
+    expect((await enq(A, 'notice', [noticeItem(a.id)])).items[0]).toMatchObject({ status: 'skipped', reason: 'OPTED_OUT' });
+  });
+
   it('a STOP reply opts the number out in every school, cancels queued messages and stops later sends', async () => {
     const shared = '+923007770001';
     const a = await addStudent(A, { number: shared }); const b = await addStudent(B, { number: shared }); const other = await addStudent(A);
