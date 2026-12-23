@@ -35,12 +35,16 @@ describe('variables on a host without a shell', () => {
     const plan = planHosted(typed({ ...school, SETUP_ADMIN_PASSWORD: undefined }), '/ca.crt');
     expect(plan.ownerUrl).toBeDefined(); expect(plan.school).toBeUndefined(); expect(plan.schoolNeeds).toEqual(['SETUP_ADMIN_PASSWORD']);
   });
+  it('makes no gate account from a left-over email', () => {
+    expect(planHosted(typed({ ...school, SETUP_GATE_EMAIL: 'gate@school.example' }), '/ca.crt').school?.gate).toBeUndefined();
+    expect(planHosted(typed({ ...school, SETUP_GATE_EMAIL: 'gate@school.example', SETUP_GATE_PASSWORD: 'long-enough-2' }), '/ca.crt').school?.gate?.email).toBe('gate@school.example');
+  });
   it('says what is wrong with names, never values', () => {
     expect(problems({ SUPABASE_DB_HOST: 'db.abcdefgh.supabase.co' })).toMatch(/SUPABASE_DB_HOST.*Session pooler/);
     expect(problems({ SUPABASE_URL: 'https://supabase.com/dashboard/project/abcdefgh' })).toMatch(/SUPABASE_URL/);
     const short = problems({ ...school, SETUP_ADMIN_PASSWORD: 'tiny-pw' });
     expect(short).toMatch(/^SETUP_ADMIN_PASSWORD must be at least 10/); expect(short).not.toContain('tiny-pw');
-    expect(problems({ ...school, SETUP_GATE_EMAIL: 'gate@school.example' })).toMatch(/^Set SETUP_GATE_PASSWORD/);
+    expect(problems({ ...school, SETUP_GATE_EMAIL: 'gate@school.example', SETUP_GATE_PASSWORD: 'tiny' })).toMatch(/^Set SETUP_GATE_PASSWORD/);
   });
 });
 

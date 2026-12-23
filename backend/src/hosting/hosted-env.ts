@@ -60,7 +60,7 @@ export function planHosted(source: Env, caFile: string): HostedPlan {
   let school: CreateSchoolArgs | undefined;
   const schoolNeeds = SCHOOL_VARIABLES.filter((k) => !get(k));
   if (ownerUrl && !schoolNeeds.length) {
-    const gate = get('SETUP_GATE_EMAIL');
+    const gate = source.SETUP_GATE_PASSWORD ? get('SETUP_GATE_EMAIL') : undefined; // without its password: left over from an earlier time
     try {
       school = parseCreateSchoolArgs(
         ['--name', get('SETUP_SCHOOL_NAME')!, '--admin-name', get('SETUP_ADMIN_NAME')!, '--admin-email', get('SETUP_ADMIN_EMAIL')!, '--language', get('SETUP_LANGUAGE') ?? 'en', ...(gate ? ['--gate-email', gate] : [])],

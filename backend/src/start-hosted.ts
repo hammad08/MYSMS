@@ -58,10 +58,18 @@ async function setUpAlone(plan: HostedPlan, cfg: AppConfig, files: MigrationFile
   const schools: { id: string; name: string; gate: boolean }[] = (await owner.query(`SELECT s.id, s.name, EXISTS (SELECT 1 FROM staff_profiles p WHERE p.school_id = s.id AND p.role = 'gate') AS gate FROM schools s WHERE s.deleted_at IS NULL`)).rows;
 
   if (!schools.length && plan.schoolNeeds.length) throw new Error(`There is no school yet, and to make it these are missing: ${plan.schoolNeeds.join(', ')}`);
-  const wanted = plan.school;
+  const hasAccount = async (email: string) => (await owner.query('SELECT 1 FROM staff_profiles WHERE lower(email) = $1 LIMIT 1', [email])).rows.length > 0;
+  let wanted = plan.school;
+  if (wanted?.gate && (await hasAccount(wanted.gate.email))) {
+    say('No gate phone account was made: the email in SETUP_GATE_EMAIL already has one.');
+    wanted = { ...wanted, gate: undefined };
+  }
   const same = wanted && schools.find((s) => s.name.toLowerCase() === wanted.name.toLowerCase());
   const needsGate = !!wanted?.gate && !!same && !same.gate;
-  if (wanted && (!schools.length || needsGate)) {
+  // The values stay in the environment and the server starts often, also after the admin renamed the school. So a school is only made for
+  // an admin who has no account yet.
+  const known = wanted && (await hasAccount(wanted.admin.email));
+  if (wanted && ((!same && !known) || needsGate)) {
     const { AppModule } = await import('./app.module');
     const { SchoolsService } = await import('./schools/schools.service');
     const { runCreateSchool } = await import('./schools/create-school.cli');
@@ -69,14 +77,16 @@ async function setUpAlone(plan: HostedPlan, cfg: AppConfig, files: MigrationFile
     const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error'] });
     try {
       const service = app.get(SchoolsService);
-      if (needsGate) { await service.addGate(same!.id, wanted.gate!, { id: null, role: 'system', name: 'server setup' }); say('Gate phone account made.'); }
-      else { await runCreateSchool(wanted, { schools: service, normalizePhone, log: () => undefined }); say(`First school and its admin made${wanted.gate ? ', and the gate phone account' : ''}. You can sign in to the app.`); }
+      if (needsGate) { await service.addGate(same!.id, wanted!.gate!, { id: null, role: 'system', name: 'server setup' }); say('Gate phone account made.'); }
+      else { await runCreateSchool(wanted, { schools: service, normalizePhone, log: () => undefined }); say(`School "${wanted.name}" and its admin made${wanted.gate ? ', and the gate phone account' : ''}. You can sign in to the app.`); }
     } catch (e) {
       // Left over from a start that broke off, or an address already used in this project. Without a hint no later start would get past it.
-      if (/email already exists/i.test((e as Error).message)) throw new Error(`Supabase already has an account with the email in ${needsGate ? 'SETUP_GATE_EMAIL' : 'SETUP_ADMIN_EMAIL or SETUP_GATE_EMAIL'}. Delete that user in Supabase, Authentication, Users, or use another email`);
+      if (/email already exists/i.test((e as Error).message)) throw new Error(`Supabase already has an account with the email in ${needsGate ? 'SETUP_GATE_EMAIL' : 'SETUP_ADMIN_EMAIL or SETUP_GATE_EMAIL'}. Use another email. If the account is left over from a start that broke off, delete it in Supabase, Authentication, Users`);
       throw e;
     } finally { await app.close(); }
-  } else say('There is a school already; none was made.');
+  } else if (wanted && !same) say('No school was made: the email in SETUP_ADMIN_EMAIL already belongs to someone in a school. For another school, use another email.');
+  else if (wanted && !known) say('No school was made: there is one with the name in SETUP_SCHOOL_NAME already. For another school, use another name.');
+  else say('There is a school already; none was made.');
 }
 
 async function start() {
