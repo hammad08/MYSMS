@@ -43,6 +43,7 @@ import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolSearchBar
+import com.school.sms.core.ui.components.PageBody
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.marginLine
@@ -70,37 +71,39 @@ fun StudentsScreen(state: StudentsState, admin: Boolean, act: StudentsActions, o
             subtitle = if (state.rows.isEmpty() && state.loading) state.section?.label ?: " " else state.section?.let { stringResource(R.string.students_in, it.label, count) } ?: count,
             actions = { if (state.sections.size > 1) HeaderButton({ choosing = true }, Modifier.padding(end = 12.dp)) { Text(stringResource(R.string.students_class), style = MaterialTheme.typography.titleSmall) } },
         )
-        Column(Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SchoolSearchBar(state.query, act.search, placeholder = stringResource(R.string.students_search))
-            if (unreachable > 0) Surface({ onlyUnreachable = !onlyUnreachable }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = RegisterColors.LightAmber, contentColor = RegisterColors.Amber) {
-                Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-                    Text(pluralStringResource(R.plurals.students_unreachable, unreachable, unreachable), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text(stringResource(if (onlyUnreachable) R.string.students_show_all else R.string.students_show), textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.titleSmall)
-                }
-            }
-        }
-        HorizontalDivider(color = RegisterColors.Rule)
-        when {
-            shown.isNotEmpty() -> LazyColumn(Modifier.weight(1f).then(if (state.section != null) Modifier.marginLine(46.dp) else Modifier)) {
-                items(shown, key = { it.id }) { Line(it, state.section != null) { act.open(it.id) } }
-                if (state.more || state.failure != null) item {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Problem(state.failure)
-                        SecondaryButton(stringResource(R.string.students_more), if (state.failure != null) act.retry else act.more, Modifier.fillMaxWidth(), enabled = !state.loading)
+        PageBody {
+            Column(Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SchoolSearchBar(state.query, act.search, placeholder = stringResource(R.string.students_search))
+                if (unreachable > 0) Surface({ onlyUnreachable = !onlyUnreachable }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = RegisterColors.LightAmber, contentColor = RegisterColors.Amber) {
+                    Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                        Text(pluralStringResource(R.plurals.students_unreachable, unreachable, unreachable), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        Text(stringResource(if (onlyUnreachable) R.string.students_show_all else R.string.students_show), textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.titleSmall)
                     }
                 }
             }
-            state.loading -> LoadingState(Modifier.weight(1f))
-            state.failure != null -> ErrorState(messageText(state.failure), Modifier.weight(1f), onRetry = act.retry)
-            else -> Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                val searched = state.query.isNotBlank()
-                Hint(stringResource(if (searched) R.string.students_no_match else if (state.sections.isEmpty() && !admin) R.string.students_no_class else R.string.students_none))
-                if (searched && state.section != null && state.sections.size > 1) SecondaryButton(stringResource(R.string.students_search_all), { act.choose(null) }, Modifier.fillMaxWidth())
-            }
-        }
-        if (admin) {
             HorizontalDivider(color = RegisterColors.Rule)
-            Column(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp)) { PrimaryButton(stringResource(R.string.student_add), act.add, Modifier.fillMaxWidth()) }
+            when {
+                shown.isNotEmpty() -> LazyColumn(Modifier.weight(1f).then(if (state.section != null) Modifier.marginLine(46.dp) else Modifier)) {
+                    items(shown, key = { it.id }) { Line(it, state.section != null) { act.open(it.id) } }
+                    if (state.more || state.failure != null) item {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Problem(state.failure)
+                            SecondaryButton(stringResource(R.string.students_more), if (state.failure != null) act.retry else act.more, Modifier.fillMaxWidth(), enabled = !state.loading)
+                        }
+                    }
+                }
+                state.loading -> LoadingState(Modifier.weight(1f))
+                state.failure != null -> ErrorState(messageText(state.failure), Modifier.weight(1f), onRetry = act.retry)
+                else -> Column(Modifier.weight(1f).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val searched = state.query.isNotBlank()
+                    Hint(stringResource(if (searched) R.string.students_no_match else if (state.sections.isEmpty() && !admin) R.string.students_no_class else R.string.students_none))
+                    if (searched && state.section != null && state.sections.size > 1) SecondaryButton(stringResource(R.string.students_search_all), { act.choose(null) }, Modifier.fillMaxWidth())
+                }
+            }
+            if (admin) {
+                HorizontalDivider(color = RegisterColors.Rule)
+                Column(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp)) { PrimaryButton(stringResource(R.string.student_add), act.add, Modifier.fillMaxWidth()) }
+            }
         }
     }
     if (choosing) SectionPanel(state.sections, state.section?.id, everything = true, { act.choose(it); choosing = false }) { choosing = false }

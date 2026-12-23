@@ -64,6 +64,7 @@
     <string name="why_moved">The student is no longer in this class.</string>
     <string name="why_other">The school’s server could not use this entry. Mark it again.</string>
     <string name="att_hint_scanned">Not scanned means absent. Check them, then save.</string>
+    <string name="att_hint_taken">Attendance is taken. You can still change a mark.</string>
     <string name="att_scan">Scan cards</string>
     <string name="scan_title">Scan QR cards</string>
     <string name="scan_count">%1$d of %2$d</string>

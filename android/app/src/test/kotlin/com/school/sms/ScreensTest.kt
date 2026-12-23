@@ -209,6 +209,14 @@ class ScreensTest {
         for (text in listOf("کارڈ سکین کریں", "رپورٹ بھیجیں")) compose.onNodeWithText(text).assertIsDisplayed()
     }
 
+    /** On its side, the phone shows attendance on one half and the rest on the other. */
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    @Test fun adminHomeSideways() {
+        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), phone = PhoneState(toCheck = 1)) }
+        for (text in listOf("Scan cards", "Mark by hand", "Students", "Exams", "Daily diary", "Send reports")) compose.onNodeWithText(text).assertIsDisplayed()
+        picture("home-side-en")
+    }
+
     @Test fun teacherHome() {
         show("en") { Home(me(Role.TEACHER, listOf("diary.send_scoped"), listOf("Class 5 A")), day(1, 0), phone = PhoneState(3, 1)) }
         compose.onNodeWithText("${sectionLabel("Class 1", "A")} is not marked yet").assertIsDisplayed()
@@ -309,6 +317,18 @@ class ScreensTest {
         for (name in children.take(4)) compose.onNodeWithText(name).assertIsDisplayed()
         for (text in listOf("Everyone is present unless you mark them.", "Scan cards", "Not saved yet", "Save attendance")) compose.onNodeWithText(text).assertIsDisplayed()
         picture("attendance-side-en")
+    }
+
+    @Test fun hintAfterSaving() {
+        show("en") { Mark(marking().copy(taken = true, touched = false, save = SaveState.OnServer(at))) }
+        compose.onNodeWithText("Attendance is taken. You can still change a mark.").assertIsDisplayed()
+    }
+
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    @Test fun markSidewaysUrdu() {
+        show("ur") { Mark(marking()) }
+        for (i in 0..3) compose.onAllNodesWithText(listOf("حاضر", "غیر حاضر", "دیر", "چھٹی")[i]).onLast().assertIsDisplayed()
+        picture("attendance-side-ur")
     }
 
     @Config(qualifiers = "w640dp-h360dp-land-xhdpi", fontScale = 1.3f)

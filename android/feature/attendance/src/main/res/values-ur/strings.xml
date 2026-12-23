@@ -64,6 +64,7 @@
     <string name="why_moved">طالب علم اب اس کلاس میں نہیں۔</string>
     <string name="why_other">اسکول کا سرور یہ اندراج استعمال نہیں کر سکا۔ دوبارہ نشان لگائیں۔</string>
     <string name="att_hint_scanned">جس کا کارڈ سکین نہیں ہوا وہ غیر حاضر ہے۔ دیکھ کر محفوظ کریں۔</string>
+    <string name="att_hint_taken">حاضری لگ چکی ہے۔ آپ اب بھی تبدیلی کر سکتے ہیں۔</string>
     <string name="att_scan">کارڈ سکین کریں</string>
     <string name="scan_title">کارڈ سکین کریں</string>
     <string name="scan_count">%2$d میں سے %1$d</string>

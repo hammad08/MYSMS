@@ -48,6 +48,7 @@ import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
+import com.school.sms.core.ui.components.PageBody
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.theme.RegisterColors
@@ -64,20 +65,22 @@ fun <T> FormPage(
     BackHandler(unsaved) { leave() }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         SchoolTopAppBar(title, onNavigateBack = leave, subtitle = subtitle, actions = actions)
-        val data = state.data
-        when {
-            data != null -> {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { content(data) }
-                if (footer != null) {
-                    HorizontalDivider(color = RegisterColors.Rule)
-                    Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Problem(state.message)
-                        footer(data)
+        PageBody {
+            val data = state.data
+            when {
+                data != null -> {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { content(data) }
+                    if (footer != null) {
+                        HorizontalDivider(color = RegisterColors.Rule)
+                        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Problem(state.message)
+                            footer(data)
+                        }
                     }
                 }
+                state.failure != null -> ErrorState(messageText(state.failure), Modifier.weight(1f), onRetry = onRetry)
+                else -> LoadingState(Modifier.weight(1f))
             }
-            state.failure != null -> ErrorState(messageText(state.failure), Modifier.weight(1f), onRetry = onRetry)
-            else -> LoadingState(Modifier.weight(1f))
         }
     }
     if (asking) ConfirmPanel(stringResource(R.string.ui_unsaved_title), stringResource(R.string.ui_unsaved_text), stringResource(R.string.ui_unsaved_leave), false, null, { asking = false; onBack() }) { asking = false }

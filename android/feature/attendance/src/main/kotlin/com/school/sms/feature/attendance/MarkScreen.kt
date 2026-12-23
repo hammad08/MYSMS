@@ -8,18 +8,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -64,6 +59,7 @@ import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.components.SecondaryButton
+import com.school.sms.core.ui.components.besideCutout
 import com.school.sms.core.ui.components.marginLine
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.theme.RegisterColors
@@ -119,14 +115,14 @@ fun MarkScreen(
         when {
             state.rows.isNotEmpty() -> BoxWithConstraints(Modifier.weight(1f)) {
                 val save = { afterReason = {}; onSave(null) {} }
-                if (maxWidth > maxHeight * WIDE) Row(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+                if (maxWidth > maxHeight * WIDE) Row(Modifier.besideCutout()) {
                     Children(state, onMark, Modifier.weight(1f).fillMaxHeight())
                     VerticalDivider(color = RegisterColors.Rule)
-                    // The totals scroll when letters are large; the button always stays.
+                    // Large letters: this scrolls, totals first, and the button always stays.
                     Column(Modifier.width(280.dp).fillMaxHeight()) {
                         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                            Totals(state, perLine = 2, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                             Hint(state, onScan)
-                            Totals(state, perLine = 2, Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp))
                         }
                         Save(state, save)
                     }
@@ -172,6 +168,7 @@ private fun Hint(state: MarkUiState, onScan: (Boolean) -> Unit) {
             state.dayOff -> stringResource(R.string.att_day_off)
             // Nobody marked them, and still they are shown as absent: because cards were scanned.
             state.rows.any { it.open && it.choice == AttendanceStatus.ABSENT } -> stringResource(R.string.att_hint_scanned)
+            state.taken -> stringResource(R.string.att_hint_taken)
             else -> stringResource(R.string.att_hint)
         }
         Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)

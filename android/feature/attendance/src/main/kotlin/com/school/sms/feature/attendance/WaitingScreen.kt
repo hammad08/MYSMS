@@ -32,6 +32,7 @@ import com.school.sms.core.network.api.AttendanceConflict
 import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.SchoolTopAppBar
+import com.school.sms.core.ui.components.besideCutout
 import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.marginLine
 import com.school.sms.core.ui.theme.RegisterColors
@@ -63,7 +64,7 @@ fun WaitingScreen(
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         SchoolTopAppBar(stringResource(R.string.wait_title), onNavigateBack = onBack, subtitle = stringResource(R.string.wait_subtitle))
-        LazyColumn(Modifier.weight(1f).navigationBarsPadding()) {
+        LazyColumn(Modifier.weight(1f).besideCutout().navigationBarsPadding()) {
             state.message?.let { item { Note(stringResource(it), RegisterColors.Red) } }
             if (state.waiting.isEmpty() && state.problems.isEmpty() && state.twice?.isEmpty() == true) item { Note(stringResource(R.string.wait_nothing), RegisterColors.Green) }
             if (state.waiting.isNotEmpty()) {

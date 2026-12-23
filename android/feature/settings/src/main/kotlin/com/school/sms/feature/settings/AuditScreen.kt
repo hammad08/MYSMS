@@ -29,6 +29,7 @@ import com.school.sms.core.ui.components.ChoiceButton
 import com.school.sms.core.ui.components.ChoiceGrid
 import com.school.sms.core.ui.components.ErrorState
 import com.school.sms.core.ui.components.LoadingState
+import com.school.sms.core.ui.components.PageBody
 import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.components.SecondaryButton
@@ -48,32 +49,34 @@ fun AuditScreen(state: AuditUiState, onFilter: (AuditFilter) -> Unit, onMore: ()
     var panel by remember { mutableStateOf<Int?>(null) }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding()) {
         SchoolTopAppBar(stringResource(R.string.log_title), onNavigateBack = onBack, subtitle = stringResource(R.string.log_subtitle))
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(R.string.log_who to (state.people.find { it.first == f.who }?.second ?: everyone), R.string.log_what to stringResource(f.what.label), R.string.log_when to stringResource(f.period.label)).forEach { (title, value) ->
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(stringResource(title), style = MaterialTheme.typography.labelMedium)
-                    ChoiceButton(value, false, Modifier.fillMaxWidth()) { panel = title }
-                }
-            }
-        }
-        HorizontalDivider(color = RegisterColors.Rule)
-        when {
-            state.entries.isNotEmpty() -> LazyColumn(Modifier.weight(1f)) {
-                byDay(state.entries).forEach { (day, entries) ->
-                    item(key = "$day") { Heading(if (day == today) stringResource(R.string.log_today) else SchoolTime.shortDate(day, locale)) }
-                    items(entries, key = { it.id }) { Entry(it) }
-                }
-                item {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Problem(state.failure)
-                        if (state.more) SecondaryButton(stringResource(R.string.log_more), onMore, Modifier.fillMaxWidth(), enabled = !state.loading)
-                        Hint(stringResource(R.string.log_safe))
+        PageBody {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(R.string.log_who to (state.people.find { it.first == f.who }?.second ?: everyone), R.string.log_what to stringResource(f.what.label), R.string.log_when to stringResource(f.period.label)).forEach { (title, value) ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(stringResource(title), style = MaterialTheme.typography.labelMedium)
+                        ChoiceButton(value, false, Modifier.fillMaxWidth()) { panel = title }
                     }
                 }
             }
-            state.loading -> LoadingState(Modifier.weight(1f))
-            state.failure != null -> ErrorState(messageText(state.failure), Modifier.weight(1f), onRetry = onMore)
-            else -> Hint(stringResource(R.string.log_empty), Modifier.padding(16.dp))
+            HorizontalDivider(color = RegisterColors.Rule)
+            when {
+                state.entries.isNotEmpty() -> LazyColumn(Modifier.weight(1f)) {
+                    byDay(state.entries).forEach { (day, entries) ->
+                        item(key = "$day") { Heading(if (day == today) stringResource(R.string.log_today) else SchoolTime.shortDate(day, locale)) }
+                        items(entries, key = { it.id }) { Entry(it) }
+                    }
+                    item {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Problem(state.failure)
+                            if (state.more) SecondaryButton(stringResource(R.string.log_more), onMore, Modifier.fillMaxWidth(), enabled = !state.loading)
+                            Hint(stringResource(R.string.log_safe))
+                        }
+                    }
+                }
+                state.loading -> LoadingState(Modifier.weight(1f))
+                state.failure != null -> ErrorState(messageText(state.failure), Modifier.weight(1f), onRetry = onMore)
+                else -> Hint(stringResource(R.string.log_empty), Modifier.padding(16.dp))
+            }
         }
     }
     val close = { panel = null }
