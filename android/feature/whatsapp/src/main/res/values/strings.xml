@@ -155,10 +155,6 @@
         <item quantity="one">%1$d was not sent</item>
         <item quantity="other">%1$d were not sent</item>
     </plurals>
-    <plurals name="wa_on_the_way">
-        <item quantity="one">%1$d message is on its way</item>
-        <item quantity="other">%1$d messages are on their way</item>
-    </plurals>
     <plurals name="wa_parents_get">
         <item quantity="one">%1$d parent gets a message</item>
         <item quantity="other">%1$d parents get a message</item>

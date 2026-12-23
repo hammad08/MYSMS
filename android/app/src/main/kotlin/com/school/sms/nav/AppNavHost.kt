@@ -36,13 +36,20 @@ import com.school.sms.feature.auth.LoginViewModel
 import com.school.sms.feature.diary.DiaryRoute
 import com.school.sms.feature.exams.ExamsRoute
 import com.school.sms.feature.home.HomeScreen
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
 import com.school.sms.feature.home.HomeViewModel
+import com.school.sms.feature.home.TodayState
 import com.school.sms.feature.scanner.CameraScanner
 import com.school.sms.feature.settings.SettingsRoute
 import com.school.sms.feature.students.STUDENT_ID
 import com.school.sms.feature.students.StudentsRoute
 import com.school.sms.feature.whatsapp.WhatsappRoute
 import com.school.sms.core.network.api.Role as ApiRole
+
+private const val TRY_AGAIN_MS = 5_000L
 
 /** The role the screens are guarded for. The platform owner has no screens here and never gets past sign-in. */
 private fun roleOf(me: Me?): Role? = when (me?.role) {
@@ -110,8 +117,19 @@ fun AppNavHost(
                                 model.refresh()
                                 onPauseOrDispose { }
                             }
+                            // The internet may come back while the screen is open.
+                            val failed = today is TodayState.Failed
+                            val owner = LocalLifecycleOwner.current
+                            LaunchedEffect(failed) {
+                                if (failed) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                    while (true) {
+                                        delay(TRY_AGAIN_MS)
+                                        model.refresh(quietly = true)
+                                    }
+                                }
+                            }
                             val phone by model.phone.collectAsStateWithLifecycle()
-                            HomeScreen(it, today, phone, { to -> navController.navigate(to.pattern) }, model::refresh, onSignOut, onLanguage)
+                            HomeScreen(it, today, phone, { to -> navController.navigate(to.pattern) }, { model.refresh() }, onSignOut, onLanguage)
                         }
                         Route.AttendanceTake -> TakeAttendance(scanFirst = false) { navController.popBackStack(route.pattern, inclusive = true) }
                         Route.Scanner -> if (role == Role.GATE) Gate(onSignOut, onLanguage) else TakeAttendance(scanFirst = true) { navController.popBackStack(route.pattern, inclusive = true) }

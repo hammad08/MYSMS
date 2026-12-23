@@ -168,6 +168,38 @@ describe('notices', () => {
     expect((await api.as(B, 'admin', 'get', `/notices/${mine.id}`)).status).toBe(404); expect((await api.as(B, 'admin', 'post', '/notices', { ...WINTER, audience_type: 'section', audience_ref: S.sectionA })).status).toBe(404);
   });
 
+  it('shows a teacher who got the notices they wrote, only for their own children, and lets them try again', async () => {
+    await canSend(true);
+    const list = async () => (await api.get('teacher', '/messages/batches?kind=notice')).body.data;
+    const mine = await create({ audience_type: 'section', audience_ref: S.sectionA }, 'teacher'), theirs = await create();
+    await send(theirs.id, 4); // by the admin, who wrote it
+    const other = (await api.get('admin', '/messages/batches')).body.data[0].id;
+    expect(await list()).toEqual([]);
+    expect((await api.get('teacher', `/messages/batches/${other}`)).status).toBe(404);
+
+    fake.failFor('+923001000002', 'invalid_number');
+    const { batch_id: id } = (await send(mine.id, 3, {}, 'teacher')).body; await worker.tick({ limit: 50 });
+    expect(await list()).toMatchObject([{ id, total: 3, counts: { sent: 2, failed: 1 } }]);
+    const b = (await api.get('teacher', `/messages/batches/${id}`)).body, failed = b.messages.find((m: any) => m.status === 'failed');
+    expect(b.messages.map((m: any) => m.student_name).sort()).toEqual(['Student 1', 'Student 3', 'Student 4']); expect(JSON.stringify(b)).not.toContain('300100000');
+    expect((await api.post('teacher', `/messages/${failed.id}/retry`, {})).status).toBe(200);
+    expect((await api.post('teacher', `/messages/batches/${id}/cancel`, {})).status).toBe(403);
+
+    // An admin sends the teacher's notice to everybody: the teacher sees their own children in it, and tries only these again.
+    await sql(`DELETE FROM messages`);
+    const all = (await send(mine.id, 4, { audience: { audience_type: 'all' } })).body.batch_id;
+    await sql(`UPDATE messages SET status = 'failed', error_code = 'INVALID_NUMBER'`);
+    const [foreign] = await sql(`SELECT id FROM messages WHERE student_id = $1`, [kid(4)]);
+    const seen = (await api.get('teacher', `/messages/batches/${all}`)).body;
+    expect(seen).toMatchObject({ total: 3, counts: { failed: 3 } }); expect(seen.messages.map((m: any) => m.id)).not.toContain(foreign.id);
+    expect((await api.get('teacher', '/messages')).body.pagination.total).toBe(3);
+    expect((await api.post('teacher', `/messages/${foreign.id}/retry`, {})).status).toBe(404);
+    expect((await api.post('teacher', `/messages/batches/${all}/retry-failed`, {})).body).toMatchObject({ retried: 3 });
+    expect((await sql(`SELECT status FROM messages WHERE id = $1`, [foreign.id]))[0].status).toBe('failed');
+    await canSend(false);
+    expect((await api.get('teacher', '/messages/batches')).status).toBe(403);
+  });
+
   it('keeps a history of every send with its progress', async () => {
     const n = await create({ audience_type: 'section', audience_ref: S.sectionA });
     await send(n.id, 3); await worker.tick({ limit: 50 });

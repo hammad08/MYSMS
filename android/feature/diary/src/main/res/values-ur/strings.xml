@@ -47,7 +47,6 @@
     <string name="diary_who_got_it">دیکھیں کس کو ملی</string>
     <string name="diary_changed_before_send">ڈائری ابھی بدلی گئی ہے۔ کچھ نہیں بھیجا گیا۔ اسے پڑھ لیں، پھر دوبارہ بھیجیں۔</string>
     <string name="diary_send_unknown">جواب نہیں آیا، اس لیے ہو سکتا ہے ڈائری چلی گئی ہو۔ آپ دوبارہ بھیج سکتے ہیں: کسی کو دو بار نہیں ملے گی۔</string>
-    <string name="diary_send_not_allowed">آپ کو والدین کو بھیجنے کی اجازت نہیں۔ ایڈمن سے پوچھیں۔</string>
     <string name="diary_send_failed">ڈائری نہیں بھیجی جا سکی۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
     <plurals name="diary_parents">
         <item quantity="one">%1$d والدین</item>

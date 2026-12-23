@@ -27,7 +27,7 @@ interface MessagingApi {
         @Query("kind") kind: MessageKind? = null,
     ): MessagePage
 
-    /** Send history. Roles: admin. */
+    /** Send history. Roles: admin, teacher. */
     @GET("messages/batches")
     suspend fun listMessageBatches(
         @Query("page") page: Int? = null,

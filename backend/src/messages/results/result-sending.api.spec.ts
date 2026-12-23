@@ -232,7 +232,6 @@ describe('sending results', () => {
     // The diary and notices alone are not enough, for anything about results.
     await allow(false);
     expect((await go('teacher')).status).toBe(403);
-    expect((await api.get('teacher', '/messages')).status).toBe(403);
     expect(await sql(`SELECT 1 FROM result_publications`)).toEqual([]);
 
     await allow(true);
@@ -258,6 +257,7 @@ describe('sending results', () => {
     // The batch of another section, or another kind of message, looks as if it did not exist.
     const [m] = await sql(`SELECT id FROM messages WHERE student_id = $1`, [kid(1)]);
     const hidden = async () => {
+      expect((await api.get('teacher', '/messages/batches')).body.data).toEqual([]);
       expect((await api.get('teacher', `/messages/batches/${r.body.batch_id}`)).status).toBe(404);
       expect((await api.post('teacher', `/messages/batches/${r.body.batch_id}/retry-failed`, {})).status).toBe(404);
     };
@@ -269,6 +269,14 @@ describe('sending results', () => {
     await sql(`UPDATE enrollments SET section_id = $1`, [S.sectionA]);
     expect((await api.get('teacher', '/messages')).body.pagination.total).toBe(N); // children who moved to them since
     await sql(`UPDATE message_batches SET ref = jsonb_set(ref, '{section_id}', to_jsonb($1::text))`, [S.sectionA]);
+    // With the diary and notices alone, results stay out of sight.
+    expect((await api.get('teacher', '/messages/batches')).body.data).toHaveLength(2);
+    await allow(false); await hidden();
+    expect((await api.get('teacher', '/messages')).body.data).toEqual([]);
+    expect((await api.post('teacher', `/messages/${m.id}/retry`, {})).status).toBe(404);
+    await sql(`UPDATE staff_profiles SET can_send_diary = false, can_send_notices = false`);
+    for (const path of ['/messages', '/messages/batches', `/messages/batches/${r.body.batch_id}`]) expect((await api.get('teacher', path)).status).toBe(403);
+    await allow(true); await sql(`UPDATE staff_profiles SET can_send_diary = false`);
     await sql(`ALTER TABLE message_batches DISABLE TRIGGER ALL`);
     await sql(`UPDATE message_batches SET kind = 'diary'`); await hidden();
     await sql(`ALTER TABLE message_batches ENABLE TRIGGER ALL`);

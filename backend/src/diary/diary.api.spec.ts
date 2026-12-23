@@ -188,4 +188,13 @@ describe('sending the diary', () => {
     await sql(`UPDATE guardians SET whatsapp_opt_in = true`);
     expect((await send(id)).body).toMatchObject({ queued: 4, skipped: 0 });
   });
+
+  it('shows a teacher who got the diary of their own section', async () => {
+    await canSend(true);
+    const { batch_id: id } = (await send((await create()).body.id, 'teacher')).body;
+    expect((await api.get('teacher', '/messages/batches?kind=diary')).body.data).toMatchObject([{ id, kind: 'diary' }]);
+    expect((await api.get('teacher', `/messages/batches/${id}`)).body.messages.length).toBeGreaterThan(0);
+    await sql(`UPDATE message_batches SET ref = jsonb_set(ref, '{section_id}', to_jsonb($1::text))`, [S.sectionB]);
+    expect((await api.get('teacher', `/messages/batches/${id}`)).status).toBe(404); expect((await api.get('teacher', '/messages')).body.data).toEqual([]);
+  });
 });

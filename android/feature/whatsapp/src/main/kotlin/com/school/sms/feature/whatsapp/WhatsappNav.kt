@@ -34,7 +34,12 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
     }
     val admin = me.role == Role.ADMIN
     // The server refuses it too. A teacher gets here only if an admin takes the permission away while the screen is open.
-    if (!me.maySendResults && route in listOf(Route.SendReportsWizard, Route.SendReportsOf, Route.SendReportsStatus)) {
+    val allowed = when (route) {
+        Route.SendReportsWizard, Route.SendReportsOf -> me.maySendResults
+        Route.SendReportsStatus -> me.maySendAnything
+        else -> true
+    }
+    if (!allowed) {
         LaunchedEffect(Unit) { onHome(null) }
         return true
     }
@@ -93,7 +98,7 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
                 state, school, admin,
                 SendNoticeActions(
                     model::kind, model::schoolClass, model::section, model::student, { model.send(status) }, { state.notice?.let { onOpen(Route.SendNoticeWrite.path(it.id)) } },
-                    { f, student, message -> fix(f, student, message, model::retry, model::refresh) }, { onHome(null) }, model::refresh,
+                    { f, student, message -> fix(f, student, message, model::retry, model::refresh) }, model::refresh,
                 ),
                 onBack,
             )

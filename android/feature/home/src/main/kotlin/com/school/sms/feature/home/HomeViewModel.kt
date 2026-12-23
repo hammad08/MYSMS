@@ -41,10 +41,11 @@ class HomeViewModel @Inject constructor(private val store: AttendanceStore, priv
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhoneState())
     private var job: Job? = null
 
-    /** Called whenever the screen comes back. What is shown stays until there is an answer. */
-    fun refresh() {
+    /** Called whenever the screen comes back. What is shown stays until there is an answer. [quietly]: also a failure stays until then. */
+    fun refresh(quietly: Boolean = false) {
+        if (quietly && job?.isActive == true) return
         job?.cancel()
-        if (_today.value is TodayState.Failed) _today.value = TodayState.Loading
+        if (!quietly && _today.value is TodayState.Failed) _today.value = TodayState.Loading
         job = viewModelScope.launch {
             store.upload() // first, so that the counts below include it
             val r = store.loadDayStatus()

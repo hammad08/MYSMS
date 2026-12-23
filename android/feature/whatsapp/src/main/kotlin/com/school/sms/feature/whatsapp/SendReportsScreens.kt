@@ -81,7 +81,9 @@ private fun ChooseReports(state: SendReportsState, admin: Boolean, act: SendRepo
     val ready = state.ready
     val troubles = state.troubles
     SendPage(
-        stringResource(R.string.wa_reports), stringResource(R.string.wa_step_1), onBack, state.sessions.isNotEmpty() || !state.loading && state.failure == null, state.failure, act.refresh, state.message ?: state.failure, state.busy,
+        stringResource(R.string.wa_reports), stringResource(R.string.wa_step_1), onBack, state.sessions.isNotEmpty() || !state.loading && state.failure == null, state.failure, act.refresh,
+        // Said once: in place of the list when there is none, otherwise at the bottom.
+        state.message ?: state.failure.takeIf { state.preview != null || state.section == null || state.term == null }, state.busy,
         footer = if (ready.isEmpty()) null else ({
             PrimaryButton(pluralStringResource(R.plurals.wa_next_check, chosen, chosen), { act.check(true) }, Modifier.fillMaxWidth(), enabled = chosen > 0 && !state.busy && state.unsure == null)
         }),

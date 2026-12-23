@@ -267,7 +267,7 @@ class DiaryTest {
     @Test fun `why it was not sent`() = runTest {
         stored = entry(1, null, line("ma", "Old"))
         val model = opened()
-        for ((problem, text) in listOf(refusal(403, "forbidden") to R.string.diary_send_not_allowed, IOException() to R.string.diary_send_unknown, refusal(502, "upstream_error") to R.string.diary_send_failed)) {
+        for ((problem, text) in listOf(refusal(403, "forbidden") to com.school.sms.core.ui.R.string.ui_not_allowed, IOException() to R.string.diary_send_unknown, refusal(502, "upstream_error") to R.string.diary_send_failed)) {
             coEvery { diary.sendDiary(any(), any()) } throws problem
             model.send()
             advanceUntilIdle()

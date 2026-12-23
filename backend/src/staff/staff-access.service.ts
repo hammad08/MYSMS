@@ -31,7 +31,9 @@ export class StaffAccessService {
     return ok;
   }
 
-  async assertCanSend(what: Sendable): Promise<void> {
-    if (!(await this.canSend(what))) throw ApiError.forbidden(`You have not been given permission to send ${what === 'diary' ? 'the diary' : what}. Ask an admin.`);
+  /** One of them is enough. */
+  async assertCanSend(...what: Sendable[]): Promise<void> {
+    for (const w of what) if (await this.canSend(w)) return;
+    throw ApiError.forbidden(`You have not been given permission to send ${what.length > 1 ? 'to parents' : what[0] === 'diary' ? 'the diary' : what[0]}. Ask an admin.`);
   }
 }

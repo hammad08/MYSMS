@@ -263,7 +263,7 @@ class DiaryViewModel @Inject constructor(
     private fun whyNotSent(e: ApiFailure) = when {
         e == ApiFailure.Offline -> R.string.diary_send_unknown
         e !is ApiFailure.Refused -> textFor(e)
-        e.status == 403 -> R.string.diary_send_not_allowed
+        e.status == 403 -> UiR.string.ui_not_allowed
         e.status == 409 || e.status == 404 -> R.string.diary_changed_before_send
         else -> R.string.diary_send_failed
     }

@@ -37,6 +37,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
@@ -91,6 +93,10 @@ private val Section.label get() = sectionLabel(className, name)
 
 /** Homework may be in Urdu while the app is in English, or the other way round: each text runs in its own direction. */
 private fun TextStyle.ownDirection() = copy(textDirection = TextDirection.Content)
+
+/** Text to read: in the direction of its own language, but on the side where its subject stands. */
+@Composable
+private fun TextStyle.underSubject() = ownDirection().copy(textAlign = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left)
 
 @Composable
 fun DiaryScreen(state: DiaryState, act: DiaryActions, onBack: () -> Unit) {
@@ -187,8 +193,8 @@ private fun Homework(line: DiaryLine, onEdit: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = if (onEdit == null) 16.dp else 6.dp, bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
         Column(Modifier.weight(1f)) {
             Text(line.subjectName.orEmpty(), style = MaterialTheme.typography.titleMedium)
-            Text(line.homework, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge.ownDirection())
-            line.notes?.let { Text(it, Modifier.fillMaxWidth(), color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium.ownDirection()) }
+            Text(line.homework, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyLarge.underSubject())
+            line.notes?.let { Text(it, Modifier.fillMaxWidth(), color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium.underSubject()) }
             line.deadline?.let { Text(stringResource(R.string.diary_hand_in, SchoolTime.shortDate(LocalDate.parse(it), locale)), color = RegisterColors.Blue, style = MaterialTheme.typography.titleSmall) }
         }
         if (onEdit != null) IconButton(onEdit) { Icon(Icons.Default.Edit, stringResource(R.string.diary_edit, line.subjectName.orEmpty()), Modifier.size(22.dp), tint = RegisterColors.Blue) }
@@ -210,8 +216,8 @@ private fun Editor(state: DiaryState, d: Draft, act: DiaryActions, leave: (() ->
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = RegisterColors.LightAmber, contentColor = RegisterColors.Amber) {
                 Column(Modifier.padding(12.dp)) {
                     Text(stringResource(R.string.diary_theirs), style = MaterialTheme.typography.titleSmall)
-                    Text(theirs.homework, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.ownDirection())
-                    theirs.notes?.let { Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.ownDirection()) }
+                    Text(theirs.homework, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.underSubject())
+                    theirs.notes?.let { Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodyMedium.underSubject()) }
                 }
             }
         }

@@ -155,10 +155,6 @@
         <item quantity="one">%1$d کو نہیں بھیجا گیا</item>
         <item quantity="other">%1$d کو نہیں بھیجا گیا</item>
     </plurals>
-    <plurals name="wa_on_the_way">
-        <item quantity="one">%1$d پیغام جا رہا ہے</item>
-        <item quantity="other">%1$d پیغامات جا رہے ہیں</item>
-    </plurals>
     <plurals name="wa_parents_get">
         <item quantity="one">%1$d والد کو پیغام ملے گا</item>
         <item quantity="other">%1$d والدین کو پیغام ملے گا</item>
