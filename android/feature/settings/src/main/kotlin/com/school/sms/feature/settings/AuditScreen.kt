@@ -95,7 +95,7 @@ private fun <T> Choose(title: Int, options: List<T>, chosen: (T) -> Boolean, lab
 private fun Entry(entry: AuditLog) {
     val time = SchoolTime.clock(entry.createdAt, LocalConfiguration.current.locales[0])
     val text = stringResource(actionText(entry.action))
-    val name = nameOf(entry)
+    val name = nameOf(entry, stringResource(R.string.list_separator))
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp)) {
         Text(if (name == null) text else stringResource(R.string.log_named, text, "\u2068$name\u2069"), style = MaterialTheme.typography.titleMedium)
         Hint(stringResource(R.string.log_by, entry.actorName ?: stringResource(R.string.log_system), time))

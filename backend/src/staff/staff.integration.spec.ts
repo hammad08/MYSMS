@@ -202,7 +202,10 @@ describe('staff, assignments and can_send (PGlite)', () => {
       expect(await as('admin', env.A, 'delete', `/teacher-assignments/${mine.rows[0].id}`)).toMatchObject({ status: 204 });
       expect((await sections()).data).toEqual([]);
       expect((await as('admin', env.A, 'delete', `/teacher-assignments/${mine.rows[0].id}`)).status).toBe(404);
-      const acts = (await env.t.db.admin.query<any>(`SELECT action FROM audit_logs WHERE school_id = $1 AND entity = 'teacher_assignment'`, [env.A.schoolId])).rows.map((r) => r.action);
+      const acts = (await env.t.db.admin.query<any>(`SELECT action, before, after FROM audit_logs WHERE school_id = $1 AND entity = 'teacher_assignment'`, [env.A.schoolId])).rows.map((r) => {
+        expect(r.after ?? r.before).toMatchObject({ teacher_name: expect.any(String), section_label: expect.stringContaining('Class of Alpha') });
+        return r.action;
+      });
       expect(acts).toEqual(expect.arrayContaining(['assignment.create', 'assignment.update', 'assignment.delete']));
     });
   });

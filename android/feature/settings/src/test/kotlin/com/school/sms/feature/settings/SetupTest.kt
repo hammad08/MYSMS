@@ -72,11 +72,15 @@ class SetupTest {
     }
 
     @Test fun `the log names what was changed`() {
-        fun entry(before: JsonObject?, after: JsonObject?) = AuditLog("1", "s", "u", "Nadia", "class.update", "class", "c", before, after, null, null, "2026-12-22T09:00:00Z")
+        fun entry(before: JsonObject?, after: JsonObject?, entity: String = "class") = AuditLog("1", "s", "u", "Nadia", "$entity.update", entity, "c", before, after, null, null, "2026-12-22T09:00:00Z")
         fun named(name: String) = JsonObject(mapOf("name" to JsonPrimitive(name)))
-        assertEquals("Class 5", nameOf(entry(named("Class 4"), named("Class 5"))))
-        assertEquals("Class 4", nameOf(entry(named("Class 4"), null)))
-        assertNull(nameOf(entry(null, JsonObject(mapOf("name" to JsonNull)))))
+        assertEquals("Class 5", nameOf(entry(named("Class 4"), named("Class 5")), ", "))
+        assertEquals("Class 4", nameOf(entry(named("Class 4"), null), ", "))
+        assertNull(nameOf(entry(null, JsonObject(mapOf("name" to JsonNull))), ", "))
+        fun words(vararg w: Pair<String, String>) = JsonObject(w.associate { (k, v) -> k to JsonPrimitive(v) })
+        assertEquals("Class 4 B", nameOf(entry(null, words("class_name" to "Class 4", "name" to "B"), "section"), ", "))
+        assertEquals("Bilal, Class 4 B, Maths", nameOf(entry(null, words("teacher_name" to "Bilal", "section_label" to "Class 4 B", "subject_name" to "Maths"), "teacher_assignment"), ", "))
+        assertEquals("Bilal, Class 4 B", nameOf(entry(words("teacher_name" to "Bilal", "section_label" to "Class 4 B"), null, "teacher_assignment"), ", "))
     }
 
     private fun refused(status: Int) = HttpException(Response.error<Unit>(status, """{"error":{"code":"conflict","message":"x","details":[],"request_id":"r"}}""".toResponseBody()))

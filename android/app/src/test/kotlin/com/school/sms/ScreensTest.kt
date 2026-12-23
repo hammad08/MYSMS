@@ -247,6 +247,26 @@ class ScreensTest {
         picture("scan-en")
     }
 
+    /** The phone on its side: the camera, who was scanned, the list and the button are all there. */
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    @Test fun scanSideways() {
+        show("en") { Mark(scanning(ScanAnswer.Marked("Ayesha Khan", 1, PRESENT, at, onPhone = false))) }
+        for (text in listOf("Ayesha Khan", "5 not scanned yet", "Next: check 5 absent")) compose.onNodeWithText(text, substring = true).assertIsDisplayed()
+        picture("scan-side-en")
+    }
+
+    @Config(qualifiers = "w640dp-h360dp-land-xhdpi", fontScale = 1.3f)
+    @Test fun scanSidewaysSmallUrdu() {
+        show("ur") { Mark(scanning(ScanAnswer.Already("Hamza Ali", LATE, at))) }
+        picture("scan-side-small-ur")
+    }
+
+    @Config(qualifiers = "w640dp-h360dp-land-xhdpi")
+    @Test fun gateSideways() {
+        show("en") { GateScreen(ScanAnswer.Refused("old_version", "Bilal Raza"), listOf(), camera, {}, {}, {}, {}) }
+        picture("gate-side-en")
+    }
+
     @Test fun scanUrdu() {
         show("ur") { Mark(scanning(ScanAnswer.Already("Hamza Ali", LATE, at))) }
         picture("scan-ur")

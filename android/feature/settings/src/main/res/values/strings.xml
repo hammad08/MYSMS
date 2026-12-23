@@ -138,7 +138,7 @@
     <string name="session_switch_title">Switch the school to %1$s?</string>
     <string name="session_taken">This school year already exists or overlaps another one.</string>
     <string name="sessions_none">No school year yet. Add the first one below.</string>
-    <string name="sessions_subtitle">Classes and results belong to a year</string>
+    <string name="sessions_subtitle">With their classes and results</string>
     <string name="sessions_title">School years</string>
     <string name="settings_grading">Pass mark and grades</string>
     <string name="settings_missing">Not set up yet</string>

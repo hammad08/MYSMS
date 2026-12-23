@@ -12,6 +12,8 @@ const assignmentDto = (a: any) => ({
   id: a.id, user_id: a.staff.authUserId, teacher_name: a.staff.name, section_id: a.sectionId,
   section_label: a.section ? `${a.section.class.name} ${a.section.name}` : null, subject_id: a.subjectId, subject_name: a.subject?.name ?? null,
 });
+/** For the activity log: ids for the record, names for the people who read it. */
+const assignmentNames = (a: any) => { const { teacher_name, section_id, section_label, subject_id, subject_name } = assignmentDto(a); return { teacher_name, section_id, section_label, subject_id, subject_name }; };
 const ASSIGN_INCLUDE = { staff: true, section: { include: { class: true } }, subject: true } as const;
 
 /** Teacher CRUD, account lifecycle and teacher_assignments. Admin only (routes enforce it). Every write is audited in the same transaction. */
@@ -114,7 +116,7 @@ export class StaffService {
       const a = await db.teacherAssignment.findFirst({ where: { staffId: t.id, sectionId: dto.section_id, subjectId: dto.subject_id ?? null, deletedAt: null } });
       if (a) throw ApiError.conflict('This teacher already has this assignment');
       const row = await this.withDuplicateCheck(() => db.teacherAssignment.create({ data: { schoolId: t.schoolId, staffId: t.id, sectionId: dto.section_id, subjectId: dto.subject_id ?? null }, include: ASSIGN_INCLUDE }));
-      await this.audit.log('assignment.create', 'teacher_assignment', row.id, { after: { teacher: t.authUserId, section_id: row.sectionId, subject_id: row.subjectId } });
+      await this.audit.log('assignment.create', 'teacher_assignment', row.id, { after: { teacher: t.authUserId, ...assignmentNames(row) } });
       return assignmentDto(row);
     });
   }
@@ -127,17 +129,17 @@ export class StaffService {
       const subjectId = dto.subject_id === undefined ? cur.subjectId : dto.subject_id;
       await this.checkTarget(db, sectionId, subjectId);
       const row = await this.withDuplicateCheck(() => db.teacherAssignment.update({ where: { id }, data: { sectionId, subjectId }, include: ASSIGN_INCLUDE }));
-      await this.audit.log('assignment.update', 'teacher_assignment', id, { before: { section_id: cur.sectionId, subject_id: cur.subjectId }, after: { section_id: row.sectionId, subject_id: row.subjectId } });
+      await this.audit.log('assignment.update', 'teacher_assignment', id, { before: assignmentNames(cur), after: assignmentNames(row) });
       return assignmentDto(row);
     });
   }
 
   deleteAssignment(id: string) {
     return this.tx.run(async (db) => {
-      const cur = await db.teacherAssignment.findFirst({ where: { id, deletedAt: null } });
+      const cur = await db.teacherAssignment.findFirst({ where: { id, deletedAt: null }, include: ASSIGN_INCLUDE });
       if (!cur) throw ApiError.notFound('Assignment not found');
       await db.teacherAssignment.update({ where: { id }, data: { deletedAt: new Date() } });
-      await this.audit.log('assignment.delete', 'teacher_assignment', id, { before: { section_id: cur.sectionId, subject_id: cur.subjectId } });
+      await this.audit.log('assignment.delete', 'teacher_assignment', id, { before: assignmentNames(cur) });
     });
   }
 }

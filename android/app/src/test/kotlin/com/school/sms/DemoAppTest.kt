@@ -274,6 +274,7 @@ class DemoAppTest {
         compose.onNodeWithText("Activity log").performScrollTo().performClick()
         see(hasText("Gave a teacher a new password", substring = true))
         see(hasText("Added a class", substring = true))
+        see(hasText("Bilal Khan", substring = true) and hasText("Class 9 B", substring = true))
         compose.onNodeWithContentDescription("Back").performClick()
         see(hasText("Sign out"))
         compose.onNodeWithText("Sign out").performScrollTo().performClick()

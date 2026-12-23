@@ -3,17 +3,24 @@ package com.school.sms.feature.attendance
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -56,35 +63,55 @@ typealias CardCamera = @Composable (onCard: (String) -> Unit, modifier: Modifier
 internal val Night = Color(0xFF10162E)
 internal val NightQuiet = Color(0xFFD3DAEE)
 
-/** Camera above, the children without a card below. Nothing is final here: the next step is the list, which staff check and save. */
+/**
+ * Camera above and the children without a card below, or side by side when the phone lies on its side. Nothing is final here: the
+ * next step is the list, which staff check and save.
+ */
 @Composable
 internal fun ScanScreen(state: MarkUiState, camera: CardCamera, onCard: (String) -> Unit, onPresent: (String) -> Unit, onDone: () -> Unit) {
-    val locale = LocalConfiguration.current.locales[0]
     val open = state.rows.filter { it.open }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        Column(Modifier.fillMaxWidth().weight(1.2f).background(Night).statusBarsPadding()) {
-            Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.ui_back), tint = Color.White) }
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.scan_title), Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineSmall)
-                    state.section?.let { Text("${sectionLabel(it.className, it.sectionName)}, ${SchoolTime.shortDate(state.date, locale)}", color = NightQuiet, style = MaterialTheme.typography.bodySmall) }
-                }
-                if (state.rows.isNotEmpty()) Text(stringResource(R.string.scan_count, state.rows.size - open.size, state.rows.size), Modifier.padding(end = 10.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
-            }
-            if (state.dayOff) Text(stringResource(R.string.att_day_off), Modifier.padding(16.dp), color = Color.White, style = MaterialTheme.typography.bodyLarge)
-            else CameraWithAnswer(camera, onCard, state.lastScan)
+    BoxWithConstraints(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+        if (maxWidth > maxHeight) Row {
+            Scanner(state, open.size, camera, onCard, onDone, Modifier.weight(1f).fillMaxHeight().background(Night).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)))
+            NotScanned(open, !state.dayOff, onPresent, onDone, Modifier.weight(1f).fillMaxHeight().background(RegisterColors.Ground).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Top)))
+        } else Column {
+            Scanner(state, open.size, camera, onCard, onDone, Modifier.fillMaxWidth().weight(1.2f).background(Night).statusBarsPadding())
+            NotScanned(open, !state.dayOff, onPresent, onDone, Modifier.fillMaxWidth().weight(1f))
         }
+    }
+}
+
+@Composable
+private fun Scanner(state: MarkUiState, left: Int, camera: CardCamera, onCard: (String) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    Column(modifier) {
+        Row(Modifier.heightIn(min = 64.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(UiR.string.ui_back), tint = Color.White) }
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.scan_title), Modifier.semantics { heading() }, color = Color.White, style = MaterialTheme.typography.headlineSmall)
+                state.section?.let { Text("${sectionLabel(it.className, it.sectionName)}, ${SchoolTime.shortDate(state.date, locale)}", color = NightQuiet, style = MaterialTheme.typography.bodySmall) }
+            }
+            if (state.rows.isNotEmpty()) Text(stringResource(R.string.scan_count, state.rows.size - left, state.rows.size), Modifier.padding(end = 10.dp), color = Color.White, style = MaterialTheme.typography.titleLarge)
+        }
+        if (state.dayOff) Text(stringResource(R.string.att_day_off), Modifier.padding(16.dp), color = Color.White, style = MaterialTheme.typography.bodyLarge)
+        else CameraWithAnswer(camera, onCard, state.lastScan)
+    }
+}
+
+@Composable
+private fun NotScanned(open: List<MarkRow>, enabled: Boolean, onPresent: (String) -> Unit, onDone: () -> Unit, modifier: Modifier) {
+    Column(modifier) {
         Column(Modifier.fillMaxWidth().background(RegisterColors.Ground).padding(horizontal = 16.dp, vertical = 12.dp)) {
             Text(pluralStringResource(R.plurals.scan_left, open.size, open.size), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.scan_forgot), color = RegisterColors.Quiet, style = MaterialTheme.typography.bodySmall)
         }
         HorizontalDivider(color = RegisterColors.Rule)
-        LazyColumn(Modifier.weight(1f).marginLine(47.dp)) {
+        LazyColumn(Modifier.weight(1f).background(MaterialTheme.colorScheme.background).marginLine(47.dp)) {
             items(open, key = { it.child.studentId }) { row ->
                 Row(Modifier.heightIn(min = 56.dp).padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(row.child.rollNo?.toString().orEmpty(), Modifier.width(47.dp), color = RegisterColors.Quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
                     Text(row.child.name, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleMedium)
-                    SecondaryButton(stringResource(R.string.att_present), { onPresent(row.child.studentId) }, Modifier.padding(end = 12.dp), enabled = !state.dayOff)
+                    SecondaryButton(stringResource(R.string.att_present), { onPresent(row.child.studentId) }, Modifier.padding(end = 12.dp), enabled = enabled)
                 }
                 HorizontalDivider(color = RegisterColors.Rule)
             }
@@ -93,7 +120,7 @@ internal fun ScanScreen(state: MarkUiState, camera: CardCamera, onCard: (String)
         PrimaryButton(
             if (open.isEmpty()) stringResource(R.string.scan_next_save) else pluralStringResource(R.plurals.scan_next, open.size, open.size),
             onDone,
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
         )
     }
 }
