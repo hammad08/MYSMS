@@ -110,4 +110,46 @@
     <string name="scan_hint">Hold the card inside the frame.</string>
     <string name="att_day_passed">These marks are for %1$s, not for today. Save them first.</string>
     <string name="att_joined_later">Joined the class later</string>
+    <string name="rep_title">Attendance reports</string>
+    <string name="rep_day">Day</string>
+    <string name="rep_month">Month</string>
+    <string name="rep_student">Student</string>
+    <string name="rep_day_before">Day before</string>
+    <string name="rep_day_after">Next day</string>
+    <string name="rep_month_before">Month before</string>
+    <string name="rep_month_after">Next month</string>
+    <string name="rep_session">This session so far</string>
+    <string name="rep_whole_session">See the whole session</string>
+    <string name="rep_choose_class">Choose a class to see its month.</string>
+    <string name="rep_choose_student">Choose a student to see their attendance.</string>
+    <string name="rep_choose">Choose a student</string>
+    <string name="rep_day_off">This day is a weekly holiday.</string>
+    <string name="rep_no_classes">There are no classes with students on this day.</string>
+    <string name="rep_separator">", "</string>
+    <string name="rep_class">Class</string>
+    <string name="rep_total">Total</string>
+    <string name="rep_not_marked">Not marked</string>
+    <string name="rep_letter_present">·</string>
+    <string name="rep_letter_absent">A</string>
+    <string name="rep_letter_late">Lt</string>
+    <string name="rep_letter_leave">Lv</string>
+    <string name="rep_month_empty">No attendance was saved in this month.</string>
+    <string name="rep_name">Name</string>
+    <string name="rep_blank">An empty box means the student has no entry for that day.</string>
+    <string name="rep_student_empty">No attendance is saved for this student in this time.</string>
+    <string name="rep_attendance">Attendance</string>
+    <string name="rep_leave_free">Leave days are not counted against the student.</string>
+    <string name="rep_loading">Loading…</string>
+    <string name="rep_all_present">Everyone was present.</string>
+    <string name="rep_file">Save as an Excel table</string>
+    <string name="rep_file_saved">The table is saved.</string>
+    <string name="rep_file_failed">The table could not be saved. Try another folder.</string>
+    <plurals name="rep_left">
+        <item quantity="one">%1$d class is not marked yet: %2$s</item>
+        <item quantity="other">%1$d classes are not marked yet: %2$s</item>
+    </plurals>
+    <plurals name="rep_unmarked">
+        <item quantity="one">%1$d student has no entry for this day.</item>
+        <item quantity="other">%1$d students have no entry for this day.</item>
+    </plurals>
 </resources>

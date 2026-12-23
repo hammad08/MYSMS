@@ -70,9 +70,9 @@ export class AttendanceReportsService {
     await this.scope.assertSection(sectionId);
     return this.tx.run(async (db) => {
       const sec = await loadSection(db, sectionId), { from, to } = monthBounds(month), date = { gte: toDb(from), lte: toDb(to) };
-      const days = (await db.attendanceDay.findMany({ where: { sectionId, date }, select: { date: true } })).map((d) => d.date);
-      const rows = days.length ? await db.attendance.findMany({ where: { sectionId, date: { in: days } }, select: { enrollmentId: true, status: true } }) : [];
-      const rolls = await this.rolls(db, rows, sec.students), byChild = new Map<string, { status: string }[]>();
+      const days = (await db.attendanceDay.findMany({ where: { sectionId, date }, select: { date: true }, orderBy: { date: 'asc' } })).map((d) => d.date), dates = days.map(fromDb);
+      const rows = days.length ? await db.attendance.findMany({ where: { sectionId, date: { in: days } }, select: { enrollmentId: true, status: true, date: true } }) : [];
+      const rolls = await this.rolls(db, rows, sec.students), byChild = new Map<string, { status: string; date: Date }[]>();
       for (const r of rows) byChild.set(r.enrollmentId, [...(byChild.get(r.enrollmentId) ?? []), r]);
       const joined = new Map(sec.students.map((s) => [s.enrollmentId, schoolDate(s.enrolledAt)]));
       // A day the child was marked in another section, before moving here, is not missing.
@@ -83,16 +83,19 @@ export class AttendanceReportsService {
       }
       // Saved days since the child joined that have no entry for them. They are not in the percentage, so they are shown.
       const unmarked = (id: string) => (joined.has(id) ? Math.max(0, days.filter((d) => fromDb(d) >= joined.get(id)!).length - (byChild.get(id)?.length ?? 0) - (elsewhere.get(id) ?? 0)) : 0);
-      const list = [...rolls].map(([id, s]) => { const c = countOf(byChild.get(id) ?? []); return { student_id: s.studentId, name: s.name, roll_no: s.roll, ...c, unmarked: unmarked(id), percentage: percentage(c) }; });
+      const list = [...rolls].map(([id, s]) => {
+        const mine = byChild.get(id) ?? [], c = countOf(mine), on = new Map(mine.map((r) => [fromDb(r.date), r.status]));
+        return { student_id: s.studentId, name: s.name, roll_no: s.roll, ...c, unmarked: unmarked(id), marks: dates.map((d) => on.get(d) ?? null), percentage: percentage(c) };
+      });
       list.sort((a, b) => (a.roll_no ?? Infinity) - (b.roll_no ?? Infinity) || a.name.localeCompare(b.name));
-      return { admissionNos: new Map([...rolls.values()].map((s) => [s.studentId, s.admissionNo])), report: { section_id: sectionId, month, days_taken: days.length, rows: list } };
+      return { admissionNos: new Map([...rolls.values()].map((s) => [s.studentId, s.admissionNo])), report: { section_id: sectionId, month, days_taken: days.length, dates, rows: list } };
     });
   }
 
   async monthlyCsv(sectionId: string, month: string) {
     const { report: r, admissionNos } = await this.loadMonthly(sectionId, month);
-    return toCsv(['Roll no', 'Admission no', 'Name', 'Month', 'Days taken', 'Present', 'Absent', 'Late', 'Leave', 'Not marked', 'Attendance %'],
-      r.rows.map((s) => [s.roll_no, admissionNos.get(s.student_id), s.name, month, r.days_taken, s.present, s.absent, s.late, s.leave, s.unmarked, s.percentage]));
+    return toCsv(['Roll no', 'Admission no', 'Name', 'Month', 'Days taken', 'Present', 'Absent', 'Late', 'Leave', 'Not marked', 'Attendance %', ...r.dates],
+      r.rows.map((s) => [s.roll_no, admissionNos.get(s.student_id), s.name, month, r.days_taken, s.present, s.absent, s.late, s.leave, s.unmarked, s.percentage, ...s.marks.map((m) => (m ? LABEL[m] : ''))]));
   }
 
   /** From the start of the current session to today unless asked otherwise. */

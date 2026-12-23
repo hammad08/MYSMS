@@ -9536,6 +9536,12 @@ components:
           pattern: ^\d{4}-\d{2}$
         days_taken:
           type: integer
+        dates:
+          type: array
+          description: The saved days, in order.
+          items:
+            type: string
+            format: date
         rows:
           type: array
           items:
@@ -9561,6 +9567,13 @@ components:
               unmarked:
                 type: integer
                 description: Saved days since the child joined without an entry. Not in the percentage.
+              marks:
+                type: array
+                description: One for each of dates. Null where the child has no entry in this section.
+                items:
+                  oneOf:
+                  - $ref: '#/components/schemas/AttendanceStatus'
+                  - type: 'null'
               percentage:
                 oneOf:
                 - $ref: '#/components/schemas/Decimal'
@@ -9575,12 +9588,14 @@ components:
             - late
             - leave
             - unmarked
+            - marks
             - percentage
       additionalProperties: false
       required:
       - section_id
       - month
       - days_taken
+      - dates
       - rows
       description: percentage = (present+late)/(present+late+absent) over saved days; leave days are left out. Null when there is nothing to measure.
     StudentAttendanceReport:
@@ -11114,6 +11129,23 @@ components:
         display_order:
           type: integer
       additionalProperties: false
+    StatusCounts:
+      type: object
+      properties:
+        present:
+          type: integer
+        absent:
+          type: integer
+        late:
+          type: integer
+        leave:
+          type: integer
+      additionalProperties: false
+      required:
+      - present
+      - absent
+      - late
+      - leave
     SectionDayStatus:
       type: object
       required:
@@ -11121,6 +11153,7 @@ components:
       - class_name
       - section_name
       - saved
+      - counts
       properties:
         section_id:
           type: string
@@ -11131,3 +11164,8 @@ components:
           type: string
         saved:
           type: boolean
+        counts:
+          description: Entries by status. Null until Save attendance. A child without an entry is in none of them.
+          oneOf:
+          - $ref: '#/components/schemas/StatusCounts'
+          - type: 'null'

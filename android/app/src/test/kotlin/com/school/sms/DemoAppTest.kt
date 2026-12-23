@@ -353,6 +353,31 @@ class DemoAppTest {
         assertTrue("\"total\":0" in call("/students?q=Hiba", adminToken))
     }
 
+    /** The demo server has weeks of attendance; the numbers on the screen are its own. */
+    @Test fun `the reports show what the server counted`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        signIn("teacher", "Enter marks")
+        compose.onNodeWithText("Reports").performClick()
+        see(hasText("Not marked") or hasText("5\u00A0A", substring = true) or hasText("weekly holiday", substring = true))
+        compose.onNodeWithText("Month").performClick()
+        compose.onNodeWithContentDescription("Month before").performClick() // the last full weeks may lie in it
+        compose.onNodeWithContentDescription("Next month").performClick()
+        val month = SchoolTime.today().toString().take(7)
+        val ali = Regex("\"name\":\"Ali Raza\".*?\"absent\":(\\d+),\"late\":(\\d+),\"leave\":(\\d+)").find(call("/attendance/monthly?sectionId=$section&month=$month"))!!.groupValues
+        see(hasContentDescription("Absent ${ali[1]}, Late ${ali[2]}, Leave ${ali[3]}", substring = true) and hasContentDescription("Ali Raza", substring = true) or hasText("No attendance was saved in this month."))
+        compose.onNodeWithText("Student").performClick()
+        see(hasText("Choose a student"))
+        see(hasText("Hamza Khan"))
+        compose.onNodeWithText("Hamza Khan").performClick()
+        see(hasText("See the whole session"))
+        compose.onNodeWithText("See the whole session").performClick()
+        see(hasText("This session so far"))
+        val id = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Hamza"))!!.groupValues[1]
+        val absent = Regex("\"absent\":(\\d+)").find(call("/attendance/student/$id"))!!.groupValues[1]
+        see(hasText("Absent") and hasText(absent)) // read together
+    }
+
     private var cable: Cable? = null
     @After fun unplug() { cable?.cut() }
 

@@ -24,7 +24,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN2 | Android foundation: sign-in, encrypted storage, roles, Urdu, theme, and the attendance queue that uploads when the internet returns. Checked on an emulator (Android 17). From AN3 also the home screen |
 
 ## In review
-- AN5 attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries and children marked twice. Changing an entry the school already has needs internet and a reason. Checked on an emulator (Android 17) with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. The attendance reports are still to be built. The Urdu wording needs a reader.
+- AN5 attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries and children marked twice. Changing an entry the school already has needs internet and a reason. Checked on an emulator (Android 17) with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. The day, month and student reports are built, with saving as an Excel table (CSV); the reports are not yet checked on an emulator. The Urdu wording needs a reader.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
 
 ## Ready to start (all dependencies done)

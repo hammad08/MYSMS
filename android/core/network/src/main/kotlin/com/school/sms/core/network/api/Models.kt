@@ -886,6 +886,8 @@ data class MonthlyReport(
     @SerialName("section_id") val sectionId: String,
     val month: String,
     @SerialName("days_taken") val daysTaken: Int,
+    /** The saved days, in order. */
+    val dates: List<String>,
     val rows: List<MonthlyReportRow>,
 )
 
@@ -900,6 +902,8 @@ data class MonthlyReportRow(
     val leave: Int,
     /** Saved days since the child joined without an entry. Not in the percentage. */
     val unmarked: Int,
+    /** One for each of dates. Null where the child has no entry in this section. */
+    val marks: List<AttendanceStatus?>,
     val percentage: String?,
 )
 
@@ -1458,6 +1462,8 @@ data class SectionDayStatus(
     @SerialName("class_name") val className: String,
     @SerialName("section_name") val sectionName: String,
     val saved: Boolean,
+    /** Entries by status. Null until Save attendance. A child without an entry is in none of them. */
+    val counts: StatusCounts?,
 )
 
 @Serializable
@@ -1555,6 +1561,14 @@ enum class StaffUserRole(val value: String) {
     /** The value as the server writes it, so Retrofit can use it in a query. */
     override fun toString(): String = value
 }
+
+@Serializable
+data class StatusCounts(
+    val present: Int,
+    val absent: Int,
+    val late: Int,
+    val leave: Int,
+)
 
 /** Full student record. CNIC fields and full phone depend on role; see field notes. */
 @Serializable

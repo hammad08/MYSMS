@@ -2,6 +2,18 @@
 
 package com.school.sms
 
+import com.school.sms.core.network.api.StatusCounts
+import com.school.sms.core.network.api.MonthlyReport
+import com.school.sms.core.network.api.MonthlyReportRow
+import com.school.sms.core.network.api.StudentAttendanceReport
+import com.school.sms.core.network.api.DailyReport
+import com.school.sms.core.network.api.DailyReportCounts
+import com.school.sms.feature.attendance.ReportKind
+import com.school.sms.feature.attendance.ReportsState
+import com.school.sms.feature.attendance.ReportsActions
+import com.school.sms.feature.attendance.ReportsScreen
+import com.school.sms.feature.attendance.Pupil
+import java.time.DayOfWeek
 import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
@@ -158,7 +170,7 @@ class ScreensTest {
         Me("u", "Ms. Nadia Hussain", null, role, "s", "Al-Noor Public School", Language.EN, permissions, sections.map { TeacherAssignment(it, "u", null, it, it, "m", "Mathematics") })
 
     private fun day(count: Int, vararg open: Int) = TodayState.Loaded(
-        AttendanceDayStatus("2026-12-21", false, (0 until count).map { SectionDayStatus("$it", "Class ${it / 2 + 1}", if (it % 2 == 0) "A" else "B", it !in open) }),
+        AttendanceDayStatus("2026-12-21", false, (0 until count).map { SectionDayStatus("$it", "Class ${it / 2 + 1}", if (it % 2 == 0) "A" else "B", it !in open, null) }),
     )
 
     @Composable
@@ -367,6 +379,108 @@ class ScreensTest {
     @Test fun chooseClass() {
         show("en") { Mark(marking().copy(choosing = true)) }
         screen("attendance-choose-en")
+    }
+
+    // ---- attendance reports
+    private val reportDay = LocalDate.of(2026, 12, 21)
+    private fun rooms() = (0 until 9).map { i -> SectionDayStatus("$i", "Class ${i / 2 + 1}", if (i % 2 == 0) "A" else "B", i !in listOf(4, 7), if (i in listOf(4, 7)) null else StatusCounts(26 + i % 5, i % 4, i % 3, i % 2)) }
+    private fun monthly(): MonthlyReport {
+        val dates = (1..21).map { LocalDate.of(2026, 12, it) }.filter { it.dayOfWeek != DayOfWeek.SUNDAY }.map { "$it" }
+        return MonthlyReport("0", "2026-12", dates.size, dates, children.mapIndexed { i, n ->
+            val marks = dates.indices.map { d -> if (i == 6 && d < 5) null else when ((i * 7 + d * 3) % 23) { 0 -> ABSENT; 5 -> LATE; 11 -> LEAVE; else -> PRESENT } }
+            fun count(s: AttendanceStatus) = marks.count { it == s }
+            MonthlyReportRow("$i", n, i + 1, count(PRESENT), count(ABSENT), count(LATE), count(LEAVE), marks.count { it == null }, marks, "${95 - i}.45")
+        })
+    }
+    private fun studentReport(from: Int): StudentAttendanceReport {
+        val entries = (from..12).flatMap { m -> (1..(if (m == 12) 21 else 28)).map { LocalDate.of(2026, m, it) } }.filter { it.dayOfWeek != DayOfWeek.SUNDAY }.map { d ->
+            val s = when (d.dayOfMonth) { 4 -> ABSENT; 9 -> LATE; 15, 16 -> LEAVE; else -> PRESENT }
+            AttendanceEntry("$d", "e", "3", "Fatima Noor", 3, "$d", s, AttendanceSource.QR, "${d}T03:00:00Z", "u", null, null, false, null, null)
+        }
+        fun count(s: AttendanceStatus) = entries.count { it.status == s }
+        return StudentAttendanceReport("3", "2026-$from-01", "2026-12-21", entries.size, count(PRESENT), count(ABSENT), count(LATE), count(LEAVE), "93.75", entries)
+    }
+    private fun reports(kind: ReportKind) = ReportsState(kind, today = reportDay, sections = rooms(), section = rooms()[0], loading = false)
+
+    @Composable
+    private fun Reports(state: ReportsState, log: MutableList<Any?> = mutableListOf()) =
+        ReportsScreen(state, ReportsActions(log::add, log::add, log::add, { log += "session" }, log::add, log::add, log::add, log::add, log::add) { log += "retry" }) {}
+
+    @Test fun reportOfTheDay() {
+        val opened = tapped { Reports(reports(ReportKind.DAY).copy(day = AttendanceDayStatus("2026-12-21", false, rooms())), it) }
+        compose.onNodeWithText("2 classes are not marked yet: ${sectionLabel("Class 3", "A")}, ${sectionLabel("Class 4", "B")}").assertIsDisplayed()
+        picture("report-day-en")
+        tap(sectionLabel("Class 1", "B"))
+        compose.onNodeWithContentDescription("Day before").performClick()
+        compose.onNodeWithContentDescription("Next day").assertIsNotEnabled()
+        assertEquals(listOf(rooms()[1], reportDay.minusDays(1)), opened)
+    }
+
+    @Test fun reportOfTheDayUrdu() {
+        show("ur") { Reports(reports(ReportKind.DAY).copy(day = AttendanceDayStatus("2026-12-21", false, rooms()))) }
+        picture("report-day-ur")
+    }
+
+    @Test fun whoWasAbsent() {
+        fun entry(n: String, s: AttendanceStatus) = AttendanceEntry(n, "e", n, n, 1, "2026-12-21", s, AttendanceSource.MANUAL, at, "u", null, null, false, null, null)
+        val names = DailyReport("1", "2026-12-21", true, DailyReportCounts(27, 1, 1, 1, 1), listOf(entry("Bilal Raza", ABSENT), entry("Hamza Ali", LATE), entry("Sana Malik", LEAVE), entry("Ali Hassan", PRESENT)))
+        show("en") { Reports(reports(ReportKind.DAY).copy(day = AttendanceDayStatus("2026-12-21", false, rooms()), opened = rooms()[1], names = names)) }
+        compose.onNodeWithText("Bilal Raza").assertIsDisplayed()
+        compose.onNodeWithText("Ali Hassan").assertDoesNotExist()
+        compose.onNodeWithText("1 student has no entry for this day.").assertIsDisplayed()
+        screen("report-names-en")
+    }
+
+    @Test fun reportOfTheMonth() {
+        val log = tapped { Reports(reports(ReportKind.MONTH).copy(month = monthly()), it) }
+        picture("report-month-en")
+        compose.onNodeWithContentDescription("Bilal Raza, 94%", substring = true).performClick()
+        tap("Save as an Excel table")
+        assertEquals(listOf(Pupil("1", "Bilal Raza"), "Class 1 A 2026-12.csv"), log)
+    }
+
+    @Test fun reportOfTheMonthUrdu() {
+        show("ur") { Reports(reports(ReportKind.MONTH).copy(month = monthly())) }
+        picture("report-month-ur")
+    }
+
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    @Test fun reportOfTheMonthSideways() {
+        show("en") { Reports(reports(ReportKind.MONTH).copy(month = monthly())) }
+        compose.onNodeWithContentDescription("Ayesha Khan", substring = true).assertIsDisplayed()
+        picture("report-month-side-en")
+    }
+
+    @Test fun reportOfAStudent() {
+        val log = tapped { Reports(reports(ReportKind.STUDENT).copy(pupil = Pupil("3", "Fatima Noor"), student = studentReport(12)), it) }
+        compose.onNodeWithText("94%", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Fri 4 Dec Absent").assertIsDisplayed()
+        picture("report-student-en")
+        tap("See the whole session")
+        assertEquals(listOf<Any?>("session"), log)
+    }
+
+    @Test fun reportOfAStudentUrdu() {
+        show("ur") { Reports(reports(ReportKind.STUDENT).copy(pupil = Pupil("3", "Fatima Noor"), student = studentReport(12))) }
+        picture("report-student-ur")
+    }
+
+    @Test fun reportOfAStudentWholeSession() {
+        val log = tapped { Reports(reports(ReportKind.STUDENT).copy(pupil = Pupil("3", "Fatima Noor"), student = studentReport(9), wholeSession = true), it) }
+        picture("report-session-en")
+        tap("November 2026")
+        assertEquals(listOf<Any?>(java.time.YearMonth.of(2026, 11)), log)
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun reportOfAStudentSmallUrdu() {
+        show("ur") { Reports(reports(ReportKind.STUDENT).copy(pupil = Pupil("3", "Fatima Noor"), student = studentReport(12))) }
+        picture("report-student-small-ur")
+    }
+
+    @Test fun chooseAStudent() {
+        show("en") { Reports(reports(ReportKind.STUDENT).copy(choosing = true, pupils = children.mapIndexed { i, n -> Pupil("$i", n) })) }
+        screen("report-choose-en")
     }
 
     @Test fun waitingAndMarkedTwice() {

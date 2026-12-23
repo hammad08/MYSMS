@@ -144,14 +144,17 @@ export class AttendanceService {
         }),
       ]);
       const sectionId = { in: all.map((s) => s.id) };
-      const [children, days] = await Promise.all([
+      const [children, days, entries] = await Promise.all([
         db.enrollment.groupBy({ by: ['sectionId'], where: { sectionId, deletedAt: null, student: { deletedAt: null } }, _count: true }),
         db.attendanceDay.findMany({ where: { sectionId, date: toDb(date) }, select: { sectionId: true } }),
+        db.attendance.groupBy({ by: ['sectionId', 'status'], where: { sectionId, date: toDb(date) }, _count: true }),
       ]);
-      const used = new Set(children.map((c) => c.sectionId)), saved = new Set(days.map((d) => d.sectionId));
+      const counts = new Map(days.map((d) => [d.sectionId, { present: 0, absent: 0, late: 0, leave: 0 }]));
+      for (const e of entries) { const c = counts.get(e.sectionId); if (c) c[e.status as Status] = e._count; }
+      const used = new Set(children.map((c) => c.sectionId));
       return {
         date, day_off: settings.weeklyOff.includes(toDb(date).getUTCDay()),
-        sections: all.filter((s) => used.has(s.id)).map((s) => ({ section_id: s.id, class_name: s.class.name, section_name: s.name, saved: saved.has(s.id) })),
+        sections: all.filter((s) => used.has(s.id)).map((s) => ({ section_id: s.id, class_name: s.class.name, section_name: s.name, saved: counts.has(s.id), counts: counts.get(s.id) ?? null })),
       };
     });
   }

@@ -27,6 +27,8 @@ import com.school.sms.feature.attendance.GateScreen
 import com.school.sms.feature.attendance.GateViewModel
 import com.school.sms.feature.attendance.MarkScreen
 import com.school.sms.feature.attendance.MarkViewModel
+import com.school.sms.feature.attendance.ReportsRoute
+import com.school.sms.feature.attendance.ReportsViewModel
 import com.school.sms.feature.attendance.WaitingScreen
 import com.school.sms.feature.attendance.WaitingViewModel
 import com.school.sms.feature.auth.LoginScreen
@@ -118,6 +120,15 @@ fun AppNavHost(
                                 onPauseOrDispose { }
                             }
                             WaitingScreen(state, model::settle, model::remove) { navController.popBackStack(route.pattern, inclusive = true) }
+                        }
+                        Route.AttendanceReports -> {
+                            val model = hiltViewModel<ReportsViewModel>()
+                            val state by model.state.collectAsStateWithLifecycle()
+                            LifecycleResumeEffect(Unit) {
+                                model.refresh()
+                                onPauseOrDispose { }
+                            }
+                            ReportsRoute(model, state) { navController.popBackStack(route.pattern, inclusive = true) }
                         }
                         else -> {
                             val back = { navController.popBackStack(route.pattern, inclusive = true); Unit }
