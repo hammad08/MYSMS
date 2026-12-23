@@ -81,7 +81,7 @@ fun StudentFormScreen(state: PageState<FormData>, onSave: (StudentForm) -> Unit,
             Missing(Field.GENDER in wrong)
             SchoolTextField(
                 f.born, { form = f.copy(born = digits(it, 8)) }, stringResource(R.string.student_born), helperText = stringResource(R.string.student_born_hint),
-                error = if (Field.BORN in wrong) stringResource(R.string.student_born_wrong) else null, keyboardOptions = DIGITS, visualTransformation = DATE,
+                error = if (Field.BORN in wrong) stringResource(R.string.student_born_wrong) else null, keyboardOptions = DIGITS, visualTransformation = DATE, leftToRight = true,
             )
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(stringResource(R.string.students_class), style = MaterialTheme.typography.titleSmall)
@@ -94,12 +94,12 @@ fun StudentFormScreen(state: PageState<FormData>, onSave: (StudentForm) -> Unit,
             SchoolTextField(
                 f.cnic, { form = f.copy(cnic = digits(it, 13)) }, stringResource(R.string.student_cnic),
                 helperText = d.student?.fatherCnicMasked?.let { stringResource(R.string.student_cnic_saved, "\u2066$it\u2069") },
-                error = if (Field.CNIC in wrong) stringResource(R.string.student_cnic_wrong) else null, keyboardOptions = DIGITS, visualTransformation = CNIC,
+                error = if (Field.CNIC in wrong) stringResource(R.string.student_cnic_wrong) else null, keyboardOptions = DIGITS, visualTransformation = CNIC, leftToRight = true,
             )
             SchoolTextField(f.address, { form = f.copy(address = it.take(500)) }, stringResource(R.string.student_address), error = needed(Field.ADDRESS in wrong), keyboardOptions = WORDS)
             if (!more) TextButton({ more = true }) { Text(stringResource(R.string.student_more)) }
             else {
-                SchoolTextField(f.admissionNo, { form = f.copy(admissionNo = it.take(50)) }, stringResource(R.string.student_admission), helperText = if (new) stringResource(R.string.student_admission_hint) else null)
+                SchoolTextField(f.admissionNo, { form = f.copy(admissionNo = it.take(50)) }, stringResource(R.string.student_admission), helperText = if (new) stringResource(R.string.student_admission_hint) else null, leftToRight = true)
                 SchoolTextField(f.roll, { form = f.copy(roll = digits(it, 4)) }, stringResource(R.string.student_roll), error = needed(Field.ROLL in wrong), keyboardOptions = DIGITS)
                 SchoolTextField(f.guardian, { form = f.copy(guardian = it.take(120)) }, stringResource(R.string.student_guardian_name), keyboardOptions = WORDS)
             }
@@ -137,7 +137,7 @@ private fun Parent(f: StudentForm, d: FormData, wrong: Boolean, onChange: (Stude
     val same = fullPhone(f.phone) == fullPhone(d.start.phone)
     SchoolTextField(
         f.phone, { onChange(f.withPhone(it.take(20), d.start)) }, stringResource(R.string.student_whatsapp),
-        error = if (wrong) stringResource(R.string.student_phone_wrong) else null, helperText = stringResource(R.string.student_phone_hint), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+        error = if (wrong) stringResource(R.string.student_phone_wrong) else null, helperText = stringResource(R.string.student_phone_hint), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), leftToRight = true,
     )
     Either(R.string.student_messages_in, listOf(Language.UR to R.string.urdu, Language.EN to R.string.english), f.language) { onChange(f.copy(language = it)) }
     val stopped = d.student?.optedOutByStop == true && same

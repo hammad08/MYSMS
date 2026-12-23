@@ -103,7 +103,7 @@ class ClassesViewModel @Inject constructor(private val sessions: SessionsApi, pr
         sections.createSection(SectionWrite(made.id, "A"))
     }
     fun renameClass(id: String, name: String, then: () -> Unit) = change(R.string.class_taken, then = then) { classes.updateSchoolClass(id, ClassPatch(name.trim())) }
-    fun deleteClass(id: String, then: () -> Unit) = change(R.string.class_in_use, then = then) { classes.deleteSchoolClass(id) }
+    fun deleteClass(id: String, then: () -> Unit) = change(R.string.class_has_sections, then = then) { classes.deleteSchoolClass(id) }
     fun addSection(classId: String, name: String, then: () -> Unit) = change(R.string.section_taken, then = then) { sections.createSection(SectionWrite(classId, name.trim())) }
     fun renameSection(id: String, name: String, then: () -> Unit) = change(R.string.section_taken, then = then) { sections.updateSection(id, SectionPatch(name.trim())) }
     fun deleteSection(id: String, then: () -> Unit) = change(R.string.section_in_use, then = then) { sections.deleteSection(id) }

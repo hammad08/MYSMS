@@ -131,15 +131,22 @@ fun ConfirmPanel(title: String, text: String, confirm: String, busy: Boolean, @S
     CancelButton(onClose)
 }
 
-/** Gives something a name or a new one; [onDelete] is offered for what exists already. */
+/** For something that exists already: [label] is on the button, and [title] and [text] ask before [run]. */
+class Delete(val label: String, val title: String, val text: String, val run: () -> Unit)
+
+/** Gives something a name or a new one. */
 @Composable
-fun NamePanel(title: String, label: String, name: String, hint: String?, busy: Boolean, @StringRes message: Int?, onSave: (String) -> Unit, onClose: () -> Unit, deleteLabel: String? = null, onDelete: () -> Unit = {}) = BottomPanel(onClose) {
-    var text by remember { mutableStateOf(name) }
-    PanelTitle(title)
-    SchoolTextField(text, { text = it.take(100) }, label)
-    if (hint != null) Hint(hint)
-    Problem(message)
-    PrimaryButton(stringResource(R.string.ui_save), { onSave(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank() && text.trim() != name, loading = busy)
-    if (deleteLabel != null) DangerButton(deleteLabel, onDelete, Modifier.fillMaxWidth(), !busy)
-    CancelButton(onClose)
+fun NamePanel(title: String, label: String, name: String, hint: String?, busy: Boolean, @StringRes message: Int?, onSave: (String) -> Unit, onClose: () -> Unit, delete: Delete? = null) {
+    var asking by remember { mutableStateOf(false) }
+    if (asking && delete != null) return ConfirmPanel(delete.title, delete.text, delete.label, busy, message, delete.run, onClose)
+    BottomPanel(onClose) {
+        var text by remember { mutableStateOf(name) }
+        PanelTitle(title)
+        SchoolTextField(text, { text = it.take(100) }, label)
+        if (hint != null) Hint(hint)
+        Problem(message)
+        PrimaryButton(stringResource(R.string.ui_save), { onSave(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank() && text.trim() != name, loading = busy)
+        if (delete != null) DangerButton(delete.label, { asking = true }, Modifier.fillMaxWidth(), !busy)
+        CancelButton(onClose)
+    }
 }

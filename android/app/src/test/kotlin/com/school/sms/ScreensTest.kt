@@ -393,6 +393,10 @@ class ScreensTest {
         compose.onNodeWithText("Cancel").performClick()
         tap("Class 5")
         tap("Delete this class")
+        assertEquals(listOf<Any?>("4C"), log) // it asks first
+        compose.onNodeWithText("Delete Class 5?").assertIsDisplayed()
+        screen("setup-class-delete-en")
+        tap("Delete this class")
         assertEquals(listOf<Any?>("4C", "5"), log)
     }
 
@@ -614,6 +618,20 @@ class ScreensTest {
     @Test fun editAStudentUrdu() {
         show("ur") { StudentFormScreen(editing(ayesha), {}, {}, {}, {}) }
         picture("student-edit-ur")
+        compose.onNodeWithText("0300 1234567").performScrollTo()
+        picture("student-edit-number-ur")
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun editAStudentSmallPhoneUrdu() {
+        show("ur") { StudentFormScreen(editing(ayesha), {}, {}, {}, {}) }
+        picture("student-edit-small-ur")
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun editAStudentSmallPhone() {
+        show("en") { StudentFormScreen(editing(ayesha), {}, {}, {}, {}) }
+        picture("student-edit-small-en")
     }
 
     @Test fun removeAStudentAndStop() {

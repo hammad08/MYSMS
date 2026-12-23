@@ -1,3 +1,4 @@
+import { afterClass } from '../common/class-name';
 import { Lang } from './templates.registry';
 
 /**
@@ -44,7 +45,7 @@ const req = (name: string, v: string | number | null | undefined): string => {
 export function resultVariables(a: {
   school: string; term: 1 | 2 | 3; student: string; className: string; section: string; outcome: Outcome; percentage: string | number; language: Lang;
 }): string[] {
-  return [req('school', a.school), termLabel(a.term, a.language), req('student', a.student), req('class', a.className),
+  return [req('school', a.school), termLabel(a.term, a.language), req('student', a.student), req('class', afterClass(a.className)),
     req('section', a.section), outcomeLabel(a.outcome, a.language), percentLabel(a.percentage)];
 }
 
@@ -60,5 +61,5 @@ export function noticePdfVariables(a: { school: string; title: string }): string
 
 /** daily_diary: school, student, class, section, date (already formatted for the language by the caller). */
 export function diaryVariables(a: { school: string; student: string; className: string; section: string; date: string }): string[] {
-  return [req('school', a.school), req('student', a.student), req('class', a.className), req('section', a.section), req('date', a.date)];
+  return [req('school', a.school), req('student', a.student), req('class', afterClass(a.className)), req('section', a.section), req('date', a.date)];
 }

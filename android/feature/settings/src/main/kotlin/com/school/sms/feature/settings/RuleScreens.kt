@@ -98,7 +98,7 @@ fun NumberingScreen(state: PageState<Numbering>, onSave: (AdmissionNumbering, ()
             }
         }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            SchoolTextField(prefix, { if (PREFIX.matches(it)) prefix = it }, stringResource(R.string.numbers_prefix), helperText = stringResource(R.string.numbers_prefix_hint))
+            SchoolTextField(prefix, { if (PREFIX.matches(it)) prefix = it }, stringResource(R.string.numbers_prefix), helperText = stringResource(R.string.numbers_prefix_hint), leftToRight = true)
             Text(stringResource(R.string.numbers_year), style = MaterialTheme.typography.titleSmall)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ChoiceButton(stringResource(R.string.yes), year, Modifier.weight(1f)) { year = true }

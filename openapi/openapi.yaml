@@ -6649,6 +6649,7 @@ paths:
       - $ref: '#/components/parameters/PageSize'
       - name: entity
         in: query
+        description: One kind of thing, such as `student`, or several with commas.
         required: false
         schema:
           type: string
@@ -7897,8 +7898,6 @@ components:
       - opted_out_by_stop
       - preferred_language
       - qr_version
-      - father_cnic_masked
-      - family_id
       - created_at
       - updated_at
       - opted_in_at

@@ -101,7 +101,7 @@ fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: ()
                 DangerButton(stringResource(R.string.teacher_take), { act.clear(); taking = g }, enabled = !state.busy)
             })
         }
-        SecondaryButton(stringResource(R.string.teacher_give), { act.clear(); giving = true }, Modifier.fillMaxWidth().padding(16.dp), enabled = !state.busy && t.isActive)
+        SecondaryButton(stringResource(if (d.given.isEmpty()) R.string.teacher_give_first else R.string.teacher_give), { act.clear(); giving = true }, Modifier.fillMaxWidth().padding(16.dp), enabled = !state.busy && t.isActive)
         SendingSwitch(t.canSend, !state.busy) { act.clear(); act.allowSending(it) }
         Hint(stringResource(R.string.teacher_limits), Modifier.padding(16.dp))
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -136,7 +136,7 @@ private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBac
     }) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SchoolTextField(name, { name = it.take(120) }, stringResource(R.string.teacher_name))
-            SchoolTextField(email, { email = it.trim() }, stringResource(R.string.teacher_email), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+            SchoolTextField(email, { email = it.trim() }, stringResource(R.string.teacher_email), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), leftToRight = true)
             PasswordField(password) { password = it }
             Hint(stringResource(R.string.teacher_first_password))
         }
@@ -148,7 +148,7 @@ private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBac
 @Composable
 private fun PasswordField(text: String, onChange: (String) -> Unit) = SchoolTextField(
     text, { onChange(it.take(72)) }, stringResource(R.string.teacher_password), helperText = stringResource(R.string.teacher_password_hint, PASSWORD_LENGTH),
-    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), leftToRight = true,
 )
 
 @Composable
@@ -168,7 +168,8 @@ private fun SendingSwitch(on: Boolean, enabled: Boolean, onChange: (Boolean) -> 
 private fun GivePanel(d: TeacherData, state: PageState<*>, act: TeacherActions, onClose: () -> Unit) = BottomPanel(onClose) {
     var section by remember { mutableStateOf<Section?>(null) }
     var subject by remember { mutableStateOf<String?>(null) }
-    PanelTitle(stringResource(R.string.teacher_give))
+    val give = stringResource(if (d.given.isEmpty()) R.string.teacher_give_first else R.string.teacher_give)
+    PanelTitle(give)
     if (d.sections.isEmpty()) Hint(stringResource(R.string.subjects_need_class))
     ChoiceGrid(d.sections, { it.id == section?.id }, { sectionLabel(it.className, it.name) }) { section = it; subject = null }
     section?.let { s ->
@@ -177,6 +178,6 @@ private fun GivePanel(d: TeacherData, state: PageState<*>, act: TeacherActions, 
         ChoiceGrid(subjects, { it?.subjectId == subject }, { it?.subjectName ?: stringResource(R.string.teacher_all_subjects) }, columns = 2) { subject = it?.subjectId }
     }
     Problem(state.message)
-    PrimaryButton(section?.let { stringResource(R.string.teacher_give_this, sectionLabel(it.className, it.name)) } ?: stringResource(R.string.teacher_give), { section?.let { act.give(it.id, subject, onClose) } }, Modifier.fillMaxWidth(), enabled = section != null, loading = state.busy)
+    PrimaryButton(section?.let { stringResource(R.string.teacher_give_this, sectionLabel(it.className, it.name)) } ?: give, { section?.let { act.give(it.id, subject, onClose) } }, Modifier.fillMaxWidth(), enabled = section != null, loading = state.busy)
     CancelButton(onClose)
 }

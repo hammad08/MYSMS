@@ -3,13 +3,15 @@
     <string name="app_language">App language</string>
     <string name="class_add">Add a class</string>
     <string name="class_delete">Delete this class</string>
+    <string name="class_delete_text">The class and its list of subjects are removed for everyone.</string>
+    <string name="class_has_sections">Delete this class\'s sections first. Then the class can be deleted.</string>
     <string name="class_hint">It starts with section A. You can add more sections afterwards.</string>
-    <string name="class_in_use">This class still has students or records, so it can\'t be deleted.</string>
     <string name="class_name">Class name</string>
     <string name="class_taken">There is already a class with this name.</string>
     <string name="classes_none">No classes yet. Add the first one below.</string>
     <string name="classes_subtitle">School year %1$s</string>
     <string name="classes_title">Classes and sections</string>
+    <string name="delete_title">Delete %1$s?</string>
     <string name="english">English</string>
     <string name="list_separator">", "</string>
     <string name="log_all_time">All time</string>
@@ -115,6 +117,7 @@
     <string name="school_title">School name and language</string>
     <string name="section_add_to">Add a section to %1$s</string>
     <string name="section_delete">Delete this section</string>
+    <string name="section_delete_text">It is removed for everyone, and teachers lose it from their classes.</string>
     <string name="section_in_use">This section still has students or records, so it can\'t be deleted.</string>
     <string name="section_name">Section name</string>
     <string name="section_taken">This class already has a section with this name.</string>
@@ -122,6 +125,7 @@
     <string name="session_backwards">The end must be after the start.</string>
     <string name="session_current">Current</string>
     <string name="session_delete">Delete this school year</string>
+    <string name="session_delete_text">The school year is removed for everyone.</string>
     <string name="session_edit">School year %1$s</string>
     <string name="session_ends">Ends</string>
     <string name="session_in_use">This school year has classes or records, so it can\'t be deleted.</string>
@@ -170,6 +174,7 @@
     <string name="teacher_email_taken">This email is already in use.</string>
     <string name="teacher_first_password">Tell the teacher this email and password. They sign in with them.</string>
     <string name="teacher_give">Give another class</string>
+    <string name="teacher_give_first">Give a class</string>
     <string name="teacher_give_this">Give %1$s</string>
     <string name="teacher_has_it">The teacher already has this class and subject.</string>
     <string name="teacher_invalid">Check the name, email and password.</string>

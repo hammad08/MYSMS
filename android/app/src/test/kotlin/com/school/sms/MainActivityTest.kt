@@ -1,5 +1,6 @@
 package com.school.sms
 
+import android.content.res.Configuration
 import android.print.PrintManager
 import android.view.View
 import androidx.lifecycle.Lifecycle
@@ -13,6 +14,7 @@ import org.junit.Assert.assertSame
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -53,4 +55,20 @@ class MainActivityTest {
     @Test
     @Config(fontScale = 1.3f)
     fun `large letters stay large`() = open(AppLanguage.URDU) { assertEquals(1.3f, it.resources.configuration.fontScale) }
+
+    /** Turning the phone must not start the screen again: a half-filled form would be empty. */
+    @Test fun `turning the phone keeps the screen, its contents and the language`() {
+        AppLanguage.choose(ApplicationProvider.getApplicationContext(), AppLanguage.URDU)
+        Robolectric.buildActivity(MainActivity::class.java).setup().use { phone ->
+            val before = phone.get()
+            phone.configurationChange(Configuration(before.resources.configuration).apply {
+                orientation = Configuration.ORIENTATION_LANDSCAPE
+                screenWidthDp = 844; screenHeightDp = 390; fontScale = 1.3f
+            })
+            assertSame(before, phone.get())
+            val now = before.resources.configuration
+            assertEquals(Configuration.ORIENTATION_LANDSCAPE to 1.3f, now.orientation to now.fontScale)
+            assertEquals("ur" to View.LAYOUT_DIRECTION_RTL, now.locales[0].language to now.layoutDirection)
+        }
+    }
 }

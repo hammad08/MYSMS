@@ -30,11 +30,11 @@ enum class AuditWhen(@StringRes val label: Int, val days: Long?) {
     TODAY(R.string.log_today, 0), WEEK(R.string.log_week, 6), MONTH(R.string.log_month, 29), ALL(R.string.log_all_time, null)
 }
 
-/** [entity]: the server's word for what was changed. */
+/** [entity]: the server's words for what was changed. */
 enum class AuditWhat(@StringRes val label: Int, val entity: String?) {
-    ALL(R.string.log_everything, null), SENT(R.string.log_what_sent, "message_batch"), MARKS(R.string.log_what_marks, "mark"), RESULTS(R.string.log_what_results, "result_publication"),
+    ALL(R.string.log_everything, null), SENT(R.string.log_what_sent, "message_batch,message"), MARKS(R.string.log_what_marks, "mark,subject_term_max"), RESULTS(R.string.log_what_results, "result_publication"),
     ATTENDANCE(R.string.log_what_attendance, "attendance"), STUDENTS(R.string.log_what_students, "student"), DIARY(R.string.log_what_diary, "diary"), NOTICES(R.string.log_what_notices, "notice"),
-    STAFF(R.string.log_what_staff, "staff"), SETTINGS(R.string.log_what_settings, "school_settings"),
+    STAFF(R.string.log_what_staff, "staff,teacher_assignment"), SETTINGS(R.string.log_what_settings, "school,school_settings,session,class,section,subject,class_subject,grading_scheme"),
 }
 
 data class AuditFilter(val who: String? = null, val what: AuditWhat = AuditWhat.ALL, val period: AuditWhen = AuditWhen.WEEK)

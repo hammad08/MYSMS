@@ -113,7 +113,7 @@ describe('create, read, update', () => {
     expect(g.body.data[0]).toMatchObject({ whatsapp_number: '+923015554444', whatsapp_opt_in: true });
     const off = await api.patch(A, 'admin', `/students/${s.id}`, { whatsapp_opt_in: false });
     expect(off.body.whatsapp_opt_in).toBe(false);
-    const audits = (await t.db.db.query<any>(`SELECT action FROM audit_logs WHERE entity_id=$1 ORDER BY created_at`, [s.id])).rows.map((r) => r.action);
+    const audits = (await t.db.db.query<any>(`SELECT action, actor_name FROM audit_logs WHERE entity_id=$1 ORDER BY created_at`, [s.id])).rows.map((r) => { expect(r.actor_name).toBeTruthy(); return r.action; });
     expect(audits).toContain('student.whatsapp_opt_in_changed');
     expect((await api.patch(A, 'teacher', `/students/${s.id}`, { name: 'x' })).status).toBe(403);
     expect((await api.patch(A, 'admin', `/students/${s.id}`, { name: null })).status).toBe(422);

@@ -19,7 +19,7 @@ export class AuditViewer {
   async list(q: AuditLogQuery) {
     const auth = this.ctx.auth!;
     const where: Record<string, unknown> = {
-      ...(q.entity ? { entity: q.entity } : {}),
+      ...(q.entity ? { entity: { in: q.entity.split(',').map((e) => e.trim()).filter(Boolean) } } : {}),
       ...(q.actor ? { actorId: q.actor } : {}),
       ...(q.from || q.to ? { createdAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lte: new Date(q.to) } : {}) } } : {}),
     };

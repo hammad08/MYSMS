@@ -50,6 +50,7 @@ import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.page.CancelButton
 import com.school.sms.core.ui.page.ConfirmPanel
 import com.school.sms.core.ui.page.DangerButton
+import com.school.sms.core.ui.page.Delete
 import com.school.sms.core.ui.page.FormPage
 import com.school.sms.core.ui.page.Hint
 import com.school.sms.core.ui.page.NamePanel
@@ -94,7 +95,14 @@ fun SessionsScreen(state: PageState<List<Session>>, act: SessionActions, onBack:
 }
 
 @Composable
-private fun SessionPanel(session: Session?, all: List<Session>, dates: Pair<LocalDate, LocalDate>, state: PageState<*>, act: SessionActions, onClose: () -> Unit) = BottomPanel(onClose) {
+private fun SessionPanel(session: Session?, all: List<Session>, dates: Pair<LocalDate, LocalDate>, state: PageState<*>, act: SessionActions, onClose: () -> Unit) {
+    var deleting by remember { mutableStateOf(false) }
+    if (deleting) ConfirmPanel(stringResource(R.string.delete_title, session!!.name), stringResource(R.string.session_delete_text), stringResource(R.string.session_delete), state.busy, state.message, { act.delete(session.id, onClose) }, onClose)
+    else SessionDates(session, all, dates, state, act, { deleting = true }, onClose)
+}
+
+@Composable
+private fun SessionDates(session: Session?, all: List<Session>, dates: Pair<LocalDate, LocalDate>, state: PageState<*>, act: SessionActions, onDelete: () -> Unit, onClose: () -> Unit) = BottomPanel(onClose) {
     var start by remember { mutableStateOf(dates.first) }
     var end by remember { mutableStateOf(dates.second) }
     var picking by remember { mutableStateOf<Boolean?>(null) } // true: the start
@@ -110,7 +118,7 @@ private fun SessionPanel(session: Session?, all: List<Session>, dates: Pair<Loca
     }
     Problem(wrong ?: state.message)
     PrimaryButton(stringResource(if (session == null) R.string.session_add else UiR.string.ui_save), { act.save(session?.id, start, end, onClose) }, Modifier.fillMaxWidth(), enabled = wrong == null && (session == null || start to end != dates), loading = state.busy)
-    if (session != null && !session.isCurrent) DangerButton(stringResource(R.string.session_delete), { act.delete(session.id, onClose) }, Modifier.fillMaxWidth(), !state.busy)
+    if (session != null && !session.isCurrent) DangerButton(stringResource(R.string.session_delete), onDelete, Modifier.fillMaxWidth(), !state.busy)
     CancelButton(onClose)
     picking?.let { first ->
         val shown = if (first) start else end
@@ -158,9 +166,9 @@ fun ClassesScreen(state: PageState<ClassList>, act: ClassActions, onSessions: ()
     when (val p = panel) {
         null -> Unit
         ClassPanel.NewClass -> NamePanel(stringResource(R.string.class_add), stringResource(R.string.class_name), "", stringResource(R.string.class_hint), state.busy, state.message, { act.addClass(it, close) }, close)
-        is ClassPanel.OneClass -> NamePanel(p.c.name, stringResource(R.string.class_name), p.c.name, null, state.busy, state.message, { act.renameClass(p.c.id, it, close) }, close, stringResource(R.string.class_delete)) { act.deleteClass(p.c.id, close) }
+        is ClassPanel.OneClass -> NamePanel(p.c.name, stringResource(R.string.class_name), p.c.name, null, state.busy, state.message, { act.renameClass(p.c.id, it, close) }, close, Delete(stringResource(R.string.class_delete), stringResource(R.string.delete_title, p.c.name), stringResource(R.string.class_delete_text)) { act.deleteClass(p.c.id, close) })
         is ClassPanel.NewSection -> SectionPanel(p, state, act, close)
-        is ClassPanel.OneSection -> NamePanel("${p.s.className} ${p.s.name}", stringResource(R.string.section_name), p.s.name, null, state.busy, state.message, { act.renameSection(p.s.id, it, close) }, close, stringResource(R.string.section_delete)) { act.deleteSection(p.s.id, close) }
+        is ClassPanel.OneSection -> NamePanel("${p.s.className} ${p.s.name}", stringResource(R.string.section_name), p.s.name, null, state.busy, state.message, { act.renameSection(p.s.id, it, close) }, close, Delete(stringResource(R.string.section_delete), stringResource(R.string.delete_title, "${p.s.className} ${p.s.name}"), stringResource(R.string.section_delete_text)) { act.deleteSection(p.s.id, close) })
     }
 }
 

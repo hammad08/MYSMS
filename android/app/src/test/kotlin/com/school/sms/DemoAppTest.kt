@@ -256,8 +256,8 @@ class DemoAppTest {
         compose.onNode(hasText("Email for signing in") and hasSetTextAction()).performTextInput("bilal@demo.test")
         compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("a-first-password")
         compose.onNodeWithText("Add teacher").performClick()
-        see(hasText("Give another class"))
-        compose.onNodeWithText("Give another class").performClick()
+        see(hasText("Give a class"))
+        compose.onNodeWithText("Give a class").performClick()
         compose.onNodeWithText("Class\u00A09\u00A0B", substring = true).performClick()
         compose.onNode(hasText("Give ", substring = true) and hasText("9", substring = true)).performClick()
         compose.waitUntilDoesNotExist(hasText("Which subject?"), WAIT)
@@ -280,6 +280,15 @@ class DemoAppTest {
 
         signIn("bilal", "Enter marks", "a-second-password")
         see(hasText("Class 9 B"))
+        compose.onNodeWithContentDescription("Sign out").performClick()
+
+        // A teacher is shown less of a student than the admin, and must still be able to open the page.
+        signIn("teacher", "Enter marks")
+        compose.onNodeWithText("My students").performScrollTo().performClick()
+        see(hasText("Bilal Ahmed", substring = true))
+        compose.onNodeWithText("Bilal Ahmed", substring = true).performClick()
+        see(hasText("****", substring = true))
+        for (hidden in listOf("Father's CNIC", "Edit student", "QR card")) compose.onNodeWithText(hidden).assertDoesNotExist()
     }
 
     @Test fun `the admin adds a student, changes the number, replaces the card and removes the student`() {

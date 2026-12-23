@@ -3,13 +3,15 @@
     <string name="app_language">ایپ کی زبان</string>
     <string name="class_add">کلاس شامل کریں</string>
     <string name="class_delete">یہ کلاس حذف کریں</string>
+    <string name="class_delete_text">یہ کلاس اور اس کے مضامین کی فہرست سب کے لیے ہٹا دی جائے گی۔</string>
+    <string name="class_has_sections">پہلے اس کلاس کے سیکشن حذف کریں۔ پھر کلاس حذف ہو سکے گی۔</string>
     <string name="class_hint">اس میں سیکشن A خود بن جائے گا۔ مزید سیکشن بعد میں شامل کیے جا سکتے ہیں۔</string>
-    <string name="class_in_use">اس کلاس میں طلبہ یا ریکارڈ موجود ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔</string>
     <string name="class_name">کلاس کا نام</string>
     <string name="class_taken">اس نام کی کلاس پہلے سے موجود ہے۔</string>
     <string name="classes_none">ابھی کوئی کلاس نہیں۔ نیچے سے پہلی کلاس شامل کریں۔</string>
     <string name="classes_subtitle">تعلیمی سال %1$s</string>
     <string name="classes_title">کلاسیں اور سیکشن</string>
+    <string name="delete_title">%1$s حذف کریں؟</string>
     <string name="english">English</string>
     <string name="list_separator">"، "</string>
     <string name="log_all_time">شروع سے</string>
@@ -115,6 +117,7 @@
     <string name="school_title">سکول کا نام اور زبان</string>
     <string name="section_add_to">%1$s میں سیکشن شامل کریں</string>
     <string name="section_delete">یہ سیکشن حذف کریں</string>
+    <string name="section_delete_text">یہ سیکشن سب کے لیے ہٹا دیا جائے گا، اور اساتذہ کی کلاسوں سے بھی۔</string>
     <string name="section_in_use">اس سیکشن میں طلبہ یا ریکارڈ موجود ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔</string>
     <string name="section_name">سیکشن کا نام</string>
     <string name="section_taken">اس کلاس میں اس نام کا سیکشن پہلے سے موجود ہے۔</string>
@@ -122,6 +125,7 @@
     <string name="session_backwards">اختتام آغاز کے بعد ہونا چاہیے۔</string>
     <string name="session_current">موجودہ</string>
     <string name="session_delete">یہ تعلیمی سال حذف کریں</string>
+    <string name="session_delete_text">یہ تعلیمی سال سب کے لیے ہٹا دیا جائے گا۔</string>
     <string name="session_edit">تعلیمی سال %1$s</string>
     <string name="session_ends">اختتام</string>
     <string name="session_in_use">اس تعلیمی سال میں کلاسیں یا ریکارڈ موجود ہیں، اس لیے اسے حذف نہیں کیا جا سکتا۔</string>
@@ -170,6 +174,7 @@
     <string name="teacher_email_taken">یہ ای میل پہلے سے استعمال میں ہے۔</string>
     <string name="teacher_first_password">استاد کو یہ ای میل اور پاس ورڈ بتا دیں۔ وہ انہی سے سائن ان کریں گے۔</string>
     <string name="teacher_give">ایک اور کلاس دیں</string>
+    <string name="teacher_give_first">کلاس دیں</string>
     <string name="teacher_give_this">%1$s دیں</string>
     <string name="teacher_has_it">استاد کے پاس یہ کلاس اور مضمون پہلے سے ہے۔</string>
     <string name="teacher_invalid">نام، ای میل اور پاس ورڈ دیکھ لیں۔</string>

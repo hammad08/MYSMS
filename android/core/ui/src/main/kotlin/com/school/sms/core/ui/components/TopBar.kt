@@ -48,8 +48,11 @@ fun SchoolTopAppBar(
             }
         },
         actions = actions,
-        // Nastaliq letters need far more height; two lines of them do not fit the usual bar.
-        expandedHeight = if (subtitle != null && LocalConfiguration.current.locales[0].language == "ur") 100.dp else TopAppBarDefaults.TopAppBarExpandedHeight,
+        // Two lines need more height with large letters, and Nastaliq letters need far more than Latin ones.
+        expandedHeight = LocalConfiguration.current.run {
+            if (subtitle == null) TopAppBarDefaults.TopAppBarExpandedHeight
+            else (if (locales[0].language == "ur") 100.dp else TopAppBarDefaults.TopAppBarExpandedHeight) * fontScale.coerceAtLeast(1f)
+        },
         colors = TopAppBarDefaults.topAppBarColors(
             containerColor = MaterialTheme.colorScheme.primary,
             titleContentColor = MaterialTheme.colorScheme.onPrimary,

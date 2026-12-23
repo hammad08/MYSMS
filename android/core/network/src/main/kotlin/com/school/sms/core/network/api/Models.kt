@@ -1577,9 +1577,9 @@ data class Student(
     @SerialName("preferred_language") val preferredLanguage: Language?,
     @SerialName("qr_version") val qrVersion: Int,
     /** Admin only: last digit(s) only. Omitted for teachers. The full CNIC is never returned by any endpoint. */
-    @SerialName("father_cnic_masked") val fatherCnicMasked: String?,
+    @SerialName("father_cnic_masked") val fatherCnicMasked: String? = null,
     /** Opaque id shared by siblings (derived from the CNIC hash, or number if no CNIC). Not reversible. Admin only. */
-    @SerialName("family_id") val familyId: String?,
+    @SerialName("family_id") val familyId: String? = null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("opted_in_at") val optedInAt: String?,
