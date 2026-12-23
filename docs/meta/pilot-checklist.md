@@ -27,7 +27,7 @@ Meta's screens and rules change often. Every step marked **verify in Meta docume
 
 ## 5. Webhook
 1. Invent a long random **verify token** (this is your own string). Store as a secret.
-2. Hosting must be decided first (open item in ARCHITECTURE-v2). The URL must be public HTTPS: `https://<api-host>/webhooks/whatsapp` (route from the design).
+2. Hosting must be decided first (open item in ARCHITECTURE-v2). The URL must be public HTTPS: `https://<api-host>/api/v1/webhooks/whatsapp`.
 3. In the app dashboard, WhatsApp, Configuration: set callback URL and verify token. Meta sends a GET challenge; the API must echo it when the verify token matches.
 4. Subscribe to the `messages` field (delivery statuses and incoming STOP replies). Verify field names in Meta documentation.
 5. Confirm a test event arrives and the signature check passes.

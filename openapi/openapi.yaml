@@ -7853,7 +7853,7 @@ components:
           type: string
           examples:
           - +92300*****67
-          description: Always present.
+          description: Always present. Empty when the student has no number.
         whatsapp_opt_in:
           type: boolean
         opted_out_by_stop:

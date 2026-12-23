@@ -310,7 +310,7 @@
    "est_hours": 6,
    "needs_emulator": false,
    "acceptance": "No high findings open",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {
@@ -439,7 +439,7 @@
    "est_hours": 14,
    "needs_emulator": true,
    "acceptance": "Autosave needs network and says so; locked marks read-only",
-   "status": "review",
+   "status": "done",
    "assignee": null,
    "blocked_reason": null
   },

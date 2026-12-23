@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 643 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 667 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -26,10 +26,11 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN3 | School setup on Android: school years, classes, sections, subjects, teachers with their classes and a new password, attendance times, admission numbers and the activity log. Checked on an emulator (Android 17). |
 | AN4 | Students on Android: list, search, add, edit, the parent's number and permission, remove, the QR card on screen and printing cards. Checked on an emulator, printing only up to the saved PDF, not on a real printer. A half-filled form is lost if Android closes the app; keeping it would mean storing the CNIC on the phone. |
 | AN5 | Attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries, children marked twice, and the day, month and student reports, which can be saved as an Excel table (CSV). Changing an entry the school already has needs internet and a reason. Checked on an emulator with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. |
+| AN6 | Exams on Android: terms and how far each subject is, maximum marks, pass mark and grade limits, entering marks with the app's own number keys (saved one by one, needs internet), class results with lock and unlock, one student's result for each term and the PDFs. Checked with pictures, against the demo server and partly on an emulator. The Urdu wording is new and needs the owner's check. |
 
 ## In review
-- AN6 exams on Android: terms and how far each subject is, maximum marks, pass mark and grade limits, entering marks with the app's own number keys (saved one by one, needs internet), class results with lock and unlock, one student's result for each term and the PDFs. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check.
-- QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run. Needs the create-school command added (script now exists).
+- QA2 security review of the current server: `docs/security/second-review.md` has the findings, the fixes and what stays open. No high finding is open.
+- QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run.
 
 ## Ready to start (all dependencies done)
 - **EX1** owner action: Supabase project, Meta verification, WhatsApp number, submit templates
@@ -37,7 +38,6 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 
 ## Waiting on something
 - NA1 notice approval (after the pilot)
-- QA2 security fixes: the old findings are about the first build; review the current server again
 - **Android, the rest of AN3-AN10.** The send screens (AN7) and the diary (AN8) come next. The Urdu wording up to AN5 has been checked by the owner.
 
 ## Known gaps and open decisions

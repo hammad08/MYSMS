@@ -57,7 +57,15 @@ SQL
 
 ## 4. How school_id and role reach the token
 
-Staff log in through Supabase Auth. The API reads two values from the signed token, under `app_metadata`: `role` (`super_admin`, `admin` or `teacher`) and `school_id` (a UUID, required for every role except `super_admin`). See `backend/src/auth/jwt-verifier.service.ts`. `app_metadata` can only be changed with the **service key**, never by the user, so staff cannot give themselves another school. The API sets these values when it creates a staff account (it calls the Supabase admin API using `SUPABASE_SERVICE_KEY`). A token without them is rejected. If you add a user by hand in the dashboard, you must set `app_metadata` yourself, which is easy to get wrong; prefer the script in part 8. Per request, the API then runs `set_config('app.school_id', ...)` and `set_config('app.role', ...)` inside a transaction (`backend/src/tenancy/tx-runner.ts`) and the RLS policies use them.
+Staff log in through Supabase Auth. The API reads two values from the signed token, under `app_metadata`: `role` (`super_admin`, `admin`, `teacher` or `gate`) and `school_id` (a UUID, required for every role except `super_admin`). See `backend/src/auth/jwt-verifier.service.ts`. `app_metadata` can only be changed with the **service key**, never by the user, so staff cannot give themselves another school. The API sets these values when it creates a staff account (it calls the Supabase admin API using `SUPABASE_SERVICE_KEY`). A token without them is rejected. If you add a user by hand in the dashboard, you must set `app_metadata` yourself, which is easy to get wrong; prefer the script in part 8. Per request, the API then runs `set_config('app.school_id', ...)` and `set_config('app.role', ...)` inside a transaction (`backend/src/tenancy/tx-runner.ts`) and the RLS policies use them.
+
+**Three settings in the Supabase dashboard** (check the current names there):
+
+1. **Sign-ups off.** Only the API creates accounts. A stranger who signs up gets a token without a role, which the API refuses, but there is no reason to allow it.
+2. **Data API off** (or at least the `public` schema not exposed). The app never talks to the database directly. Row level security already refuses such requests; this closes the door in front of it.
+3. **Raise the sign-in limit.** Supabase counts sign-ins and token refreshes per internet address: by default 150 in 5 minutes, at most 30 at once, wrong passwords included. It sees only the API's address, so **all schools share this one limit**, and every phone refreshes about once an hour. Raise "token refreshes" under Auth, Rate Limits before several schools use the system. The API has its own limits per visitor in front of it (`THROTTLE_LOGIN_*`, `THROTTLE_REFRESH_*`).
+
+**Shutting someone out.** An admin switches a teacher off in the app: the server refuses them at once, also on a phone where they are still signed in. There is no screen yet for an admin who leaves or a gate phone that is lost: ban that user in the Supabase dashboard (Authentication, Users). A sign-in that is already open can then still be used until its token runs out, normally within an hour. To stop it at once, also set `is_active = false` on that person's row in `staff_profiles`. The platform owner has no such row: after a ban, their open sign-in works until the token runs out. A gate phone can only record scans of valid cards; it cannot read marks, phone numbers or lists.
 
 ## 5. Environment variables
 
@@ -120,11 +128,22 @@ WhatsApp webhooks and the Android app need a public HTTPS address.
 3. Install Caddy on the server (see caddyserver.com for your operating system), then copy `infra/Caddyfile.example` to `/etc/caddy/Caddyfile` and replace `api.example-school.org` with your domain.
 4. `sudo systemctl reload caddy` (or restart it). Caddy gets and renews the Let's Encrypt certificate itself.
 5. Set `TRUST_PROXY=1` in `infra/.env` and restart the API.
-6. Test: `curl https://api.yourschool.org/health`. The webhook address you give Meta is `https://api.yourschool.org/webhooks/whatsapp`.
+6. Test: `curl https://api.yourschool.org/health`. The webhook address you give Meta is `https://api.yourschool.org/api/v1/webhooks/whatsapp`.
 
 ## 8. Create the first school
 
-**UNVERIFIED / not built yet:** `backend/scripts/create-school.ts` does not exist in the repo at the time of writing. It is being built by task **BD1** (school setup bundle: "schools created by script and API"). Its exact command and options are not known, so this guide does not give them. When BD1 lands, the developer should add the exact command here. Until then no school can be created from this guide. The script is expected to create the school row and its first admin account with the right `app_metadata` (part 4).
+Run the script on a computer that has the repository and Node 22 (the server's Docker image does not contain it). It needs the same variables as the API (part 5), in the terminal's environment. It creates the school, its settings, its first admin with the right `app_metadata` (part 4) and, if you ask for it, the account of the gate phone. Passwords are read only from the environment, so they stay out of the command history; use at least 10 characters.
+
+```bash
+cd backend
+npm ci && npm run prisma:generate:v2
+set -a; . ../infra/.env; set +a
+read -rs FIRST_ADMIN_PASSWORD && export FIRST_ADMIN_PASSWORD      # type it, then press Enter
+read -rs GATE_PASSWORD && export GATE_PASSWORD                    # only with --gate-email
+npm run create-school -- --name "My School" --language en --admin-name "Full Name" --admin-email admin@yourschool.org --gate-email gate@yourschool.org
+```
+
+`npm run create-school -- --help` lists all options. **UNVERIFIED:** tested against a stand-in, not a real Supabase project.
 
 ## 9. Where to host
 
@@ -136,6 +155,8 @@ WhatsApp webhooks and the Android app need a public HTTPS address.
 | Supabase Pro plan (check current price) | Low monthly | No pausing, daily backups, more storage. |
 
 **Recommended minimum for a real school:** Supabase **Pro** (or equivalent paid, non-pausing database with backups) **plus** one always-on small VPS running the API and Caddy. Prices and limits change: check each provider's pricing page.
+
+**Keep the server and the Supabase project in the same region.** Every request makes several trips to the database, some of them only to check the person's account. Far apart, this is felt most while a teacher enters marks, which are saved one by one.
 
 ## 10. Connection pooling
 
@@ -178,7 +199,8 @@ Confirm the counts look right, then delete the test database. A backup you have 
 - [ ] `FIELD_ENC_KEY` and `FIELD_HASH_KEY` backed up separately
 - [ ] Domain, HTTPS via Caddy, `TRUST_PROXY=1`; port 3000 closed to the internet
 - [ ] `curl https://YOUR-DOMAIN/health` answers
-- [ ] First school and admin created (needs BD1 script); admin can log in from the app
+- [ ] First school and admin created (part 8); admin can log in from the app
+- [ ] Supabase: sign-ups off, Data API off, sign-in limit raised (part 4)
 - [ ] PDF storage bucket private and named as in `SUPABASE_PDF_BUCKET`
 - [ ] WhatsApp: Meta business verified, templates approved, webhook verified, a test message received (`docs/meta/pilot-checklist.md`)
 - [ ] Test with a second dummy school: its admin sees none of the first school's students
@@ -205,4 +227,4 @@ Confirm the counts look right, then delete the test database. A backup you have 
 | Migration fails with "already exists" | File was run twice | Do not re-run; ask the developer which files ran |
 
 ## Not verified in this guide
-No command here was executed against a real Supabase project, a real server or Meta. Verified only by reading the repo: file names and paths, `psql`/`pg_dump` present on the writer's machine, variable names and rules in `backend/src/common/config/config.ts`, the JWT claim check, the per-transaction `set_config`, the Dockerfile, compose file, Caddyfile and `00-migrate.sh`. Not verified: `docker compose` build (not run), Supabase UI paths, pooler behaviour, `create-school.ts`, storage bucket usage, key re-encryption tooling.
+No command here was executed against a real Supabase project, a real server or Meta. Verified only by reading the repo: file names and paths, `psql`/`pg_dump` present on the writer's machine, variable names and rules in `backend/src/common/config/config.ts`, the JWT claim check, the per-transaction `set_config`, the Dockerfile, compose file, Caddyfile and `00-migrate.sh`. Not verified: `docker compose` build (not run), Supabase UI paths, pooler behaviour, `create-school.ts` against a real project, storage bucket usage, key re-encryption tooling.

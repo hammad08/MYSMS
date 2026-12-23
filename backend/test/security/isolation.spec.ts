@@ -167,6 +167,7 @@ beforeAll(async () => {
   fx = await seedExam(t.db, A, 3, { maxAll: '100' });
   Object.assign(x, { teacherB: uid(), staffB: uid(), gate: uid(), platform: uid(), spare: uid() });
   await sql(`INSERT INTO staff_profiles(id, school_id, auth_user_id, role, name, email, can_send) VALUES ($1,$2,$3,'teacher','Section B Teacher','b@alpha.test',true)`, [x.staffB, A.schoolId, x.teacherB]);
+  await sql(`INSERT INTO staff_profiles(school_id, auth_user_id, role, name) VALUES ($1,$2,'gate','Gate')`, [A.schoolId, x.gate]);
   await sql(`UPDATE staff_profiles SET can_send = true WHERE school_id = $1 AND role = 'teacher'`, [A.schoolId]);
   await sql(`INSERT INTO teacher_assignments(school_id, staff_id, section_id) VALUES ($1,$2,$3)`, [A.schoolId, x.staffB, A.sectionB]);
   await sql(`INSERT INTO subjects(id, school_id, name) VALUES ($1,$2,'Urdu')`, [x.spare, A.schoolId]);
@@ -238,6 +239,23 @@ it('keeps a teacher out of the sections they do not teach, even when they may se
   // The refused sync is itself on record, with counts only.
   expect(await changed(before)).toEqual(['audit_logs']);
   expect(await sql(`SELECT after FROM audit_logs WHERE school_id = $1 AND actor_id = $2`, [A.schoolId, x.teacherB])).toEqual([{ after: { accepted: 0, conflict: 1, duplicate: 0, device_id: 'd' } }]);
+});
+
+it('refuses people who were switched off, and everybody of a closed school, while their sign-in is still open', async () => {
+  const before = await snapshot(), open: string[] = [];
+  const tryAll = async (why: string, who: 'admin' | 'teacher' | 'gate') => {
+    for (const [key, c] of Object.entries(CASES)) if (c.roles.includes(who)) { const r = await run(who, key); if (r.status !== 403) open.push(`${key} as ${who}, ${why}: ${r.status}`); }
+  };
+  for (const [who, id] of [['admin', A.adminUserId], ['teacher', A.teacherUserId], ['gate', x.gate]] as const) {
+    await sql(`UPDATE staff_profiles SET is_active = false WHERE auth_user_id = $1`, [id]);
+    await tryAll('switched off', who);
+    await sql(`UPDATE staff_profiles SET is_active = true WHERE auth_user_id = $1`, [id]);
+  }
+  await sql(`UPDATE schools SET is_active = false WHERE id = $1`, [A.schoolId]);
+  for (const who of ['admin', 'teacher', 'gate'] as const) await tryAll('school closed', who);
+  await sql(`UPDATE schools SET is_active = true WHERE id = $1`, [A.schoolId]);
+  expect(open).toEqual([]);
+  expect((await changed(before)).filter((n) => n !== 'staff_profiles' && n !== 'schools')).toEqual([]); // those two only by the lines above
 });
 
 it('lets the gate phone only scan and sync, and the platform owner into no school\'s data', async () => {
