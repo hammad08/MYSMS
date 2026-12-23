@@ -10,6 +10,7 @@ import com.school.sms.core.network.api.ErrorCode
 import com.school.sms.core.network.api.ExamsApi
 import com.school.sms.core.network.api.MarkAutosave
 import com.school.sms.core.network.api.MarkEntry
+import com.school.sms.core.network.api.MarkEntryView
 import com.school.sms.core.network.api.MarksSheet
 import com.school.sms.core.network.api.SectionsApi
 import com.school.sms.core.network.apiCall
@@ -138,6 +139,8 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
         }
     }
 
+    private fun markOf(e: MarkEntryView) = Mark(e.obtained?.let(::plain), e.isAbsent)
+
     private fun show(room: String, sheet: MarksSheet, refused: Note?) {
         val info = sheet.subjects.find { it.classSubjectId == subject }
         val entries = sheet.entries.filter { it.classSubjectId == subject }.associateBy { it.enrollmentId }
@@ -145,12 +148,13 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
         val mine = waiting.keys + setOfNotNull(now.current?.takeIf { now.typed != null }?.let { now.lines!![it].id })
         seen = entries.filterKeys { it !in mine }.mapValues { it.value.updatedAt } + seen.filterKeys { it in mine }
         behind = false
-        val lost = if (sheet.locked) now.unsaved else emptyList()
+        // One can have arrived although its answer did not.
+        val lost = if (sheet.locked) now.unsaved.filter { it.mark != entries[it.id]?.let(::markOf) } else emptyList()
         if (sheet.locked) waiting.clear()
         _state.update { s ->
             val lines = sheet.students.map { c ->
                 val own = waiting[c.enrollmentId]
-                val mark = own ?: entries[c.enrollmentId]?.let { Mark(it.obtained?.let(::plain), it.isAbsent) }
+                val mark = own ?: entries[c.enrollmentId]?.let(::markOf)
                 MarkLine(c.enrollmentId, c.name, c.rollNo, mark?.takeIf { it.value != null }, own != null)
             }
             val next = s.copy(
@@ -259,6 +263,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
     private fun send() {
         if (sending?.isActive == true) return
         sending = viewModelScope.launch {
+            val wasCutOff = _state.value.cutOff
             if (behind && !load()) return@launch stopped()
             while (waiting.isNotEmpty()) {
                 val (id, mark) = waiting.entries.first().toPair()
@@ -295,6 +300,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
             _state.update { it.copy(saving = false, cutOff = false, trying = false) }
             leave?.invoke()
             leave = null
+            if (wasCutOff) load() // others may have entered marks meanwhile
         }
     }
 

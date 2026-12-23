@@ -155,10 +155,13 @@ class MarksTest {
         assertTrue(m.now.cutOff)
         assertFalse(m.now.trying)
         online = true
+        entries["e1"] = MarkEntryView("e1", "m", "42.00", false, "me", "2026-12-23T08:00:00Z")
+        entries["e3"] = MarkEntryView("e3", "m", "20.00", false, "Nadia", "2026-12-23T08:00:00Z")
         m.retry()
         advanceUntilIdle()
         assertFalse(m.now.cutOff)
         assertEquals(emptyList<MarkLine>(), m.now.waiting)
+        assertEquals("20", m.now.lines!![3].mark!!.value) // what others entered meanwhile shows too
         assertEquals(listOf(Triple("e1", "42", false)), arrived())
     }
 
@@ -231,15 +234,16 @@ class MarksTest {
         locked = true
         answer = { throw refusedAsLocked }
         online = true
+        entries["e2"] = MarkEntryView("e2", "m", "43.00", false, "me", "2026-12-23T08:00:00Z") // had arrived, only its answer was lost
         m.retry()
         advanceUntilIdle()
         val note = m.now.refused!!
         assertEquals(R.string.marks_locked_meanwhile, note.text)
-        assertEquals(listOf("Sana" to "42", "Omar" to "43", "Hira" to "4"), note.lines.map { it.name to it.mark!!.value })
+        assertEquals(listOf("Sana" to "42", "Hira" to "4"), note.lines.map { it.name to it.mark!!.value })
         assertTrue(m.now.locked)
         assertFalse(m.now.cutOff)
         assertFalse(m.now.saving)
-        assertEquals(1, m.now.done)
+        assertEquals(2, m.now.done)
     }
 
     @Test fun `a lock that is gone again when asked does not go round in circles`() = marks { m ->
