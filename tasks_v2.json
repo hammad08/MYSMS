@@ -219,17 +219,17 @@
   },
   {
    "id": "ST2",
-   "title": "(after pilot) Excel import with preview, commit and import jobs",
+   "title": "Excel import with preview, commit and import jobs",
    "track": "backend",
    "wave": 3,
    "deps": [
     "ST1"
    ],
-   "owns": "backend/src/imports/, backend/db/migrations/0004_admissions.sql",
+   "owns": "backend/src/imports/, backend/db/migrations/0015_import_jobs.sql",
    "est_hours": 9,
    "needs_emulator": false,
    "acceptance": "Preview reports row errors; commit all-or-nothing per job; template downloadable",
-   "status": "todo",
+   "status": "review",
    "assignee": null
   },
   {

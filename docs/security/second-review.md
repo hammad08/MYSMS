@@ -40,4 +40,4 @@ Date: 2026-12-23. Scope: the server in `backend/src`, its database rules, its li
 - **QR cards:** signed per school, refused after a new card is made.
 - **App:** no backup of names off the phone; unencrypted connections only in the test build.
 
-The Excel import (pull request 13), the diary screens (14) and the sending screens (15) were not in main yet and are not covered, except for the upload library.
+The Excel import (pull request 13) had its own review before it was merged. The diary screens (14) and the sending screens (15) were not in main yet and are not covered.

@@ -174,7 +174,8 @@ export class OutboxWorker implements OnModuleInit, OnModuleDestroy {
   private async precheck(db: Tx, row: Claimed): Promise<{ action: 'send' } | { action: 'skip' } | { action: 'cancel'; code: string } | { action: 'fail'; code: string; message: string }> {
     const cur = (await db.$queryRawUnsafe<{ status: string; opted: boolean | null; number: string | null; tpl: string | null }[]>(
       `SELECT m.status,
-              COALESCE(g.whatsapp_opt_in AND g.deleted_at IS NULL, false) AS opted, g.whatsapp_number AS number,
+              COALESCE(g.whatsapp_opt_in AND g.deleted_at IS NULL, false)
+                AND NOT EXISTS (SELECT 1 FROM whatsapp_stops s WHERE s.school_id = m.school_id AND s.whatsapp_number = m.recipient_e164) AS opted, g.whatsapp_number AS number,
               (SELECT t.status FROM whatsapp_templates t WHERE t.name = m.template_name AND t.language = m.language) AS tpl
        FROM messages m LEFT JOIN guardians g ON g.school_id = m.school_id AND g.id = m.guardian_id WHERE m.id = $1::uuid`, row.id))[0];
     if (!cur || cur.status !== 'pending') return { action: 'skip' };
