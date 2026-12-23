@@ -1,5 +1,5 @@
 <resources>
-    <string name="auth_app_title">School Management System</string>
+    <string name="auth_app_title">School Rabta</string>
     <string name="auth_email">Email</string>
     <string name="auth_password">Password</string>
     <string name="auth_show">Show</string>

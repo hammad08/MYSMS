@@ -14,6 +14,9 @@ COPY package*.json ./
 RUN npm ci --omit=dev && npm cache clean --force
 COPY --from=build /app/prisma/generated ./prisma/generated
 COPY --from=build /app/dist ./dist
+# Used by dist/start-hosted.js only (docs/deploy/render.md).
+COPY db/migrations ./db/migrations
+COPY db/certs ./db/certs
 USER node
 EXPOSE 3000
 CMD ["node", "dist/main.js"]

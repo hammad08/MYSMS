@@ -1,0 +1,32 @@
+# The test server on Render's free plan. How to use it: docs/deploy/render.md. Not for a real school: a free server sleeps.
+services:
+  - type: web
+    name: school-sms-test
+    runtime: docker
+    plan: free
+    region: frankfurt # next to the Supabase project (Central EU, Frankfurt); cannot be changed after the first deploy
+    branch: main
+    rootDir: backend
+    dockerCommand: node dist/start-hosted.js
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      # Copied from the Supabase dashboard. Render asks for these when the Blueprint is made.
+      - { key: SUPABASE_URL, sync: false }
+      - { key: SUPABASE_ANON_KEY, sync: false }
+      - { key: SUPABASE_SERVICE_KEY, sync: false }
+      - { key: SUPABASE_DB_HOST, sync: false }
+      # Only for the first start. Delete the two passwords afterwards.
+      - { key: SETUP_DB_PASSWORD, sync: false }
+      - { key: SETUP_SCHOOL_NAME, sync: false }
+      - { key: SETUP_ADMIN_NAME, sync: false }
+      - { key: SETUP_ADMIN_EMAIL, sync: false }
+      - { key: SETUP_ADMIN_PASSWORD, sync: false }
+      # Made by Render, once.
+      - { key: APP_DB_PASSWORD, generateValue: true }
+      - { key: FIELD_ENC_KEY, generateValue: true }
+      - { key: FIELD_HASH_KEY, generateValue: true }
+      - { key: NODE_ENV, value: production }
+      - { key: DATABASE_POOL_MAX, value: "5" }
+      # Render passes requests through three proxies, as measured by a user (community.render.com/t/35981), not documented by Render.
+      - { key: TRUST_PROXY, value: "3" }

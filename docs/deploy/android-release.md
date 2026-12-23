@@ -9,7 +9,7 @@ These cannot be changed afterwards, or only with trouble.
 | What | Now | Why it matters |
 |---|---|---|
 | App id | `com.school.sms` | Fixed for ever once uploaded, and must be unique in the whole Play Store. Use one with a name you own, for example `pk.yourschool.app`. It is `applicationId` in `android/app/build.gradle.kts`; nothing else has to change. |
-| App name | "School Management" (`app_name` in `app/src/main/res/values*/strings.xml`) | Shown under the icon and in the store. |
+| App name | "School Rabta" for now (`app_name` in `app/src/main/res/values*/strings.xml`) | Shown under the icon and in the store. Can be changed later, so keep the app id free of it. |
 | Server address | none | Built into the app. A new address needs a new release, so use a domain of your own, not the address of a hosting company. |
 | Kind of developer account | none | See part 4. |
 
