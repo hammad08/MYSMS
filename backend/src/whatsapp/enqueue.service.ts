@@ -138,8 +138,8 @@ export class EnqueueService {
     if (!r.skip) {
       await db.$executeRawUnsafe(
         `UPDATE messages SET status = 'pending', batch_id = $2::uuid, guardian_id = $3::uuid, recipient_e164 = $4, language = $5, template_name = $6, variables = $7::jsonb,
-           media_ref = $8, media_filename = $9, media_id = NULL, media_uploaded_at = NULL, attempts = 0, next_attempt_at = now(), error_code = NULL, error_message = NULL
-         WHERE id = $1::uuid`, ex.id, batchId, r.guardian_id, r.number, r.language, r.template, JSON.stringify(r.variables), r.media_ref, r.media_filename);
+           media_ref = $8, media_filename = $9, student_id = $10::uuid, media_id = NULL, media_uploaded_at = NULL, attempts = 0, next_attempt_at = now(), error_code = NULL, error_message = NULL
+         WHERE id = $1::uuid`, ex.id, batchId, r.guardian_id, r.number, r.language, r.template, JSON.stringify(r.variables), r.media_ref, r.media_filename, r.student_id); // a brother or sister may have stood for the family before
     }
     return outcome(r, ex.id);
   }

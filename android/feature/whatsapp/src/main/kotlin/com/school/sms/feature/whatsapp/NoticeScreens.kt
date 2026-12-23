@@ -151,7 +151,7 @@ private fun TextBox(label: String, text: String, language: Language, enabled: Bo
 
 class SendNoticeActions(
     val kind: (AudienceType) -> Unit, val schoolClass: (SchoolClass) -> Unit, val section: (Section) -> Unit, val student: (StudentSummary) -> Unit, val send: () -> Unit, val edit: () -> Unit,
-    val fix: (Fix, String, String?) -> Unit, val home: () -> Unit, val refresh: () -> Unit,
+    val fix: (Fix, String, String?) -> Unit, val refresh: () -> Unit,
 )
 
 /** How many of those left out are shown before the text of the notice. */
@@ -175,14 +175,11 @@ fun SendNoticeScreen(state: SendNoticeState, school: String, admin: Boolean, act
     val notice = state.notice
     val preview = state.preview
     val count = preview?.counts?.willSend ?: 0
-    val done = state.done
+    // Said once: in place of the list when there is none, otherwise at the bottom.
+    val failedList = state.failure != null && preview == null && state.audience != null
     SendPage(
-        stringResource(R.string.wa_send_notice), stringResource(R.string.wa_on_whatsapp), onBack, notice != null, state.failure, act.refresh, state.message ?: state.failure.takeIf { notice != null }, state.busy,
+        stringResource(R.string.wa_send_notice), stringResource(R.string.wa_on_whatsapp), onBack, notice != null, state.failure, act.refresh, state.message ?: state.failure.takeIf { notice != null && !failedList }, state.busy,
         footer = when {
-            done != null -> ({
-                Text(pluralStringResource(R.plurals.wa_on_the_way, done.queued, done.queued), Modifier.semantics { heading() }, color = RegisterColors.Green, style = MaterialTheme.typography.titleMedium)
-                SecondaryButton(stringResource(R.string.wa_home), act.home, Modifier.fillMaxWidth())
-            })
             preview != null -> ({ PrimaryButton(if (count == 0) stringResource(R.string.wa_nobody) else pluralStringResource(R.plurals.wa_send_to, count, count), { asking = Ask.SEND }, Modifier.fillMaxWidth(), enabled = count > 0 && !state.loading && !state.unsure, loading = state.busy) })
             else -> null
         },
@@ -211,10 +208,11 @@ fun SendNoticeScreen(state: SendNoticeState, school: String, admin: Boolean, act
         val troubles = state.troubles
         if (troubles.isNotEmpty()) {
             item { PartTitle(pluralStringResource(R.plurals.wa_left_out, troubles.size, troubles.size), RegisterColors.LightAmber, RegisterColors.Amber) }
+            if (troubles.any { it.second.fix?.open(admin) == false }) item { AskAdmin() }
             items(if (everyone) troubles else troubles.take(FIRST), key = { it.first.student.id }) { (r, trouble) ->
                 ChildRow(r.student.name, null, false, stringResource(R.string.wa_pair, sectionLabel(r.student.className, r.student.sectionName), stringResource(trouble.text)), RegisterColors.Amber) {
-                    // Numbers, consent and failed messages are for the admin to put right.
-                    val fix = trouble.fix.takeIf { admin && it != Fix.SEND_ANEW }
+                    // Without its message, a failed one cannot be tried again from here.
+                    val fix = trouble.fix?.takeIf { it.open(admin) && it != Fix.SEND_ANEW }
                     if (fix != null) FixButton(fix, r.student.name, !state.busy) { if (fix == Fix.RETRY_ANYWAY) risky = r.student to r.lastMessageId else act.fix(fix, r.student.id, r.lastMessageId) }
                 }
             }

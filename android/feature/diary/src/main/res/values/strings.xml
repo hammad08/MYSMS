@@ -47,7 +47,6 @@
     <string name="diary_who_got_it">See who got it</string>
     <string name="diary_changed_before_send">The diary was changed just now. Nothing was sent. Read it, then send again.</string>
     <string name="diary_send_unknown">No answer came back, so it may have been sent. You can send again: nobody gets it twice.</string>
-    <string name="diary_send_not_allowed">You are not allowed to send to parents. Ask the admin.</string>
     <string name="diary_send_failed">The diary could not be sent. Try again in a moment.</string>
     <plurals name="diary_parents">
         <item quantity="one">%1$d parent</item>

@@ -20,6 +20,7 @@
         <!-- Turning the phone redraws the screen in place, so nothing that is half filled in gets lost. -->
         <activity
             android:name=".MainActivity"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale"
             android:exported="true">
             <intent-filter>

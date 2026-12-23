@@ -59,7 +59,6 @@ import com.school.sms.core.network.api.ResultSendPreview
 import com.school.sms.core.network.api.ResultSendPreviewCounts
 import com.school.sms.core.network.api.SchoolClass
 import com.school.sms.core.network.api.Section
-import com.school.sms.core.network.api.SendAccepted
 import com.school.sms.core.network.api.Session
 import com.school.sms.core.network.api.StudentSummary
 import com.school.sms.core.ui.AppLanguage
@@ -288,8 +287,8 @@ class SendingScreensTest {
     }
     @Test fun writeNoticeUrdu() { show("ur") { WriteNoticeScreen(PageState(Draft(notice()), loading = false), {}, {}, {}, {}) }; picture("notice-write-ur") }
 
-    private fun send(done: SendAccepted? = null) = SendNoticeState(
-        notice(), listOf(SchoolClass("5", "y", "Class 5", 1) to listOf(room)), AudienceType.ALL, loading = false, done = done,
+    private fun send() = SendNoticeState(
+        notice(), listOf(SchoolClass("5", "y", "Class 5", 1) to listOf(room)), AudienceType.ALL, loading = false,
         preview = NoticePreview(
             "n", NoticePreviewTemplateName.entries.first { it != NoticePreviewTemplateName.SCHOOL_NOTICE_PDF }, NoticePreviewCounts(9, 5, 1, 0, 1, 2, 2, 3),
             listOf(
@@ -298,7 +297,7 @@ class SendingScreensTest {
             ),
         ),
     )
-    private val sendActions = SendNoticeActions({}, {}, {}, {}, { done += "send" }, {}, { fix, id, _ -> done += "$fix $id" }, {}, {})
+    private val sendActions = SendNoticeActions({}, {}, {}, {}, { done += "send" }, {}, { fix, id, _ -> done += "$fix $id" }, {})
 
     @Test fun sendNotice() {
         show("en") { SendNoticeScreen(send(), school, true, sendActions) {} }
@@ -320,10 +319,11 @@ class SendingScreensTest {
         picture("notice-send-ur")
     }
     @Test fun sendNoticeAsTeacher() {
-        show("en") { SendNoticeScreen(send(SendAccepted("b", 5, 2, 0)).copy(kind = AudienceType.SECTION, section = room), school, false, sendActions) {} }
+        show("en") { SendNoticeScreen(send().copy(kind = AudienceType.SECTION, section = room), school, false, sendActions) {} }
         compose.onNodeWithText("All parents").assertDoesNotExist()
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("No WhatsApp number", substring = true))
         compose.onNodeWithText("Add number").assertDoesNotExist()
+        compose.onNodeWithText("admin", substring = true).assertExists()
         picture("notice-send-teacher")
     }
 

@@ -113,7 +113,7 @@ const CASES: Record<string, Case> = {
   'GET /results/student/:id': { roles: AT, path: byId('/results/student', kid, '?term=1') }, 'GET /results/section/:id': { roles: AT, path: byId('/results/section', () => A.sectionA, '?term=1') },
   'GET /results/student/:id/pdf': { roles: ['admin'], path: byId('/results/student', kid, '/pdf?term=1') }, 'GET /results/section/:id/pdf': { roles: ['admin'], path: byId('/results/section', () => A.sectionA, '/pdf?term=1') },
   'POST /messages/results/preview': { roles: AT, body: res }, 'POST /messages/results/send': { roles: AT, body: () => ({ ...res(), confirm_lock: true }) },
-  'GET /messages': { roles: AT, path: () => `/messages?batchId=${x.batch}` }, 'GET /messages/batches': { roles: ['admin'] }, 'GET /messages/batches/:id': { roles: AT, path: byId('/messages/batches', () => x.batch) },
+  'GET /messages': { roles: AT, path: () => `/messages?batchId=${x.batch}` }, 'GET /messages/batches': { roles: AT }, 'GET /messages/batches/:id': { roles: AT, path: byId('/messages/batches', () => x.batch) },
   'POST /messages/:id/cancel': { roles: ['admin'], path: byId('/messages', () => x.pending, '/cancel') },
   'POST /messages/:id/retry': { roles: AT, path: byId('/messages', () => x.failed, '/retry') },
   'POST /messages/batches/:id/retry-failed': { roles: AT, path: byId('/messages/batches', () => x.batch, '/retry-failed') },

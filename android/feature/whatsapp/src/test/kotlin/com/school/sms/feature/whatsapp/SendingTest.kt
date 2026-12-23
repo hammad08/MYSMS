@@ -281,7 +281,7 @@ class SendingTest {
             coEvery { getNotice("n") } returns notice(Language.EN, null)
             coEvery { previewNoticeAudience("n", any()) } returns NoticePreview("n", NoticePreviewTemplateName.SCHOOL_NOTICE, NoticePreviewCounts(2, 2, 0, 0, 0, 0, 2, 0), emptyList())
         }
-        val model = SendNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to "n")), api, messages, sessions, classes, sections, mockk(), session(Role.ADMIN))
+        val model = SendNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to "n")), api, messages, sessions, classes, sections, mockk())
         model.refresh(); advanceUntilIdle()
         model.kind(AudienceType.ALL); advanceUntilIdle()
         coEvery { api.getNotice("n") } returns notice(Language.EN, null).copy(body = "Other text")
@@ -294,23 +294,24 @@ class SendingTest {
         every { state } returns MutableStateFlow(SessionState.SignedIn(Me("u", "Sara", null, role, "s", "Al-Noor", Language.EN, listOf("notices.send_scoped"), emptyList())))
     }
 
-    @Test fun `a notice goes to as many parents as were shown, and a teacher sees the outcome without the status screen`() = runTest(dispatcher) {
+    @Test fun `a notice goes to as many parents as were shown, and a teacher opens who got it as an admin does`() = runTest(dispatcher) {
         val api = mockk<NoticesApi> {
             coEvery { getNotice("n") } returns notice(Language.EN, null)
             coEvery { previewNoticeAudience("n", any()) } returns NoticePreview("n", NoticePreviewTemplateName.SCHOOL_NOTICE, NoticePreviewCounts(30, 28, 0, 0, 1, 1, 20, 8), emptyList())
             coEvery { sendNotice("n", any()) } returns SendAccepted("batch", 28, 1, 0)
         }
-        fun model(role: Role) = SendNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to "n")), api, messages, sessions, classes, sections, mockk(), session(role))
-        val teacher = model(Role.TEACHER)
+        fun model() = SendNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to "n")), api, messages, sessions, classes, sections, mockk())
+        val teacher = model()
         teacher.refresh(); advanceUntilIdle()
         teacher.send { }; advanceUntilIdle()
         coVerify(exactly = 0) { api.sendNotice(any(), any()) } // nobody chosen yet
         teacher.kind(AudienceType.SECTION); advanceUntilIdle() // the only class is chosen by itself
-        teacher.send { throw AssertionError("a teacher cannot open the batch") }; advanceUntilIdle()
-        assertEquals(28, teacher.state.value.done?.queued)
+        var opened: String? = null
+        teacher.send { opened = it }; advanceUntilIdle()
+        assertEquals("batch", opened)
         coVerify(exactly = 1) { api.sendNotice("n", NoticeSendRequest(Audience(AudienceType.SECTION, Clearable("5A")), 28)) }
 
-        val admin = model(Role.ADMIN)
+        val admin = model()
         admin.refresh(); advanceUntilIdle()
         admin.kind(AudienceType.ALL); advanceUntilIdle()
         var batch: String? = null
@@ -332,7 +333,7 @@ class SendingTest {
             }
             coEvery { sendNotice("n", any()) } answers { there = false; throw IOException() }
         }
-        val model = SendNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to "n")), api, messages, sessions, classes, sections, mockk(), session(Role.ADMIN))
+        val model = SendNoticeViewModel(SavedStateHandle(mapOf(NOTICE_ID to "n")), api, messages, sessions, classes, sections, mockk())
         model.refresh(); advanceUntilIdle()
         model.kind(AudienceType.ALL); advanceUntilIdle()
         repeat(2) { model.send { throw AssertionError("not known to be sent") }; dispatcher.scheduler.advanceTimeBy(10_000) }

@@ -5383,7 +5383,7 @@ paths:
       x-roles:
       - admin
       - teacher
-      x-teacher-scope: 'Teachers: only with can_send_results, and only for results of the sections they are assigned to; anything else is not found.'
+      x-teacher-scope: 'Teachers: only what they may send: with can_send_results or can_send_diary the results or diaries of the sections they are assigned to, with can_send_notices the notices they wrote, for the children of these sections. Anything else is not found.'
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
@@ -5442,6 +5442,8 @@ paths:
       - Messaging
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only what they may send: with can_send_results or can_send_diary the results or diaries of the sections they are assigned to, with can_send_notices the notices they wrote, for the children of these sections. Anything else is not found.'
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
@@ -5490,7 +5492,7 @@ paths:
       x-roles:
       - admin
       - teacher
-      x-teacher-scope: 'Teachers: only with can_send_results, and only for results of the sections they are assigned to; anything else is not found.'
+      x-teacher-scope: 'Teachers: only what they may send: with can_send_results or can_send_diary the results or diaries of the sections they are assigned to, with can_send_notices the notices they wrote, for the children of these sections. Anything else is not found.'
       parameters:
       - name: id
         in: path
@@ -5540,7 +5542,7 @@ paths:
       x-roles:
       - admin
       - teacher
-      x-teacher-scope: 'Teachers: only with can_send_results, and only for results of the sections they are assigned to; anything else is not found.'
+      x-teacher-scope: 'Teachers: only what they may send: with can_send_results or can_send_diary the results or diaries of the sections they are assigned to, with can_send_notices the notices they wrote, for the children of these sections. Anything else is not found.'
       parameters:
       - name: id
         in: path
@@ -5648,7 +5650,7 @@ paths:
       x-roles:
       - admin
       - teacher
-      x-teacher-scope: 'Teachers: only with can_send_results, and only for results of the sections they are assigned to; anything else is not found.'
+      x-teacher-scope: 'Teachers: only what they may send: with can_send_results or can_send_diary the results or diaries of the sections they are assigned to, with can_send_notices the notices they wrote, for the children of these sections. Anything else is not found.'
       parameters:
       - name: id
         in: path

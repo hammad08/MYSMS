@@ -33,7 +33,6 @@ import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SchoolClass
 import com.school.sms.core.network.api.Section
 import com.school.sms.core.network.api.SectionsApi
-import com.school.sms.core.network.api.SendAccepted
 import com.school.sms.core.network.api.SessionsApi
 import com.school.sms.core.network.api.StudentSummary
 import com.school.sms.core.network.api.StudentsApi
@@ -59,10 +58,12 @@ const val NEW_NOTICE = "new"
 /** An admin, or a teacher whom an admin allowed to send. */
 internal val Me.maySendNotices get() = role == Role.ADMIN || "notices.send_scoped" in permissions
 internal val Me.maySendResults get() = role == Role.ADMIN || "results.send_scoped" in permissions
+/** The status screen shows results, notices and the diary; the server answers only what this person may send. */
+internal val Me.maySendAnything get() = role == Role.ADMIN || permissions.any { it.endsWith(".send_scoped") }
 
 private val SessionStore.me get() = (state.value as? SessionState.SignedIn)?.me
 
-/** [batches], every send with how it is doing, is for admins only; a teacher sees in [sent] which of their notices went out. */
+/** [batches] is every send that this person may see, with how it is doing. [sent] is what a teacher wrote and an admin sent to others, or all that went out if the teacher may not send. */
 data class NoticeList(val drafts: List<Notice>, val fromOthers: List<Notice> = emptyList(), val batches: List<MessageBatchSummary> = emptyList(), val more: Boolean = false, val sent: List<Notice> = emptyList())
 
 @HiltViewModel
@@ -77,7 +78,12 @@ class NoticesViewModel @Inject constructor(private val api: NoticesApi, private 
             val (own, others) = drafts.await().partition { it.createdBy == me.id }
             NoticeList(own, others, shown.flatMap { it.data }.distinctBy { it.id }, shown.last().pagination.totalPages > pages)
         } else {
-            NoticeList(drafts.await(), sent = list(NoticeStatus.SENT))
+            val shown = if (me?.maySendNotices == true) (1..pages).map { messages.listMessageBatches(it, SHOWN, MessageKind.NOTICE) } else emptyList()
+            val batches = shown.flatMap { it.data }.distinctBy { it.id }
+            val more = shown.isNotEmpty() && shown.last().pagination.totalPages > pages
+            val listed = batches.mapNotNull { it.ref.text("notice_id") }.toSet()
+            // What is on a later page is not missing.
+            NoticeList(drafts.await(), batches = batches, more = more, sent = if (more) emptyList() else list(NoticeStatus.SENT).filter { it.id !in listed })
         }
     }
 
@@ -163,8 +169,6 @@ data class SendNoticeState(
     @StringRes val failure: Int? = null,
     val busy: Boolean = false,
     @StringRes val message: Int? = null,
-    /** For a teacher, who cannot open the status screen. */
-    val done: SendAccepted? = null,
     /** The answer to a send was lost and the list could not be read since. Nothing can be sent while it may be wrong. */
     val unsure: Boolean = false,
 ) {
@@ -184,10 +188,9 @@ private val NoticePreview.allHaveIt get() = counts.willSend == 0 && counts.alrea
 @HiltViewModel
 class SendNoticeViewModel @Inject constructor(
     saved: SavedStateHandle, private val api: NoticesApi, private val messages: MessagingApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi,
-    private val students: StudentsApi, private val session: SessionStore,
+    private val students: StudentsApi,
 ) : ViewModel() {
     private val id = saved.get<String>(NOTICE_ID)!!
-    private val admin get() = session.me?.role == Role.ADMIN
     private val _state = MutableStateFlow(SendNoticeState())
     val state: StateFlow<SendNoticeState> = _state.asStateFlow()
     private var loading: Job? = null
@@ -206,7 +209,7 @@ class SendNoticeViewModel @Inject constructor(
 
     private fun choose(change: SendNoticeState.() -> SendNoticeState) {
         if (_state.value.busy) return
-        _state.update { it.change().copy(preview = null, failed = emptyMap(), message = null, done = null, unsure = false) }
+        _state.update { it.change().copy(preview = null, failed = emptyMap(), message = null, unsure = false) }
         load()
     }
 
@@ -239,11 +242,11 @@ class SendNoticeViewModel @Inject constructor(
         }
         val audience = _state.value.audience ?: return@coroutineScope
         val preview = api.previewNoticeAudience(id, NoticePreviewRequest(audience.audienceType, audience.audienceRef))
-        val failed = if (admin && preview.recipients.any { it.disposition == NoticeRecipientDisposition.SEND_FAILED }) messages.failed(MessageKind.NOTICE) else emptyMap()
+        val failed = if (preview.recipients.any { it.disposition == NoticeRecipientDisposition.SEND_FAILED }) messages.failed(MessageKind.NOTICE) else emptyMap()
         _state.update { it.copy(preview = preview, failed = failed, unsure = false, message = if (it.unsure) (if (preview.allHaveIt) R.string.wa_all_have_notice else R.string.wa_no_answer) else it.message) }
     }
 
-    /** Sends the text that is shown to exactly as many parents as the preview shows. The server refuses when the number changed. [then] gets the batch, for an admin. */
+    /** Sends the text that is shown to exactly as many parents as the preview shows. The server refuses when the number changed. [then] gets the batch. */
     fun send(then: (String) -> Unit) {
         val s = _state.value
         val count = s.preview?.counts?.willSend ?: return
@@ -252,7 +255,7 @@ class SendNoticeViewModel @Inject constructor(
             val now = api.getNotice(id)
             if (formOf(now) != s.notice?.let(::formOf)) return@change null
             val sent = api.sendNotice(id, NoticeSendRequest(s.audience, count));
-            { if (admin) then(sent.batchId) else _state.update { it.copy(done = sent) } }
+            { then(sent.batchId) }
         }
     }
 
@@ -262,7 +265,7 @@ class SendNoticeViewModel @Inject constructor(
     private fun change(@StringRes refused: Int, sending: Boolean = false, call: suspend () -> (() -> Unit)?) {
         if (_state.value.busy) return
         loading?.cancel()
-        _state.update { it.copy(busy = true, loading = false, message = null, done = null) }
+        _state.update { it.copy(busy = true, loading = false, message = null) }
         viewModelScope.launch {
             val r = apiCall { call() }
             val again = apiCall { read(again = true) }

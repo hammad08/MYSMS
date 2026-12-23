@@ -195,7 +195,13 @@ class SendingDemoTest {
         val own = find("Send to (\\d+) parents", compose.onNode(hasText("Send to", substring = true)).printToString()).toInt()
         tap("Send to $own parents")
         tap("Yes, send to $own parents")
-        see(hasText("on their way", substring = true))
+        see(hasText("$own of $own sent")) // the same page as for the admin
+        compose.onNodeWithText("Back to home").performClick()
+        tap("Send notice")
+        see(hasText("$own of $own sent"))
+        compose.onNodeWithText("Closed on Friday", substring = true).assertDoesNotExist() // the admin's
+        tap("Bring your books", part = true)
+        see(hasText("Notice sent"))
         val sent = call("/messages/batches?kind=notice")
         assertEquals(sent, 1, Regex("Bring your books").findAll(sent).count())
     }
