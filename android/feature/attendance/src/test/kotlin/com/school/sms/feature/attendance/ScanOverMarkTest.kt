@@ -24,6 +24,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import java.nio.ByteBuffer
@@ -72,10 +74,34 @@ class ScanOverMarkTest {
         val model = MarkViewModel(store, SavedStateHandle())
         model.mark(ali, ABSENT)
         model.card(card)
+        var done = 0
+        model.save { done++ }
         model.save()
         coVerify(exactly = 0) { store.save(any(), any(), any(), any()) }
         answer.complete(Unit)
+        assertEquals(1, done)
+        assertFalse(model.state.value.busy)
         coVerify(exactly = 1) { store.save("5a", any(), emptyMap(), any()) }
+    }
+
+    @Test fun `leaving the class while saving waits for a card saves nothing, neither there nor in the next class`() {
+        for (next in listOf("5b", "5a")) {
+            val answer = CompletableDeferred<Unit>()
+            coEvery { store.scan(any(), any(), any(), any()) } coAnswers { answer.await(); scanned() }
+            onPhone = null
+            val model = MarkViewModel(store, SavedStateHandle())
+            var left = false
+            model.mark(ali, ABSENT)
+            model.card(card)
+            model.save { left = true }
+            assertTrue("Save must show that it is working", model.state.value.busy)
+            model.save() // a second tap adds nothing
+            model.open(SectionRow("u", next, 1, "Class 5", next), model.state.value.date)
+            answer.complete(Unit)
+            assertFalse(left)
+            assertFalse(model.state.value.busy)
+        }
+        coVerify(exactly = 0) { store.save(any(), any(), any(), any()) }
     }
 
     @Test fun `a refused card changes nothing`() {

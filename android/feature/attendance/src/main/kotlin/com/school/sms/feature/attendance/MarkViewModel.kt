@@ -97,6 +97,8 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
     private var loading: Job? = null
     /** What the phone knows of the class is not on the screen yet. */
     private var opening = false
+    /** Counts how often a class was opened: work that began before belongs to another screen, even if the class is the same. */
+    private var openings = 0
 
     /** What the person tapped and has not saved. Kept when Android closes the app in the background. */
     private var marks: Map<String, AttendanceStatus>
@@ -167,6 +169,7 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
         if (!keepMarks || saved.get<String>(OPENED_ON) == null) saved[OPENED_ON] = SchoolTime.today().toString()
         day = null
         opening = true
+        openings++
         _state.update { MarkUiState(sections = it.sections, section = section, date = date, scanning = scanning && today, canScan = today) }
         loading?.cancel()
         loading = viewModelScope.launch {
@@ -258,9 +261,13 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
         val s = _state.value
         val section = s.section ?: return
         if (s.busy || s.dayOff || s.rows.isEmpty()) return
+        val mine = openings
         if (cards.isLocked) { // a card is still being read, and the child on it must not be saved as absent
+            _state.update { it.copy(busy = true, askReasonFor = 0, message = null) }
             viewModelScope.launch {
                 cards.withLock { }
+                if (openings != mine) return@launch // left without saving
+                _state.update { it.copy(busy = false) }
                 save(reason, then)
             }
             return
@@ -278,7 +285,7 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
                 s.rows.filter { !isKept(it) && it.child.known?.status == it.choice }.forEach { r -> r.child.waiting?.let { store.dismiss(it) } }
                 val fresh = s.rows.filter { it.child.known == null && !isKept(it) }
                 store.save(section.sectionId, date, fresh.associate { it.child to it.choice }, Instant.now())
-                marks = marks.filterKeys { id -> changes.any { it.child.studentId == id } }
+                if (openings == mine) marks = marks.filterKeys { id -> changes.any { it.child.studentId == id } }
             }
 
             var failure: ApiFailure? = null
@@ -289,8 +296,8 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
             }
             if (changes.isNotEmpty() && failure != ApiFailure.Offline) store.refreshDay(section.sectionId, date)
             show(section, s.date)
-            _state.update { it.copy(busy = false, message = failure?.let { f -> if (f == ApiFailure.Offline) R.string.att_change_offline else R.string.att_change_refused }) }
-            if (failure == null) then()
+            if (openings == mine) _state.update { it.copy(busy = false, message = failure?.let { f -> if (f == ApiFailure.Offline) R.string.att_change_offline else R.string.att_change_refused }) }
+            if (failure == null && openings == mine) then()
             // The entries are safe on the phone. Uploading now only shows the result sooner; the scheduled upload does the rest.
             store.upload()
             show(section, s.date)
