@@ -23,6 +23,7 @@ describe('config', () => {
   it('takes an empty line in the .env file as not set', () => {
     const c = loadConfig(testEnv({ SUPABASE_JWKS_URL: '', SUPABASE_JWT_ISSUER: ' ', DATABASE_POOL_MAX: '' }));
     expect(c.jwt.jwksUrl).toBeUndefined(); expect(c.jwt.issuer).toMatch(/\/auth\/v1$/); expect(c.db.poolMax).toBe(10);
+    expect(bad({ NODE_ENV: '' })).toThrow(/NODE_ENV/);
     expect(bad({ SUPABASE_JWT_SECRET: '' })).toThrow(/SUPABASE_JWT_SECRET or SUPABASE_JWKS_URL/);
   });
   it('requires 32-byte keys and unique key ids, and accepts previous keys', () => {

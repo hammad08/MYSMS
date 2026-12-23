@@ -8,7 +8,7 @@ describe('platform-owner script', () => {
     expect(parseOwnerArgs(['create', '--email', 'O@P.test', '--name', 'Owner'], env)).toEqual({ command: 'create', email: 'o@p.test', name: 'Owner', password: env.OWNER_PASSWORD });
     expect(parseOwnerArgs([...whatsapp, 'https://a.test/api/v1/'], { ...env, WA_ACCESS_TOKEN: ' tok ', WA_APP_SECRET: '' })).toMatchObject({ api: 'https://a.test', details: { access_token: 'tok' } });
     expect(parseOwnerArgs([...whatsapp, 'http://localhost:3000'], env)).toMatchObject({ api: 'http://localhost:3000' });
-    for (const bad of [[], ['create', '--email', 'o@p.test'], ['create', '--email', 'nope', '--name', 'O'], ['create', '--password', 'x'], [...whatsapp, 'http://a.test'], [...whatsapp, 'http://localhost.evil.test']]) expect(() => parseOwnerArgs(bad, env)).toThrow();
+    for (const bad of [[], ['create', '--email', 'o@p.test'], ['create', '--email', 'nope', '--name', 'O'], ['create', '--password', 'x'], [...whatsapp, 'http://a.test'], [...whatsapp, 'http://localhost.evil.test'], [...whatsapp, 'http://localhost:x@evil.test'], [...whatsapp, 'https://a.test@evil.test'], [...whatsapp, 'nonsense']]) expect(() => parseOwnerArgs(bad, env)).toThrow();
     expect(() => parseOwnerArgs(['create', '--email', 'o@p.test', '--name', 'O'], { OWNER_PASSWORD: 'short' })).toThrow(/12/);
   });
 

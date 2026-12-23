@@ -17,6 +17,13 @@ export type OwnerCommand =
   | { command: 'create'; email: string; name: string; password: string }
   | { command: 'whatsapp'; email: string; api: string; password: string; details: Record<string, string> };
 
+/** https, or http to this computer. A name or password in front of the host is refused: "http://localhost:x@evil.test" goes to evil.test. */
+function safeAddress(api: string): boolean {
+  if (!URL.canParse(api)) return false;
+  const u = new URL(api);
+  return !u.username && !u.password && (u.protocol === 'https:' || (u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname)));
+}
+
 /** Pure: argv and env in, validated command out (throws UsageError). */
 export function parseOwnerArgs(argv: string[], env: Record<string, string | undefined>): OwnerCommand {
   const [command, ...rest] = argv;
@@ -36,7 +43,7 @@ export function parseOwnerArgs(argv: string[], env: Record<string, string | unde
   if (!password || password.length < 12) throw new UsageError('Set OWNER_PASSWORD (at least 12 characters)');
   if (command === 'create') return { command, email, name: flags.name, password };
   // The password and the token travel to this address.
-  if (!/^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/.test(flags.api)) throw new UsageError('--api must start with https://');
+  if (!safeAddress(flags.api)) throw new UsageError('--api must start with https://');
   const details = Object.fromEntries(Object.entries(DETAILS).filter(([k]) => env[k]?.trim()).map(([k, field]) => [field, env[k]!.trim()]));
   return { command, email, api: flags.api.replace(/\/+$/, '').replace(/\/api\/v1$/, ''), password, details };
 }
@@ -49,7 +56,7 @@ export async function runOwner(c: OwnerCommand, deps: { admin?: Pick<SupabaseAdm
     return;
   }
   const call = async (method: string, path: string, body?: object, token?: string) => {
-    const r = await deps.fetch(`${c.api}/api/v1${path}`, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
+    const r = await deps.fetch(`${c.api}/api/v1${path}`, { method, redirect: 'error', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body && JSON.stringify(body) });
     const json = (await r.json().catch(() => null)) as any;
     if (!r.ok) throw new Error(`${path}: ${json?.error?.message ?? `the server answered ${r.status}`}`);
     return json;
