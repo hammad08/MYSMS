@@ -44,6 +44,8 @@ data class ImportState(
     val note: Note? = null,
     val preview: ImportPreview? = null,
     val update: Boolean = false,
+    /** The answer to adding got lost, so it may have worked. The server would answer another choice with the first result, so the choice is held. */
+    val unanswered: Boolean = false,
     val done: ImportJob? = null,
 ) {
     /** How many students the main button would add, and how many it would update. */
@@ -69,7 +71,7 @@ class ImportViewModel @Inject constructor(private val api: ImportApi) : ViewMode
     fun fileSaved(ok: Boolean) = _state.update { it.copy(note = if (ok) Note(R.string.import_file_saved, good = true) else Note(R.string.import_file_not_saved)) }
 
     /** Sends the chosen file to be checked. [read] gives null when the file is larger than [MAX_EXCEL_BYTES]. Nobody is added yet. */
-    fun check(name: String, read: suspend () -> ByteArray?) = run(ImportWork.CHECK, { it.copy(preview = null, done = null, update = false) }, ::whyFileRefused) {
+    fun check(name: String, read: suspend () -> ByteArray?) = run(ImportWork.CHECK, { it.copy(preview = null, done = null, update = false, unanswered = false) }, ::whyFileRefused) {
         val bytes = try {
             read()
         } catch (e: CancellationException) {
@@ -82,7 +84,7 @@ class ImportViewModel @Inject constructor(private val api: ImportApi) : ViewMode
         { it.copy(preview = preview) }
     }
 
-    fun update(existing: Boolean) = _state.update { it.copy(update = existing) }
+    fun update(existing: Boolean) = _state.update { if (it.unanswered) it else it.copy(update = existing) }
 
     /** Rows with a problem are left out. When the answer gets lost, the same request again is safe: the server adds nobody twice. */
     fun add() {
@@ -121,7 +123,7 @@ class ImportViewModel @Inject constructor(private val api: ImportApi) : ViewMode
     private fun failed(s: ImportState, work: ImportWork, e: ApiFailure, refused: (ApiFailure.Refused) -> Note?): ImportState = when {
         // The school changed after the check, so what is on the screen is no longer true.
         work == ImportWork.ADD && e is ApiFailure.Refused && e.status in listOf(404, 409, 422) -> ImportState(note = Note(R.string.import_changed))
-        work == ImportWork.ADD -> s.copy(note = Note(R.string.import_no_answer))
+        work == ImportWork.ADD -> s.copy(note = Note(R.string.import_no_answer), unanswered = true)
         else -> s.copy(note = (e as? ApiFailure.Refused)?.let(refused) ?: Note(if (e == ApiFailure.Offline) UiR.string.ui_offline else UiR.string.ui_unexpected))
     }
 

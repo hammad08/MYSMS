@@ -204,10 +204,10 @@ private fun ColumnScope.Check(state: ImportState, act: ImportActions) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.import_already), style = MaterialTheme.typography.titleMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ChoiceButton(stringResource(R.string.import_skip), !state.update, Modifier.weight(1f), idle) { act.update(false) }
-                    ChoiceButton(stringResource(R.string.import_update), state.update, Modifier.weight(1f), idle) { act.update(true) }
+                    ChoiceButton(stringResource(R.string.import_skip), !state.update, Modifier.weight(1f), idle && !state.unanswered) { act.update(false) }
+                    ChoiceButton(stringResource(R.string.import_update), state.update, Modifier.weight(1f), idle && !state.unanswered) { act.update(true) }
                 }
-                Hint(stringResource(if (state.update) R.string.import_update_hint else R.string.import_already_hint))
+                Hint(stringResource(if (state.unanswered) R.string.import_choice_held else if (state.update) R.string.import_update_hint else R.string.import_already_hint))
             }
             HorizontalDivider(color = RegisterColors.Rule)
         }
