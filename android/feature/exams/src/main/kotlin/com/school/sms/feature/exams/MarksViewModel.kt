@@ -67,7 +67,12 @@ data class MarksState(
         val open = typed?.takeIf { i == current }?.let(::entered)
         if (open != null && open != (l.mark ?: Mark(null))) l.copy(mark = open.takeIf { it.value != null }) else l.takeIf { it.waiting }
     }
-    val done get() = lines.orEmpty().count { it.mark != null }
+
+    /** An emptied box is not done, even before it is left. */
+    val done get() = lines.orEmpty().withIndex().count { (i, l) -> l.mark != null && !(i == current && typed == "") }
+
+    /** More than the maximum is typed. It stays to be seen and corrected, and is never saved. */
+    val tooMuch get() = max != null && (typed?.trimEnd('.')?.toBigDecimalOrNull() ?: BigDecimal.ZERO) > max.toBigDecimal()
     val open get() = !locked && max != null && !lines.isNullOrEmpty()
 }
 
@@ -162,7 +167,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
     // ---------------------------------------------------------------- keys
 
     fun select(line: Int) {
-        if (!_state.value.open) return
+        if (!_state.value.open || _state.value.tooMuch) return
         commit()
         moveTo(line)
         _state.update { it.copy(refused = null) }
@@ -171,14 +176,14 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
     fun digit(d: Int) {
         val s = _state.value
         val max = s.max?.toBigDecimal() ?: return
-        if (s.current == null) return
+        if (s.current == null || s.tooMuch) return
         leftBySelf = null
         val old = s.typed.orEmpty()
         val text = if (old == "0") "$d" else "$old$d"
         if (typedNumber(text, 4) == null) return
         val number = text.toBigDecimal()
-        if (number > max) return _state.update { it.copy(note = Note(R.string.marks_most, s.max)) }
-        _state.update { it.copy(typed = text, note = null) }
+        _state.update { it.copy(typed = text, note = if (number > max) Note(R.string.marks_most, s.max) else null) }
+        if (number > max) return
         if ('.' in text || number * BigDecimal.TEN <= max) return
         commit()
         val next = nextEmpty(s.current)
@@ -190,6 +195,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
 
     fun point() {
         val s = _state.value
+        if (s.tooMuch) return
         val back = leftBySelf
         leftBySelf = null
         if (s.typed == null && back != null) return _state.update { it.copy(current = back, typed = it.lines!![back].mark?.value.orEmpty() + ".", note = null) }
@@ -205,7 +211,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
         leftBySelf = null
         val mark = s.lines!![at].mark
         val text = s.typed ?: if (mark?.absent == true) "0" else mark?.value.orEmpty()
-        if (text.isNotEmpty()) return _state.update { it.copy(typed = text.dropLast(1), note = null) }
+        if (text.isNotEmpty()) return _state.update { it.copy(typed = text.dropLast(1), note = it.note.takeIf { _ -> it.copy(typed = text.dropLast(1)).tooMuch }) }
         commit()
         if (at > 0) moveTo(at - 1)
     }
@@ -219,6 +225,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
     /** On to the next box without a mark. After the last one the keys go away. */
     fun next() {
         val at = _state.value.current ?: return
+        if (_state.value.tooMuch) return // the reason is on the screen
         commit()
         moveTo(nextEmpty(at))
     }
@@ -237,6 +244,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
         val s = _state.value
         val at = s.current ?: return
         val typed = s.typed ?: return
+        if (s.tooMuch) return
         put(at, entered(typed))
     }
 

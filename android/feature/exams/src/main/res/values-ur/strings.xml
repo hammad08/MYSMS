@@ -110,6 +110,9 @@
     <string name="results_unlock_title">%2$s کے %1$s کے نمبر کھولیں؟</string>
     <string name="exams_separator">"، "</string>
     <string name="exams_term">ٹرم %1$d</string>
+    <string name="result_abs">غیر حاضر</string>
+    <string name="result_abs_note">غیر حاضری کے نمبر 0 شمار ہوتے ہیں۔</string>
+    <string name="results_unlock_text_3">ٹرم 1 اور ٹرم 2 بند رہیں گے؛ ضرورت ہو تو انہیں الگ سے کھولیں۔ اگر رپورٹ بھیجنے کے بعد کوئی نمبر درست کریں تو اس طالب علم کی رپورٹ دوبارہ بھیجیں۔</string>
     <plurals name="exams_left">
         <item quantity="one">نتائج سے پہلے %1$d نمبر باقی ہیں۔</item>
         <item quantity="other">نتائج سے پہلے %1$d نمبر باقی ہیں۔</item>

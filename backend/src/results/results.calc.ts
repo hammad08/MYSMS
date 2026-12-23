@@ -126,6 +126,8 @@ export interface CumulativeSubjectCalc {
   passed: boolean | null;
   term_max: string[];
   term_obtained: (string | null)[];
+  /** Counted as 0, but the child was not there: shown as absent. */
+  term_absent: boolean[];
 }
 
 /** (O1+O2+O3) / (T1+T2+T3). The subject passes on its own cumulative percentage; absent counts 0 in that term. */
@@ -134,7 +136,7 @@ export function calculateCumulativeSubject(input: CumulativeSubjectInput, scheme
   const complete = calcs.every((c) => c.status !== 'missing');
   const out: CumulativeSubjectCalc = {
     subject_id: input.subject_id, subject: input.subject_name, complete, max_total: null, obtained_total: null, percentage: null, grade: null, passed: null,
-    term_max: calcs.map((c) => c.max), term_obtained: calcs.map((c) => c.obtained),
+    term_max: calcs.map((c) => c.max), term_obtained: calcs.map((c) => c.obtained), term_absent: calcs.map((c) => c.is_absent),
   };
   if (!complete) return out;
   const o = calcs.reduce((a, c) => a.plus(c.obtained!), new D(0));

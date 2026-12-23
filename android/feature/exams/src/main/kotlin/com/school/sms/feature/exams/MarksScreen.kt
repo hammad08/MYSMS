@@ -87,7 +87,7 @@ fun MarksScreen(state: MarksState, act: MarksActions) {
     /** Where to go although marks would be lost. */
     var asking by remember { mutableStateOf<(() -> Unit)?>(null) }
     val lost = state.unsaved
-    fun leaving(to: () -> Unit) = if (state.cutOff && lost.isNotEmpty()) asking = to else to()
+    fun leaving(to: () -> Unit) = if ((state.cutOff || state.tooMuch) && lost.isNotEmpty()) asking = to else to()
     BackHandler { leaving(act.leave) }
     val sideways = LocalConfiguration.current.run { screenWidthDp > screenHeightDp }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -189,11 +189,12 @@ private fun Line(state: MarksState, line: MarkLine, current: Boolean, onSelect: 
     val max = state.max?.toBigDecimal()
     val number = value.trimEnd('.').toBigDecimalOrNull()
     val absent = !typing && line.mark?.absent == true
-    val failed = absent || number != null && max != null && !passes(number, max, state.passMark)
+    val tooMuch = typing && state.tooMuch
+    val failed = tooMuch || absent || number != null && max != null && !passes(number, max, state.passMark)
     // While a mark is typed its first digit is not judged yet.
     val note = when {
         absent -> stringResource(R.string.marks_absent)
-        number == null || max == null || typing && '.' !in value && number * java.math.BigDecimal.TEN <= max -> ""
+        tooMuch || number == null || max == null || typing && '.' !in value && number * java.math.BigDecimal.TEN <= max -> ""
         else -> ltr("${percent(number, max)}%").let { if (failed) stringResource(R.string.marks_fail, it) else it }
     }
     val label = stringResource(R.string.marks_for, line.name)
@@ -216,7 +217,7 @@ private fun Line(state: MarksState, line: MarkLine, current: Boolean, onSelect: 
             Text(note, color = if (failed) RegisterColors.Red else RegisterColors.Quiet, textAlign = TextAlign.End, style = MaterialTheme.typography.labelMedium)
             val border = when {
                 onSelect == null -> null
-                current -> BorderStroke(2.5.dp, RegisterColors.Blue)
+                current -> BorderStroke(2.5.dp, if (tooMuch) RegisterColors.Red else RegisterColors.Blue)
                 line.mark == null -> BorderStroke(1.5.dp, RegisterColors.ControlBorder)
                 else -> BorderStroke(1.5.dp, RegisterColors.Rule)
             }

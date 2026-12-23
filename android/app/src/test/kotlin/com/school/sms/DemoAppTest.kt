@@ -393,6 +393,10 @@ class DemoAppTest {
         compose.onNodeWithText("Maths").performClick()
         see(hasText("2 of 7 done"))
         type("42")
+        type("55")
+        see(hasText("The most is", substring = true))
+        compose.onNodeWithText("Next").performClick() // stays, and saves nothing
+        repeat(2) { compose.onNodeWithContentDescription("Delete last digit").performClick() }
         type("38.5")
         compose.onNodeWithText("Next").performClick()
         see(hasText("Saved"))

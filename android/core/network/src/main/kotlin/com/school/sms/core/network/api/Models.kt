@@ -281,6 +281,8 @@ data class CumulativeSubject(
     val passed: Boolean?,
     @SerialName("term_max") val termMax: List<String?>,
     @SerialName("term_obtained") val termObtained: List<String?>,
+    /** The student was absent in that term. It counts as 0. */
+    @SerialName("term_absent") val termAbsent: List<Boolean>,
 )
 
 @Serializable

@@ -144,7 +144,7 @@ private fun LockPanel(state: PageState<SectionResult>, data: SectionResult, room
     val locked = remember { data.publication.status == PublicationStatusStatus.PUBLISHED }
     var reason by remember { mutableStateOf("") }
     PanelTitle(stringResource(if (locked) R.string.results_unlock_title else R.string.results_lock_title, termName(data.termNo), room))
-    Text(stringResource(if (locked) R.string.results_unlock_text else if (data.termNo == 3) R.string.results_lock_text_3 else R.string.results_lock_text), style = MaterialTheme.typography.bodyLarge)
+    Text(stringResource(if (locked && data.termNo == 3) R.string.results_unlock_text_3 else if (locked) R.string.results_unlock_text else if (data.termNo == 3) R.string.results_lock_text_3 else R.string.results_lock_text), style = MaterialTheme.typography.bodyLarge)
     if (locked) {
         SchoolTextField(reason, { reason = it.take(200) }, stringResource(R.string.results_reason))
         Hint(stringResource(R.string.results_unlock_log))
@@ -274,12 +274,13 @@ private fun AllTermsTable(r: StudentResult) {
     val subjects = r.cumulative.orEmpty()
     fun sum(of: List<String?>) = if (of.any { it == null }) "–" else plain(of.fold(BigDecimal.ZERO) { a, n -> a + n!!.toBigDecimal() })
     Table(
-        listOf(R.string.result_t1, R.string.result_t2, R.string.result_t3, R.string.result_all, null, R.string.grade_one).map { it?.let { id -> stringResource(id) } ?: "%" }, listOf(38, 38, 40, 46, 50, 46),
-        subjects.map { s -> Entry(s.subject, s.termObtained.map { it?.let(::plain) ?: "–" } + listOf(s.obtainedTotal?.let(::plain) ?: "–", s.percentage ?: "–", s.grade?.let(::ltr) ?: "–"), s.passed == false) } +
+        listOf(R.string.result_t1, R.string.result_t2, R.string.result_t3, R.string.result_all, null, R.string.grade_one).map { it?.let { id -> stringResource(id) } ?: "%" }, listOf(38, 38, 40, 46, 48, 52),
+        subjects.map { s -> Entry(s.subject, s.termObtained.mapIndexed { t, n -> if (s.termAbsent[t]) stringResource(R.string.result_abs) else n?.let(::plain) ?: "–" } + listOf(s.obtainedTotal?.let(::plain) ?: "–", s.percentage ?: "–", s.grade?.let(::ltr) ?: "–"), s.passed == false) } +
             if (!r.complete) emptyList() else listOf(
                 Entry(stringResource(R.string.result_total), TERMS.indices.map { t -> sum(subjects.map { it.termObtained[t] }) } + listOf(sum(subjects.map { it.obtainedTotal }), r.cumulativePercentage!!, r.cumulativeGrade?.let(::ltr) ?: "–"), total = true),
             ),
     )
+    if (subjects.any { true in it.termAbsent }) Hint(stringResource(R.string.result_abs_note), Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp))
     // Only when all subjects have the same maximum can one sentence say it.
     val out = TERMS.indices.map { t -> subjects.map { it.termMax[t]?.let(::plain) }.distinct().singleOrNull()?.takeIf { it != "0" } }
     if (out.none { it == null }) Hint(stringResource(R.string.result_terms_out_of, out[0]!!, out[1]!!, out[2]!!), Modifier.padding(16.dp))

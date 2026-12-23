@@ -46,7 +46,7 @@ function verdict(r: StudentResultView): { outcome: 'PASS' | 'FAIL' | null; perce
 export function resultHash(c: ReportCardInput, subjectIds: string[]): string {
   const r = c.result, bySubject = <T>(rows: T[]) => rows.map((x, i) => [subjectIds[i], x] as const).sort(([a], [b]) => (a < b ? -1 : 1));
   const told = [r.student.name, c.fatherName, bySubject(r.subjects.map((s) => [s.max, s.obtained, s.is_absent, s.grade, s.passed])), r.total_max, r.total_obtained, r.percentage, r.outcome, r.overall_grade,
-    r.cumulative ? bySubject(r.cumulative.map((s) => [s.max_total, s.obtained_total, s.grade, s.passed, s.term_max, s.term_obtained])) : null, r.cumulative_percentage, r.cumulative_outcome];
+    r.cumulative ? bySubject(r.cumulative.map((s) => [s.max_total, s.obtained_total, s.grade, s.passed, s.term_max, s.term_obtained, s.term_absent])) : null, r.cumulative_percentage, r.cumulative_outcome];
   return createHash('sha256').update(JSON.stringify(told)).digest('hex').slice(0, 32);
 }
 /** Keys are `result:session:term:student:n:hash`, with n counting the different messages about this child's term. */

@@ -912,7 +912,7 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Marks for ${names[1]}", substring = true).performClick()
         assertEquals(listOf<Any?>(7, "absent", "next", ".", 1), log)
     }
-    @Test fun enterMarksUrdu() { show("ur") { MarksScreen(marksState.copy(note = Note(MarksR.string.marks_most, "50")), marksActions()) }; picture("marks-ur") }
+    @Test fun enterMarksUrdu() { show("ur") { MarksScreen(marksState.copy(typed = "55", note = Note(MarksR.string.marks_most, "50")), marksActions()) }; picture("marks-ur") }
     @Test fun enterMarksRefused() { show("en") { MarksScreen(marksState.copy(refused = Note(MarksR.string.marks_stale, lines = marksState.lines!!.subList(1, 3))), marksActions()) }; picture("marks-refused-en") }
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
     @Test fun enterMarksSmallPhoneUrdu() { show("ur") { MarksScreen(marksState, marksActions()) }; picture("marks-small-ur"); compose.onNodeWithContentDescription(names[4], substring = true).assertIsDisplayed() }
@@ -940,7 +940,7 @@ class ScreensTest {
         val full = null !in marks
         val outcome = if (!full) null else if (subjects.all { it.passed == true }) Outcome.PASS else Outcome.FAIL
         val all = if (term != 3) null else exams.zip(marks) { (_, name), m ->
-            CumulativeSubject(name, "200.00", m?.let { "%.2f".format(it.toDouble() + 78.5) }, m?.let { "%.2f".format((it.toDouble() + 78.5) / 2) }, m?.let { grade((it.toDouble() + 78.5) / 2) }, m?.let { true }, listOf("50.00", "50.00", "100.00"), listOf("40.00", "38.50", m))
+            CumulativeSubject(name, "200.00", m?.let { "%.2f".format(it.toDouble() + 78.5) }, m?.let { "%.2f".format((it.toDouble() + 78.5) / 2) }, m?.let { grade((it.toDouble() + 78.5) / 2) }, m?.let { true }, listOf("50.00", "50.00", "100.00"), if (name == "Urdu") listOf("40.00", "0.00", m) else listOf("40.00", "38.50", m), listOf(false, name == "Urdu", false))
         }
         return StudentResult(
             summary(n), term, "2026-27", open(), subjects, "${max * 4}.00", "%.2f".format(total), if (full) "%.2f".format(percent) else null, outcome, if (full) grade(percent) else null, null,

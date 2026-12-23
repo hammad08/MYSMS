@@ -110,6 +110,9 @@
     <string name="results_unlock_title">Unlock the %1$s marks of %2$s?</string>
     <string name="exams_separator">", "</string>
     <string name="exams_term">Term %1$d</string>
+    <string name="result_abs">ABS</string>
+    <string name="result_abs_note">ABS means absent and counts as 0.</string>
+    <string name="results_unlock_text_3">Terms 1 and 2 stay locked; unlock each of them if you need to. If you correct a mark after a report was sent, send that student’s report again.</string>
     <plurals name="exams_left">
         <item quantity="one">%1$d mark left before results are ready.</item>
         <item quantity="other">%1$d marks left before results are ready.</item>

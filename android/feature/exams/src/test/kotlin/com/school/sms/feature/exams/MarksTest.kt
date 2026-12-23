@@ -102,13 +102,33 @@ class MarksTest {
         assertEquals("42.5", sent.last().entry.obtained)
     }
 
-    @Test fun `not more than the maximum`() = marks { m ->
-        m.type("5")
-        m.type("1")
-        assertEquals("5", m.now.typed)
+    @Test fun `more than the maximum stays in sight and is never saved`() = marks { m ->
+        m.type("55")
+        assertEquals("55", m.now.typed)
         assertEquals(Note(R.string.marks_most, "50"), m.now.note)
+        m.next()
+        m.select(3)
+        m.type("5.")
+        m.commit() // as when the app goes to the background
+        assertEquals("55" to 1, m.now.typed to m.now.current)
+        assertEquals(listOf("55"), m.now.unsaved.map { it.mark!!.value })
+        advanceUntilIdle()
+        assertEquals(0, sent.size)
+        m.delete()
+        assertNull(m.now.note)
         m.type("0")
+        advanceUntilIdle()
         assertEquals("50", m.now.lines!![1].mark!!.value)
+        assertEquals(listOf(Triple("e1", "50", false)), arrived())
+    }
+
+    @Test fun `an emptied box does not count as done`() = marks { m ->
+        assertEquals(1, m.now.done)
+        m.select(0)
+        m.delete()
+        assertEquals(1, m.now.done) // 4 is left
+        m.delete()
+        assertEquals(0, m.now.done)
     }
 
     @Test fun `an old mark is replaced digit by digit, or emptied`() = marks { m ->

@@ -16,7 +16,7 @@ export interface StudentSummaryView {
   whatsapp_opt_in: boolean; whatsapp_number_masked: string;
 }
 export interface SubjectResultView { subject: string; max: string; obtained: string | null; is_absent: boolean; percentage: string | null; grade: string | null; passed: boolean | null; display: string | null }
-export interface CumulativeSubjectView { subject: string; max_total: string | null; obtained_total: string | null; percentage: string | null; grade: string | null; passed: boolean | null; term_max: string[]; term_obtained: (string | null)[] }
+export interface CumulativeSubjectView { subject: string; max_total: string | null; obtained_total: string | null; percentage: string | null; grade: string | null; passed: boolean | null; term_max: string[]; term_obtained: (string | null)[]; term_absent: boolean[] }
 
 /**
  * Contract StudentResult plus three additive fields the contract has no place for: `complete` (every subject has a mark or ABS, and
@@ -88,7 +88,7 @@ export class ResultsService {
       student: summary(sec, st), term_no: termNo, session_name: sec.yearName, publication,
       subjects: t.subjects.map((s) => ({ subject: s.subject_name, max: s.max, obtained: s.obtained, is_absent: s.is_absent, percentage: s.percentage, grade: s.grade, passed: s.passed, display: s.display })),
       total_max: t.total_max, total_obtained: t.total_obtained, percentage: t.percentage, outcome: t.outcome, overall_grade: t.overall_grade, rank,
-      cumulative: cum ? cum.subjects.map((c) => ({ subject: c.subject, max_total: c.max_total, obtained_total: c.obtained_total, percentage: c.percentage, grade: c.grade, passed: c.passed, term_max: c.term_max, term_obtained: c.term_obtained })) : null,
+      cumulative: cum ? cum.subjects.map((c) => ({ subject: c.subject, max_total: c.max_total, obtained_total: c.obtained_total, percentage: c.percentage, grade: c.grade, passed: c.passed, term_max: c.term_max, term_obtained: c.term_obtained, term_absent: c.term_absent })) : null,
       cumulative_percentage: cum?.percentage ?? null, cumulative_grade: cum?.grade ?? null, cumulative_outcome: cum?.outcome ?? null,
       complete: t.complete && cumulativeComplete,
       missing_subjects: [...new Set([...t.missing_subjects.map((m) => m.subject_name), ...(cum ? cum.subjects.filter((c) => !c.complete).map((c) => c.subject) : [])])],
