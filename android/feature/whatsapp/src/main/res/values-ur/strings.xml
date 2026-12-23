@@ -183,4 +183,5 @@
         <item quantity="one">ہاں، %1$d والد کو بھیجیں</item>
         <item quantity="other">ہاں، %1$d والدین کو بھیجیں</item>
     </plurals>
+    <string name="wa_ask_admin">نمبر درست کروانے یا والدین کی اجازت درج کروانے کے لیے ایڈمن سے کہیں۔</string>
 </resources>

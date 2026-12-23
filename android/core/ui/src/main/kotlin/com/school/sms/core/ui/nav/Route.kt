@@ -85,12 +85,12 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     data object DiaryEntryForm : Route("diary/{classId}/{sectionId}/{date}/entry", "Diary entry", Access.STAFF)
     data object DiaryPublish : Route("diary/{classId}/{sectionId}/{date}/publish", "Publish and send", Access.STAFF)
 
-    // Sending on WhatsApp. The status screen serves results, notices and the diary.
-    data object SendReportsWizard : Route("send-reports", "Send Reports", Access.ADMIN_ONLY)
+    // Sending on WhatsApp. Teachers open what an admin lets them send. The status screen serves results, notices and the diary.
+    data object SendReportsWizard : Route("send-reports", "Send Reports", Access.STAFF)
 
     /** The same screen with the class and term already chosen. */
-    data object SendReportsOf : Route("send-reports/of/{term}/{sectionId}", "Send Reports", Access.ADMIN_ONLY)
-    data object SendReportsStatus : Route("send-reports/status/{batchId}", "Sending status", Access.ADMIN_ONLY)
+    data object SendReportsOf : Route("send-reports/of/{term}/{sectionId}", "Send Reports", Access.STAFF)
+    data object SendReportsStatus : Route("send-reports/status/{batchId}", "Sending status", Access.STAFF)
     data object SendNoticeCompose : Route("send-notice", "Notices", Access.STAFF)
     data object SendNoticeWrite : Route("send-notice/write/{noticeId}", "Write a notice", Access.STAFF)
     data object SendNoticeAudience : Route("send-notice/{noticeId}/audience", "Send Notice", Access.STAFF)

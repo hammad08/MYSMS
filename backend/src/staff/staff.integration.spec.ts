@@ -7,11 +7,12 @@ import { bearer, Env, startEnv } from './testing/helpers';
 
 @Controller('probe-send')
 class SendProbe {
-  @Roles('admin', 'teacher') @RequireCanSend() @Post('diary') diary() { return { sent: true }; }
-  @Roles('admin') @Post('results') results() { return { sent: true }; }
+  @Roles('admin', 'teacher') @RequireCanSend('diary') @Post('diary') diary() { return { sent: true }; }
+  @Roles('admin', 'teacher') @RequireCanSend('notices') @Post('notices') notices() { return { sent: true }; }
+  @Roles('admin', 'teacher') @RequireCanSend('results') @Post('results') results() { return { sent: true }; }
 }
 
-describe('staff, assignments and can_send (PGlite)', () => {
+describe('staff, assignments and can_send_diary (PGlite)', () => {
   let env: Env;
   beforeAll(async () => { env = await startEnv(54651, [SendProbe]); });
   afterAll(async () => { await env.close(); });
@@ -24,7 +25,7 @@ describe('staff, assignments and can_send (PGlite)', () => {
       const r = await as('admin', env.A, 'post', '/teachers', { name: 'Sana Iqbal', email: 'Sana@Alpha.test', phone: '+92 321 1234567', preferred_language: 'ur', temporary_password: 'Temp-pass-12345' });
       expect(r.status).toBe(201);
       id = r.body.id;
-      expect(r.body).toMatchObject({ name: 'Sana Iqbal', email: 'sana@alpha.test', role: 'teacher', preferred_language: 'ur', is_active: true, can_send: false, phone_masked: '********4567' });
+      expect(r.body).toMatchObject({ name: 'Sana Iqbal', email: 'sana@alpha.test', role: 'teacher', preferred_language: 'ur', is_active: true, can_send_diary: false, phone_masked: '********4567' });
       expect(JSON.stringify(r.body)).not.toMatch(/3211234567|Temp-pass/);
       expect(env.t.supabase.byEmail('sana@alpha.test')!.appMetadata).toEqual({ role: 'teacher', school_id: env.A.schoolId });
       const login = await api('post', '/auth/login').send({ email: 'sana@alpha.test', password: 'Temp-pass-12345' });
@@ -35,9 +36,9 @@ describe('staff, assignments and can_send (PGlite)', () => {
       expect(JSON.stringify(a)).not.toMatch(/3211234567|Temp-pass/); expect(a.after.phone).toBe('********4567');
     });
 
-    it('admin can choose the invite path (no password) and set can_send at creation', async () => {
-      const r = await as('admin', env.A, 'post', '/teachers', { name: 'Invitee', email: 'invitee@alpha.test', can_send: true });
-      expect(r.status).toBe(201); expect(r.body.can_send).toBe(true);
+    it('admin can choose the invite path (no password) and set can_send_diary at creation', async () => {
+      const r = await as('admin', env.A, 'post', '/teachers', { name: 'Invitee', email: 'invitee@alpha.test', can_send_diary: true });
+      expect(r.status).toBe(201); expect(r.body.can_send_diary).toBe(true);
       expect((await api('post', '/auth/login').send({ email: 'invitee@alpha.test', password: 'anything-at-all' })).status).toBe(401);
     });
 
@@ -122,7 +123,7 @@ describe('staff, assignments and can_send (PGlite)', () => {
     });
   });
 
-  describe('can_send flag and @RequireCanSend()', () => {
+  describe('send flags and @RequireCanSend()', () => {
     const send = (who: any, school: any, path = '/probe-send/diary') => as(who, school, 'post', path);
     const teacherId = () => env.A.teacherUserId;
 
@@ -134,32 +135,46 @@ describe('staff, assignments and can_send (PGlite)', () => {
     });
 
     it('only an admin can change it, it takes effect immediately (no new token), and it is audited', async () => {
-      expect((await as('teacher', env.A, 'patch', `/teachers/${teacherId()}`, { can_send: true })).status).toBe(403);
+      expect((await as('teacher', env.A, 'patch', `/teachers/${teacherId()}`, { can_send_diary: true })).status).toBe(403);
       expect((await send('teacher', env.A)).status).toBe(403);
-      const on = await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { can_send: true });
-      expect(on.status).toBe(200); expect(on.body.can_send).toBe(true);
+      const on = await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { can_send_diary: true });
+      expect(on.status).toBe(200); expect(on.body.can_send_diary).toBe(true);
       expect((await send('teacher', env.A)).status).toBe(201);
-      expect((await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { can_send: false })).body.can_send).toBe(false);
+      expect((await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { can_send_diary: false })).body.can_send_diary).toBe(false);
       expect((await send('teacher', env.A)).status).toBe(403);
       const acts = (await env.t.db.admin.query<any>(`SELECT action, before, after FROM audit_logs WHERE entity_id = $1 AND action = 'staff.can_send_change' ORDER BY created_at`, [teacherId()])).rows;
-      expect(acts).toHaveLength(2); expect(acts[0].before.can_send).toBe(false); expect(acts[0].after.can_send).toBe(true);
+      expect(acts).toHaveLength(2); expect(acts[0].before.can_send_diary).toBe(false); expect(acts[0].after.can_send_diary).toBe(true);
     });
 
-    it('results stay admin only even with the flag on', async () => {
-      await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { can_send: true });
-      expect((await send('teacher', env.A, '/probe-send/results')).status).toBe(403);
-      expect((await send('admin', env.A, '/probe-send/results')).status).toBe(201);
+    it('results, diary and notices are allowed one by one, and /me says which', async () => {
+      for (const what of ['results', 'diary', 'notices']) {
+        const flags = Object.fromEntries(['results', 'diary', 'notices'].map((k) => [`can_send_${k}`, k === what]));
+        expect((await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, flags)).body).toMatchObject(flags);
+        for (const k of ['results', 'diary', 'notices']) {
+          expect((await send('teacher', env.A, `/probe-send/${k}`)).status).toBe(k === what ? 201 : 403);
+          expect((await send('admin', env.A, `/probe-send/${k}`)).status).toBe(201);
+        }
+        expect((await as('teacher', env.A, 'get', '/me')).body.permissions.filter((p: string) => p.endsWith('.send_scoped'))).toEqual([`${what}.send_scoped`]);
+      }
+      await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { can_send_notices: false, can_send_diary: true });
+    });
+
+    it('a new teacher may send nothing unless the admin chose it', async () => {
+      const a = await as('admin', env.A, 'post', '/teachers', { name: 'Plain', email: 'plain@alpha.test' });
+      expect(a.body).toMatchObject({ can_send_results: false, can_send_diary: false, can_send_notices: false });
+      const b = await as('admin', env.A, 'post', '/teachers', { name: 'Sender', email: 'sender@alpha.test', can_send_results: true });
+      expect(b.body).toMatchObject({ can_send_results: true, can_send_diary: false, can_send_notices: false });
     });
 
     it('the flag of one school does not help a teacher of another, and a disabled teacher loses it', async () => {
       expect((await send('teacher', env.B)).status).toBe(403);
       await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { is_active: false });
       expect((await send('teacher', env.A)).status).toBe(403);
-      await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { is_active: true, can_send: false });
+      await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { is_active: true, can_send_diary: false });
     });
 
     it('the database refuses the flag on an admin or gate profile', async () => {
-      await expect(env.t.db.admin.query(`UPDATE staff_profiles SET can_send = true WHERE auth_user_id = $1`, [env.A.adminUserId])).rejects.toThrow(/can_send_teacher_only/);
+      await expect(env.t.db.admin.query(`UPDATE staff_profiles SET can_send_diary = true WHERE auth_user_id = $1`, [env.A.adminUserId])).rejects.toThrow(/can_send_teacher_only/);
     });
   });
 

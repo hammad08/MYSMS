@@ -13,12 +13,16 @@ export interface NewAccount {
   preferredLanguage?: 'en' | 'ur';
   /** Omitted = created without a password (invite / reset email path). */
   temporaryPassword?: string;
-  canSend?: boolean;
+  canSendResults?: boolean; canSendDiary?: boolean; canSendNotices?: boolean;
 }
+
+/** The three flags as the API and the audit log name them. */
+export const canSend = (s: { canSendResults: boolean; canSendDiary: boolean; canSendNotices: boolean }) =>
+  ({ can_send_results: s.canSendResults, can_send_diary: s.canSendDiary, can_send_notices: s.canSendNotices });
 
 export const toStaffUser = (s: any) => ({
   id: s.authUserId, name: s.name, email: s.email, phone_masked: s.phone ? maskPhone(s.phone) : null, role: s.role,
-  preferred_language: s.preferredLanguage, is_active: s.isActive, can_send: s.role === 'teacher' ? s.canSend : false, created_at: s.createdAt.toISOString(),
+  preferred_language: s.preferredLanguage, is_active: s.isActive, ...canSend(s), created_at: s.createdAt.toISOString(),
 });
 
 /**
@@ -43,7 +47,7 @@ export class StaffAccountService {
       const profile = await db.staffProfile.create({
         data: {
           schoolId: a.schoolId, authUserId: userId, role: a.role, name: a.name, email: a.email, phone: a.phone ?? null,
-          preferredLanguage: a.preferredLanguage ?? 'en', canSend: a.role === 'teacher' ? !!a.canSend : false,
+          preferredLanguage: a.preferredLanguage ?? 'en', ...(a.role === 'teacher' ? { canSendResults: !!a.canSendResults, canSendDiary: !!a.canSendDiary, canSendNotices: !!a.canSendNotices } : {}),
         },
       });
       if (after) await after(profile);

@@ -111,6 +111,43 @@ class SendingDemoTest {
         compose.onNodeWithText("Next: check", substring = true).assertDoesNotExist()
     }
 
+    @Test fun `a teacher sends the results of their own class once an admin allows it`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        fun id(json: String) = find("\"id\":\"([^\"]+)", json)
+        val section = find("\"section_id\":\"([^\"]+)\",\"class_name\":\"Class 4\"", call("/attendance/status"))
+        val teacher = id(call("/teachers", "POST", """{"name":"Class Four","email":"four@demo.test","temporary_password":"demo-password"}"""))
+        call("/teacher-assignments", "POST", """{"user_id":"$teacher","section_id":"$section"}""")
+        cable = Cable(3001, 3000)
+        signIn("four", "Enter marks")
+        for (hidden in listOf("Send reports", "Send notice", "Send today’s diary")) compose.onNodeWithText(hidden).assertDoesNotExist()
+
+        call("/teachers/$teacher", "PATCH", """{"can_send_results":true}""")
+        compose.onNodeWithText("Enter marks").performClick()
+        see(hasContentDescription("Back"))
+        compose.onNodeWithContentDescription("Back").performClick()
+        tap("Send reports") // without signing in again
+        for (hidden in listOf("Send notice", "Send today’s diary")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        see(hasContentDescription("Class: Choose") and isEnabled())
+        compose.onNodeWithContentDescription("Class: Choose").performClick()
+        see(hasText("Class\u00A04\u00A0A", substring = true))
+        compose.onNodeWithText("Class\u00A05", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Class\u00A04\u00A0A", substring = true).performClick()
+        compose.onNodeWithContentDescription("Term: Choose").performClick()
+        tap("Term 1")
+        tap("Next: check", part = true)
+        see(hasText("An admin can unlock them later", substring = true))
+        see(hasText("Send ", substring = true) and hasText("report", substring = true) and isEnabled())
+        compose.onNode(hasText("Send ", substring = true) and hasText("report", substring = true) and isEnabled()).performClick()
+        see(hasText("Back to home"))
+        val batch = id(call("/messages/batches?kind=result"))
+        see(hasText("sent", substring = true))
+        val detail = call("/messages/batches/$batch")
+        assertTrue(detail, "\"created_by_name\":\"Class Four\"" in detail || teacher in detail || "Class Four" in detail)
+        assertTrue("\"locked\":true" in call("/exams/marks?sectionId=$section&term=1"))
+        compose.onNodeWithText("Back to home").performClick()
+        see(hasText("Send reports"))
+    }
+
     @Test fun `a notice goes from the admin to everyone, and from a teacher to their class`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         fun write(home: String, title: String) {
@@ -143,9 +180,8 @@ class SendingDemoTest {
         see(hasText("Sign out"))
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
 
-        signIn("teacher", "To the parents of your classes")
-        compose.onNodeWithText("Write a notice").performScrollTo()
-        write("Write a notice", "Bring your books")
+        signIn("teacher", "Send notice")
+        write("Send notice", "Bring your books")
         compose.onNodeWithText("All parents").assertDoesNotExist()
         compose.onNodeWithText("One section").performScrollTo().performClick()
         see(hasText("Send to", substring = true) and isEnabled())
@@ -157,9 +193,9 @@ class SendingDemoTest {
         assertEquals(sent, 1, Regex("Bring your books").findAll(sent).count())
     }
 
-    private fun tap(text: String) {
-        see(hasText(text))
-        compose.onNodeWithText(text).performClick()
+    private fun tap(text: String, part: Boolean = false) {
+        see(hasText(text, substring = part))
+        compose.onNodeWithText(text, substring = part).performClick()
     }
 
     /** The status screen asks the server every few seconds, on a clock that a test moves by hand. */

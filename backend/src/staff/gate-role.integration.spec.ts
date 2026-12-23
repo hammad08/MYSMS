@@ -104,9 +104,9 @@ describe('gate (scanner device) role', () => {
       expect((await request(env.t.http).post('/api/v1/probe-gate/anything').set('Authorization', await bearer('admin', env.A))).status).toBe(201);
     });
 
-    it('the database accepts a gate staff profile but never lets it carry can_send', async () => {
+    it('the database accepts a gate staff profile but never lets it carry a send flag', async () => {
       await env.t.db.admin.query(`INSERT INTO staff_profiles(school_id, auth_user_id, role, name) VALUES ($1, gen_random_uuid(), 'gate', 'Gate')`, [env.A.schoolId]);
-      await expect(env.t.db.admin.query(`INSERT INTO staff_profiles(school_id, auth_user_id, role, name, can_send) VALUES ($1, gen_random_uuid(), 'gate', 'Gate2', true)`, [env.A.schoolId])).rejects.toThrow();
+      await expect(env.t.db.admin.query(`INSERT INTO staff_profiles(school_id, auth_user_id, role, name, can_send_diary) VALUES ($1, gen_random_uuid(), 'gate', 'Gate2', true)`, [env.A.schoolId])).rejects.toThrow();
       await expect(env.t.db.admin.query(`INSERT INTO staff_profiles(school_id, auth_user_id, role, name) VALUES ($1, gen_random_uuid(), 'janitor', 'X')`, [env.A.schoolId])).rejects.toThrow();
     });
   });

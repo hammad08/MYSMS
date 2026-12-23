@@ -32,13 +32,19 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
         Fix.RETRY, Fix.RETRY_ANYWAY -> message?.let(retry) ?: Unit
         Fix.SEND_ANEW -> anew()
     }
+    val admin = me.role == Role.ADMIN
+    // The server refuses it too. A teacher gets here only if an admin takes the permission away while the screen is open.
+    if (!me.maySendResults && route in listOf(Route.SendReportsWizard, Route.SendReportsOf, Route.SendReportsStatus)) {
+        LaunchedEffect(Unit) { onHome(null) }
+        return true
+    }
     when (route) {
         Route.SendReportsWizard, Route.SendReportsOf -> {
             val model = hiltViewModel<SendReportsViewModel>()
             val state by model.state.collectAsStateWithLifecycle()
             OnResume(model::refresh)
             SendReportsScreen(
-                state, school,
+                state, school, admin,
                 SendReportsActions(model::session, model::section, model::term, model::toggle, model::all, model::check, { model.send(status) }, { f, student, message -> fix(f, student, message, model::retry, model::refresh) }, model::refresh), onBack,
             )
         }
@@ -64,7 +70,7 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
                     MessageKind.RESULT, null -> onOpen(Route.SendReportsWizard.pattern)
                 }
             }
-            StatusScreen(state, StatusActions({ f, m -> fix(f, m.studentId, m.id, model::retry, again) }, model::retryAll, { onOpen(Route.SendNoticeAudience.path(it)) }, { onHome(null) }, model::refresh), onBack)
+            StatusScreen(state, admin, StatusActions({ f, m -> fix(f, m.studentId, m.id, model::retry, again) }, model::retryAll, { onOpen(Route.SendNoticeAudience.path(it)) }, { onHome(null) }, model::refresh), onBack)
         }
         Route.SendNoticeCompose -> {
             val model = hiltViewModel<NoticesViewModel>()
@@ -84,7 +90,7 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
             val state by model.state.collectAsStateWithLifecycle()
             OnResume(model::refresh)
             SendNoticeScreen(
-                state, school, me.role == Role.ADMIN,
+                state, school, admin,
                 SendNoticeActions(
                     model::kind, model::schoolClass, model::section, model::student, { model.send(status) }, { state.notice?.let { onOpen(Route.SendNoticeWrite.path(it.id)) } },
                     { f, student, message -> fix(f, student, message, model::retry, model::refresh) }, { onHome(null) }, model::refresh,

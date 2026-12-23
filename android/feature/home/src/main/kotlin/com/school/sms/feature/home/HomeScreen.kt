@@ -94,7 +94,7 @@ fun HomeScreen(
         if (phone.toCheck > 0) PhoneStrip(pluralStringResource(R.plurals.home_to_check, phone.toCheck, phone.toCheck), RegisterColors.LightAmber, RegisterColors.Amber) { onOpen(Route.AttendanceWaiting) }
     }
     val rows: @Composable () -> Unit = { Column(Modifier.marginLine(64.dp)) { if (admin) AdminRows(onOpen) else TeacherRows(me, onOpen) } }
-    val send: @Composable () -> Unit = { if (admin) SendPanel { AdminSending(compact, onOpen) } else if ("diary.send_scoped" in me.permissions) SendPanel { TeacherSending(onOpen) } }
+    val send: @Composable () -> Unit = { if (admin) SendPanel { AdminSending(compact, onOpen) } else if (SENDING.any { it in me.permissions }) SendPanel { TeacherSending(me, onOpen) } }
     // The strip behind the clock and the battery stays blue, and nothing scrolls into it.
     val page = Modifier.fillMaxSize().background(RegisterColors.Blue).statusBarsPadding()
     if (sideways) Row(page.besideCutout()) {
@@ -203,7 +203,8 @@ private fun TeacherRows(me: Me, onOpen: (Route) -> Unit) {
     RegisterMenuRow(painterResource(UiR.drawable.ic_exams), stringResource(R.string.home_enter_marks), me.assignments.mapNotNull { it.subjectName }.distinct().joinToString(stringResource(R.string.home_list_separator)).ifEmpty { null }, { onOpen(Route.ExamsTermPicker) })
     RegisterMenuRow(painterResource(UiR.drawable.ic_diary), stringResource(R.string.home_diary), stringResource(R.string.home_diary_detail), { onOpen(Route.DiaryPicker) })
     RegisterMenuRow(painterResource(UiR.drawable.ic_students), stringResource(R.string.home_my_students), classes, { onOpen(Route.StudentList) })
-    RegisterMenuRow(painterResource(UiR.drawable.ic_notice), stringResource(R.string.home_write_notice), stringResource(if ("notices.send_scoped" in me.permissions) R.string.home_write_notice_own else R.string.home_write_notice_detail), { onOpen(Route.SendNoticeCompose) })
+    // Whoever may send notices has the button at the bottom; the others write them for the admin to send.
+    if ("notices.send_scoped" !in me.permissions) RegisterMenuRow(painterResource(UiR.drawable.ic_notice), stringResource(R.string.home_write_notice), stringResource(R.string.home_write_notice_detail), { onOpen(Route.SendNoticeCompose) })
 }
 
 @Composable
@@ -225,7 +226,7 @@ private fun AdminSending(compact: Boolean, onOpen: (Route) -> Unit) {
 @Composable
 private fun SendCard(icon: Int, title: Int, detail: Int, compact: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick, modifier.fillMaxHeight(), shape = MaterialTheme.shapes.small, color = Color.White, contentColor = RegisterColors.Ink) {
-        if (compact) Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+        if (compact) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
             Text(stringResource(title), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge)
         } else Column(Modifier.padding(14.dp)) {
             Icon(painterResource(icon), contentDescription = null, Modifier.size(30.dp), tint = RegisterColors.Green)
@@ -236,9 +237,17 @@ private fun SendCard(icon: Int, title: Int, detail: Int, compact: Boolean, modif
     }
 }
 
+/** What an admin can let a teacher send. */
+private val SENDING = listOf("results.send_scoped", "notices.send_scoped", "diary.send_scoped")
+
 @Composable
-private fun TeacherSending(onOpen: (Route) -> Unit) {
-    Surface({ onOpen(Route.DiaryPicker) }, Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = MaterialTheme.shapes.small, color = Color.White, contentColor = RegisterColors.Green) {
+private fun TeacherSending(me: Me, onOpen: (Route) -> Unit) {
+    val (results, notices, diary) = SENDING.map { it in me.permissions }
+    if (results || notices) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (results) SendCard(UiR.drawable.ic_report, R.string.home_send_reports, R.string.home_send_reports_detail, true, Modifier.weight(1f)) { onOpen(Route.SendReportsWizard) }
+        if (notices) SendCard(UiR.drawable.ic_notice, R.string.home_send_notice, R.string.home_send_notice_detail, true, Modifier.weight(1f)) { onOpen(Route.SendNoticeCompose) }
+    }
+    if (diary) Surface({ onOpen(Route.DiaryPicker) }, Modifier.fillMaxWidth().heightIn(min = 54.dp), shape = MaterialTheme.shapes.small, color = Color.White, contentColor = RegisterColors.Green) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(painterResource(UiR.drawable.ic_diary), contentDescription = null, Modifier.size(24.dp))
             Spacer(Modifier.width(8.dp))

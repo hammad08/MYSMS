@@ -55,6 +55,7 @@ const val NEW_NOTICE = "new"
 
 /** An admin, or a teacher whom an admin allowed to send. */
 internal val Me.maySendNotices get() = role == Role.ADMIN || "notices.send_scoped" in permissions
+internal val Me.maySendResults get() = role == Role.ADMIN || "results.send_scoped" in permissions
 
 private val SessionStore.me get() = (state.value as? SessionState.SignedIn)?.me
 

@@ -168,7 +168,11 @@
     <string name="teacher_all_subjects">تمام مضامین</string>
     <string name="teacher_allow">دوبارہ سائن ان کی اجازت دیں</string>
     <string name="teacher_can_send">والدین کو بھیج سکتے ہیں</string>
-    <string name="teacher_can_send_hint">ڈائری اور نوٹس، صرف اپنی کلاسوں کو</string>
+    <string name="teacher_can_send_hint">صرف اپنی کلاسوں کے والدین کو۔ آپ یہ کبھی بھی بدل سکتے ہیں۔</string>
+    <string name="teacher_send_results">نتائج</string>
+    <string name="teacher_send_results_hint">بھیجنے پر نمبر لاک ہو جاتے ہیں۔ صرف ایڈمن انہیں کھول سکتا ہے۔</string>
+    <string name="teacher_send_diary">روزانہ ڈائری</string>
+    <string name="teacher_send_notices">نوٹس</string>
     <string name="teacher_classes">کلاسیں</string>
     <string name="teacher_create">استاد شامل کریں</string>
     <string name="teacher_email">سائن ان کا ای میل</string>
@@ -179,7 +183,7 @@
     <string name="teacher_give_this">%1$s دیں</string>
     <string name="teacher_has_it">استاد کے پاس یہ کلاس اور مضمون پہلے سے ہے۔</string>
     <string name="teacher_invalid">نام، ای میل اور پاس ورڈ دیکھ لیں۔</string>
-    <string name="teacher_limits">اساتذہ صرف اپنی دی گئی کلاسیں دیکھتے ہیں۔ نتائج صرف ایڈمن بھیج سکتا ہے۔</string>
+    <string name="teacher_limits">اساتذہ صرف اپنی دی گئی کلاسیں دیکھتے ہیں۔</string>
     <string name="teacher_name">استاد کا نام</string>
     <string name="teacher_new_password">نیا پاس ورڈ رکھیں</string>
     <string name="teacher_no_class">ابھی کوئی کلاس نہیں دی گئی</string>

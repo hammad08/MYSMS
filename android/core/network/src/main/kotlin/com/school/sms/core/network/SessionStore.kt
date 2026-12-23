@@ -37,6 +37,13 @@ class SessionStore @Inject constructor(private val secrets: SecretStore) : Token
 
     fun signIn(pair: TokenPair) = set(SavedSession(pair.accessToken, pair.refreshToken, pair.user))
 
+    /** What the server says about this person now: an admin may have changed their classes or what they may send. */
+    @Synchronized
+    fun update(me: Me) {
+        val now = saved ?: return
+        if (now.me.id == me.id && now.me != me) set(now.copy(me = me))
+    }
+
     /** Forgets the sign-in and returns its tokens, so that the server can be told. */
     @Synchronized
     fun signOut(): Tokens? = read().also { set(null) }

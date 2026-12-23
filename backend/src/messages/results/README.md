@@ -1,6 +1,6 @@
 # Sending results
 
-`POST /messages/results/preview` shows every child of a section with what stops a send. `POST /messages/results/send` queues one message and one PDF per child, for siblings too. Admins only.
+`POST /messages/results/preview` shows every child of a section with what stops a send. `POST /messages/results/send` queues one message and one PDF per child, for siblings too. For admins, and for teachers with `can_send_results` in their own sections; such a teacher also reads the status of these messages and retries them. Unlocking (`/exams/unpublish`) is for admins only.
 
 - **All or nothing.** The PDFs are drawn and stored first, outside a transaction. Then one transaction reads the results again, publishes (locks) the term and queues the messages. If a mark, name or language changed in between, the answer is 409 and nothing is sent.
 - **Not published yet:** `confirm_lock: true` is required, and every child in the section needs a mark or ABS in every subject.

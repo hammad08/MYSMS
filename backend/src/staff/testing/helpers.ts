@@ -44,7 +44,7 @@ const gates = new Map<string, string>();
 export async function startEnv(port: number, controllers: any[] = []): Promise<Env> {
   const db = await createDb();
   const t = await createApiTestApp(port, { db, controllers, env: { THROTTLE_DEFAULT_LIMIT: '100000' } });
-  // seedSchool does not set can_send or school_settings; the API creates settings on first read.
+  // seedSchool does not set the can_send flags or school_settings; the API creates settings on first read.
   const A = await seedSchool(t.db, 'Alpha'); const B = await seedSchool(t.db, 'Beta');
   for (const s of [A, B]) await t.db.admin.query(`INSERT INTO school_settings(school_id) VALUES ($1) ON CONFLICT DO NOTHING`, [s.schoolId]);
   // Seeded staff also exist in the fake identity provider, so disable / enable calls on them behave like real accounts.

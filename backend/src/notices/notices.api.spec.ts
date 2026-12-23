@@ -19,7 +19,7 @@ const WINTER = { title: 'Winter vacation', body: 'School is closed from 25 Decem
 const create = async (over: object = {}, who: Who = 'admin') => (await api.post(who, '/notices', { ...WINTER, audience_type: 'all', ...over })).body;
 const preview = async (id: string, body: object = {}, who: Who = 'admin') => (await api.post(who, `/notices/${id}/preview`, body)).body;
 const send = (id: string, n: number, over: object = {}, who: Who = 'admin') => api.post(who, `/notices/${id}/send`, { confirm_recipient_count: n, ...over });
-const canSend = (on: boolean) => sql(`UPDATE staff_profiles SET can_send = $1 WHERE role = 'teacher'`, [on]);
+const canSend = (on: boolean) => sql(`UPDATE staff_profiles SET can_send_notices = $1 WHERE role = 'teacher'`, [on]);
 
 beforeAll(async () => {
   fake = await FakeMeta.start();
@@ -135,7 +135,7 @@ describe('notices', () => {
     expect((await api.patch('admin', `/notices/${n.id}`, { title: 'x' })).status).toBe(409);
   });
 
-  it('teachers draft, and send only with can_send, only their own notice, only to their sections', async () => {
+  it('teachers draft, and send only with can_send_notices, only their own notice, only to their sections', async () => {
     expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'all' })).status).toBe(403);
     expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'section', audience_ref: S.sectionB })).status).toBe(403);
     expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'class', audience_ref: S.classId })).status).toBe(403);
@@ -144,7 +144,7 @@ describe('notices', () => {
     expect((await send(mine.id, 3, {}, 'teacher')).status).toBe(403);
     expect((await api.get('teacher', '/me')).body.permissions).not.toContain('notices.send_scoped');
     await canSend(true);
-    expect((await api.get('teacher', '/me')).body.permissions).toEqual(expect.arrayContaining(['diary.send_scoped', 'notices.send_scoped']));
+    expect((await api.get('teacher', '/me')).body.permissions).toEqual(expect.arrayContaining(['notices.send_scoped']));
     expect((await send(theirs.id, 4, {}, 'teacher')).status).toBe(403); expect((await api.get('teacher', `/notices/${theirs.id}`)).status).toBe(403);
     expect((await send(mine.id, 4, { audience: { audience_type: 'all' } }, 'teacher')).status).toBe(403);
     expect((await send(mine.id, 3, {}, 'teacher')).status).toBe(202);

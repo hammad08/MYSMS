@@ -70,11 +70,11 @@ internal val Section.label get() = sectionLabel(className, name)
 internal fun percent(p: String) = "\u2066${BigDecimal(p).stripTrailingZeros().toPlainString()}%\u2069"
 
 @Composable
-fun SendReportsScreen(state: SendReportsState, school: String, act: SendReportsActions, onBack: () -> Unit) =
-    if (state.checking) CheckReports(state, school, act) else ChooseReports(state, act, onBack)
+fun SendReportsScreen(state: SendReportsState, school: String, admin: Boolean, act: SendReportsActions, onBack: () -> Unit) =
+    if (state.checking) CheckReports(state, school, act) else ChooseReports(state, admin, act, onBack)
 
 @Composable
-private fun ChooseReports(state: SendReportsState, act: SendReportsActions, onBack: () -> Unit) {
+private fun ChooseReports(state: SendReportsState, admin: Boolean, act: SendReportsActions, onBack: () -> Unit) {
     var picking by remember { mutableStateOf<Pick?>(null) }
     var risky by remember { mutableStateOf<ResultRecipient?>(null) }
     val chosen = state.chosen.size
@@ -125,9 +125,10 @@ private fun ChooseReports(state: SendReportsState, act: SendReportsActions, onBa
         }
         if (troubles.isNotEmpty()) {
             item { PartTitle(pluralStringResource(R.plurals.wa_cannot_yet, troubles.size, troubles.size), RegisterColors.LightAmber, RegisterColors.Amber) }
+            if (troubles.any { it.second.fix?.open(admin) == false }) item { AskAdmin() }
             items(troubles, key = { "t" + it.first.student.id }) { (r, trouble) ->
                 ChildRow(r.student.name, r.student.rollNo, true, stringResource(trouble.text), RegisterColors.Amber) {
-                    trouble.fix?.let { fix -> FixButton(fix, r.student.name, !state.busy) { if (fix == Fix.RETRY_ANYWAY) risky = r else act.fix(fix, r.student.id, r.lastMessageId) } }
+                    trouble.fix?.takeIf { it.open(admin) }?.let { fix -> FixButton(fix, r.student.name, !state.busy) { if (fix == Fix.RETRY_ANYWAY) risky = r else act.fix(fix, r.student.id, r.lastMessageId) } }
                 }
             }
         }
@@ -167,6 +168,10 @@ internal fun PickPanel(title: String, onClose: () -> Unit, content: @Composable 
     content()
     CancelButton(onClose)
 }
+
+/** For a teacher, instead of the buttons that change a student's record. */
+@Composable
+internal fun AskAdmin() = Hint(stringResource(R.string.wa_ask_admin), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
 
 /** The answer of WhatsApp was lost, so a second message may be a repeat. */
 @Composable

@@ -29,7 +29,7 @@ export const noticeView = (n: NoticeRow) => ({
   created_at: n.createdAt.toISOString(), updated_at: n.updatedAt.toISOString(),
 });
 
-/** Writing and listing notices. Teachers see and edit only their own; any teacher may write a draft, sending needs can_send. */
+/** Writing and listing notices. Teachers see and edit only their own; any teacher may write a draft, sending needs can_send_notices. */
 @Injectable()
 export class NoticesService {
   constructor(private readonly tx: TenantTx, private readonly ctx: RequestContext, private readonly pdfs: PdfService, private readonly audience: AudienceService, private readonly audit: AuditService) {}

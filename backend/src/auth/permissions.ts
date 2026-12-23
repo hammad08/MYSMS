@@ -10,5 +10,6 @@ export const PERMISSIONS: Record<Role, string[]> = {
   gate: ['attendance.scan'],
   teacher: ['students.read_scoped', 'marks.enter_scoped', 'attendance.manage_scoped', 'attendance.correct_scoped', 'diary.manage_scoped', 'notices.draft'],
 };
-/** Added for a teacher whom an admin allowed to send (staff_profiles.can_send). */
-export const CAN_SEND_PERMISSIONS = ['diary.send_scoped', 'notices.send_scoped'];
+/** Added for a teacher, one for each thing an admin allowed them to send to the parents of their own classes. */
+export const sendPermissions = (s: { canSendResults: boolean; canSendDiary: boolean; canSendNotices: boolean }): string[] =>
+  [s.canSendResults && 'results.send_scoped', s.canSendDiary && 'diary.send_scoped', s.canSendNotices && 'notices.send_scoped'].filter((p): p is string => !!p);

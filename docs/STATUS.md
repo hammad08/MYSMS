@@ -10,15 +10,15 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | FD2 | Database foundation: migrations 0000-0002, row-level security per school, test harness on PGlite |
 | FD3 | API core: Supabase token check, per-request school isolation, errors, rate limits, health |
 | ST1 | Students, guardians, CNIC encryption, admission numbers (migration 0003) |
-| BD1 | Schools, academic structure, staff, `can_send` flag, gate role, settings, audit log, create-school script (migration 0010) |
+| BD1 | Schools, academic structure, staff and what each teacher may send (migration 0016), gate role, settings, audit log, create-school script (migration 0010) |
 | BD2 | Grading, exams, marks, publish/unpublish locking, results engine (migrations 0005, 0006) |
 | BD3 | WhatsApp: platform config, templates, Postgres queue, worker, webhook with STOP (migrations 0009, 0011) |
 | PD1 | Printed pages (`backend/src/pdf/`): report card, class sheet, diary and notice PDFs in English and Urdu, private storage, clean-up after 7 days. Not run against a real Supabase bucket; the Urdu wording needs a reader's review |
 | BD4 | Attendance and QR (migrations 0007, 0008): scanning, manual save, review, offline sync, corrections, daily, monthly and student reports with CSV, signed QR cards and printable card sheets. Rules in `backend/src/attendance/README.md` and `backend/src/qr/README.md`. Not tested with a real phone camera or with truly parallel database connections. |
 | ST2 | Import students from Excel, server side (`backend/src/imports/`, migration 0015): template, preview with errors by row, all-or-nothing import. Rules in its README. Android screen: Students, "From Excel" (admins). Not tried with Microsoft Excel itself |
 | QA5 | Meta template pack and pilot checklist (`docs/meta/`) |
-| SN1 | Send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one. |
-| SN3 | Diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server. |
+| SN1 | Send results (`backend/src/messages/results/`), by admins and by teachers with `can_send_results` for their own sections: preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one. |
+| SN3 | Diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send_diary` or `can_send_notices`, notices in two languages, once per phone number, history. Tested against a fake Meta server. |
 | QA1 | Access tests (`backend/test/security/`): every route called by the wrong school, teacher, gate phone and platform owner |
 | QA2 | Security review of the server (`docs/security/second-review.md`): findings, fixes and what stays open. No high finding is open. |
 | QA3 | End-to-end test (`backend/test/e2e/`): one school from setup to 30 results, STOP reply and retry, against a fake Meta server |
@@ -28,10 +28,10 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN4 | Students on Android: list, search, add, edit, the parent's number and permission, remove, the QR card on screen and printing cards. Checked on an emulator, printing only up to the saved PDF, not on a real printer. A half-filled form is lost if Android closes the app; keeping it would mean storing the CNIC on the phone. |
 | AN5 | Attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries, children marked twice, and the day, month and student reports, which can be saved as an Excel table (CSV). Changing an entry the school already has needs internet and a reason. Checked on an emulator with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. |
 | AN6 | Exams on Android: terms and how far each subject is, maximum marks, pass mark and grade limits, entering marks with the app's own number keys (saved one by one, needs internet), class results with lock and unlock, one student's result for each term and the PDFs. Checked with pictures, against the demo server and partly on an emulator. The Urdu wording is new and needs the owner's check. |
+| AN7 | Sending on Android: reports (also from the class results) and notices, with a check before sending, the reasons for leaving someone out, and a status for each student with what to do about it. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check. Teachers see only what an admin lets them send. |
 | AN8 | Daily diary on Android: writing, editing and sending the diary of a class. Checked with pictures and against the demo server; not yet on an emulator. |
 
 ## In review
-- AN7 sending on Android: reports (also from the class results) and notices, with a check before sending, the reasons for leaving someone out, and a status for each student with what to do about it. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run.
 
 ## Ready to start (all dependencies done)
@@ -55,7 +55,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 10. Migration number 0004 is not used; the test harness allows gaps.
 11. Not verified anywhere: real Supabase, real Meta, Docker, Caddy, the Android app on a real phone, true multi-connection concurrency.
 12. The notices-to-siblings rule: until NA1, siblings sharing a phone number get one notice; different numbers get one each.
-13. `GET /messages/...` is admin only, so a teacher who sends a diary or notice sees the counts of the send but not the progress of each message.
+13. Of `GET /messages/...` a teacher gets only the results of their own sections, so a teacher who sends a diary or notice sees the counts of the send but not the progress of each message.
 14. Settled with 4: `/messages` and `/messages/batches` are described as the server answers them (`Message`, `MessageBatchSummary`).
 
 ## Pilot scope

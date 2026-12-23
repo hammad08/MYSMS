@@ -61,7 +61,7 @@ class DiaryAppTest {
         val mine = section("A")
         val other = section("B")
         call("/diary", admin, """{"section_id":"$other","date":"$today","lines":[{"subject_id":"${subject("English")}","homework":"Only for 5 B"}]}""")
-        val maths = first(call("/teachers", admin, """{"name":"Maths Teacher","email":"maths@demo.test","temporary_password":"demo-password","can_send":false}"""), "id")
+        val maths = first(call("/teachers", admin, """{"name":"Maths Teacher","email":"maths@demo.test","temporary_password":"demo-password","can_send_diary":false}"""), "id")
         call("/teacher-assignments", admin, """{"user_id":"$maths","section_id":"$mine","subject_id":"${subject("Maths")}"}""")
 
         signIn("teacher")

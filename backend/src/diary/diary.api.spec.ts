@@ -20,7 +20,7 @@ const maths = (homework = 'Exercise 4.2', over: object = {}) => ({ subject_id: f
 const english = (homework = 'Write 5 sentences', over: object = {}) => ({ subject_id: fx.subjEnglish, homework, ...over });
 const create = (lines: object[] = [maths(), english()], who: Who = 'admin', over: object = {}) => api.post(who, '/diary', { section_id: S.sectionA, date: DAY, lines, ...over });
 const send = (id: string, who: Who = 'admin', body: object = {}) => api.post(who, `/diary/${id}/send`, body);
-const canSend = (on: boolean) => sql(`UPDATE staff_profiles SET can_send = $1 WHERE role = 'teacher'`, [on]);
+const canSend = (on: boolean) => sql(`UPDATE staff_profiles SET can_send_diary = $1 WHERE role = 'teacher'`, [on]);
 const del = async (who: 'admin' | 'english', id: string) => request(t.http).delete(`/api/v1/diary/${id}`).set('Authorization',
   `Bearer ${await signTestToken({ sub: who === 'admin' ? S.adminUserId : fx.englishTeacherUserId, role: who === 'admin' ? 'admin' : 'teacher', schoolId: S.schoolId })}`);
 
@@ -167,7 +167,7 @@ describe('sending the diary', () => {
     expect((await send(id, 'admin', { version: 2 })).body.queued).toBe(4);
   });
 
-  it('needs can_send and an own section from a teacher', async () => {
+  it('needs can_send_diary and an own section from a teacher', async () => {
     const a = (await create()).body.id, b = (await create([maths()], 'admin', { section_id: S.sectionB })).body.id;
     expect((await send(a, 'teacher')).status).toBe(403);
     await canSend(true);

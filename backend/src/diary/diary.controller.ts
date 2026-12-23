@@ -17,5 +17,5 @@ export class DiaryController {
   @Patch(':id') update(@Param('id', uuidParam()) id: string, @Body() b: DiaryPatchDto) { return this.s.update(id, b); }
   @Delete(':id') @HttpCode(204) remove(@Param('id', uuidParam()) id: string) { return this.s.remove(id); }
   @Get(':id/versions') versions(@Param('id', uuidParam()) id: string) { return this.s.versions(id); }
-  @RequireCanSend() @Post(':id/send') @HttpCode(202) send(@Param('id', uuidParam()) id: string, @Body() b: DiarySendDto) { return this.sending.send(id, b); }
+  @RequireCanSend('diary') @Post(':id/send') @HttpCode(202) send(@Param('id', uuidParam()) id: string, @Body() b: DiarySendDto) { return this.sending.send(id, b); }
 }

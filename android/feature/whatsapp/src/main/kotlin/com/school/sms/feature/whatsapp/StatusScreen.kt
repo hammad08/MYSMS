@@ -63,7 +63,7 @@ internal fun batchTitle(label: String, ref: JsonObject): Pair<String, String> {
 
 /** How a send is doing: of results, a notice or the diary. */
 @Composable
-fun StatusScreen(state: PageState<SendStatus>, act: StatusActions, onBack: () -> Unit) {
+fun StatusScreen(state: PageState<SendStatus>, admin: Boolean, act: StatusActions, onBack: () -> Unit) {
     val data = state.data
     val batch = data?.batch
     var risky by remember { mutableStateOf<Message?>(null) }
@@ -83,6 +83,7 @@ fun StatusScreen(state: PageState<SendStatus>, act: StatusActions, onBack: () ->
         val help = data.batch.messages.filter { it.status == MessageStatus.FAILED }
         val left = data.batch.messages.filter { it.status == MessageStatus.SKIPPED || it.status == MessageStatus.CANCELLED }
         val rest = data.batch.messages - help.toSet() - left.toSet()
+        val asksAdmin = { m: Message -> data.trouble(m)?.fix?.open(admin) == false }
         item { Summary(data) }
         if (help.isNotEmpty()) {
             item {
@@ -90,11 +91,13 @@ fun StatusScreen(state: PageState<SendStatus>, act: StatusActions, onBack: () ->
                     if (help.count { data.trouble(it)?.fix == Fix.RETRY } > 1) TextButton(act.retryAll, Modifier.heightIn(min = 44.dp), !state.busy) { Text(stringResource(R.string.wa_retry_all), color = RegisterColors.Blue, style = MaterialTheme.typography.titleSmall) }
                 }
             }
-            troubled(help, data, RegisterColors.Red, !state.busy) { fix, m -> if (fix == Fix.RETRY_ANYWAY) risky = m else act.fix(fix, m) }
+            if (help.any(asksAdmin)) item { AskAdmin() }
+            troubled(help, data, RegisterColors.Red, admin, !state.busy) { fix, m -> if (fix == Fix.RETRY_ANYWAY) risky = m else act.fix(fix, m) }
         }
         if (left.isNotEmpty()) {
             item { PartTitle(pluralStringResource(R.plurals.wa_not_sent_to, left.size, left.size), RegisterColors.LightAmber, RegisterColors.Amber) }
-            troubled(left, data, RegisterColors.Amber, !state.busy, act.fix)
+            if (left.any(asksAdmin) && help.none(asksAdmin)) item { AskAdmin() }
+            troubled(left, data, RegisterColors.Amber, admin, !state.busy, act.fix)
         }
         if (rest.isNotEmpty()) {
             if (help.isNotEmpty() || left.isNotEmpty()) item { PartTitle(stringResource(R.string.wa_everyone_else)) }
@@ -104,10 +107,10 @@ fun StatusScreen(state: PageState<SendStatus>, act: StatusActions, onBack: () ->
     risky?.let { m -> AskAgain(m.studentName.orEmpty(), { act.fix(Fix.RETRY_ANYWAY, m); risky = null }) { risky = null } }
 }
 
-private fun LazyListScope.troubled(messages: List<Message>, data: SendStatus, tone: Color, enabled: Boolean, onFix: (Fix, Message) -> Unit) = items(messages, key = { it.id }) { m ->
+private fun LazyListScope.troubled(messages: List<Message>, data: SendStatus, tone: Color, admin: Boolean, enabled: Boolean, onFix: (Fix, Message) -> Unit) = items(messages, key = { it.id }) { m ->
     val trouble = data.trouble(m) ?: return@items
     ChildRow(m.studentName.orEmpty(), null, false, stringResource(trouble.text), tone) {
-        trouble.fix?.let { FixButton(it, m.studentName.orEmpty(), enabled) { onFix(it, m) } }
+        trouble.fix?.takeIf { it.open(admin) }?.let { FixButton(it, m.studentName.orEmpty(), enabled) { onFix(it, m) } }
     }
 }
 

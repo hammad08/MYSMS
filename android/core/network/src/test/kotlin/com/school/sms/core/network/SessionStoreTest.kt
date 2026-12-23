@@ -50,6 +50,20 @@ class SessionStoreTest {
         assertEquals(SessionState.SignedOut(expired = true), store.state.value)
     }
 
+    @Test fun `what an admin changed for this person is kept, but never for another one`() {
+        val store = SessionStore(secrets)
+        store.signIn(pair(1))
+        val now = pair(1).user.copy(permissions = listOf("results.send_scoped"))
+        store.update(now)
+        assertEquals(now, (SessionStore(secrets).state.value as SessionState.SignedIn).me)
+        assertEquals(Tokens("access-1", "refresh-1", "u"), store.read())
+        store.update(now.copy(id = "other"))
+        assertEquals("u", store.userId)
+        store.signOut()
+        store.update(now)
+        assertEquals(SessionState.SignedOut(), store.state.value)
+    }
+
     @Test fun `saved text of another version means signing in again`() {
         secrets.value = """{"token":"x"}"""
         assertEquals(SessionState.SignedOut(), SessionStore(secrets).state.value)

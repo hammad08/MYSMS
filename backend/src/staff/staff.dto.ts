@@ -14,8 +14,10 @@ export class AdminCreateDto {
 }
 
 export class TeacherCreateDto extends AdminCreateDto {
-  /** Admin only (the route is admin only). Lets the teacher send diary and notices; never results. */
-  @IsOptional() @IsBoolean() can_send?: boolean;
+  /** What the teacher may send to the parents of their own classes. Each is off unless an admin turns it on. */
+  @IsOptional() @IsBoolean() can_send_results?: boolean;
+  @IsOptional() @IsBoolean() can_send_diary?: boolean;
+  @IsOptional() @IsBoolean() can_send_notices?: boolean;
 }
 
 export class TeacherUpdateDto {
@@ -25,7 +27,9 @@ export class TeacherUpdateDto {
   @IsOptional() @IsBoolean() is_active?: boolean;
   /** A new password from the admin, for a teacher who forgot theirs. Null is not one. */
   @ValidateIf((o) => o.temporary_password !== undefined) @IsString() @MinLength(10) @MaxLength(72) temporary_password?: string;
-  @IsOptional() @IsBoolean() can_send?: boolean;
+  @IsOptional() @IsBoolean() can_send_results?: boolean;
+  @IsOptional() @IsBoolean() can_send_diary?: boolean;
+  @IsOptional() @IsBoolean() can_send_notices?: boolean;
 }
 
 export class TeacherListQuery extends PaginationQuery {

@@ -67,7 +67,7 @@ fun TeachersScreen(state: PageState<List<TeacherRow>>, onOpen: (String) -> Unit,
 }
 
 class TeacherActions(
-    val create: (String, String, String, Boolean) -> Unit, val rename: (String) -> Unit, val allowSending: (Boolean) -> Unit, val allowSignIn: (Boolean, () -> Unit) -> Unit,
+    val create: (String, String, String, MaySend) -> Unit, val rename: (String) -> Unit, val allowSending: (MaySend) -> Unit, val allowSignIn: (Boolean, () -> Unit) -> Unit,
     val setPassword: (String, () -> Unit) -> Unit, val give: (String, String?, () -> Unit) -> Unit, val take: (String, () -> Unit) -> Unit, val clear: () -> Unit,
 )
 
@@ -102,7 +102,7 @@ fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: ()
             })
         }
         SecondaryButton(stringResource(if (d.given.isEmpty()) R.string.teacher_give_first else R.string.teacher_give), { act.clear(); giving = true }, Modifier.fillMaxWidth().padding(16.dp), enabled = !state.busy && t.isActive)
-        SendingSwitch(t.canSend, !state.busy) { act.clear(); act.allowSending(it) }
+        SendingSwitches(t.maySend, !state.busy) { act.clear(); act.allowSending(it) }
         Hint(stringResource(R.string.teacher_limits), Modifier.padding(16.dp))
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton(stringResource(R.string.teacher_new_password), { act.clear(); password = true }, Modifier.fillMaxWidth(), enabled = !state.busy)
@@ -130,9 +130,9 @@ private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBac
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var canSend by remember { mutableStateOf(false) }
+    var send by remember { mutableStateOf(MaySend()) }
     FormPage(stringResource(R.string.teacher_add), state, onBack, onRetry, unsaved = name.isNotBlank() || email.isNotBlank(), footer = {
-        PrimaryButton(stringResource(R.string.teacher_create), { act.create(name, email, password, canSend) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && '@' in email && password.length >= PASSWORD_LENGTH, loading = state.busy)
+        PrimaryButton(stringResource(R.string.teacher_create), { act.create(name, email, password, send) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && '@' in email && password.length >= PASSWORD_LENGTH, loading = state.busy)
     }) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SchoolTextField(name, { name = it.take(120) }, stringResource(R.string.teacher_name))
@@ -140,7 +140,7 @@ private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBac
             PasswordField(password) { password = it }
             Hint(stringResource(R.string.teacher_first_password))
         }
-        SendingSwitch(canSend, !state.busy) { canSend = it }
+        SendingSwitches(send, !state.busy) { send = it }
     }
 }
 
@@ -152,16 +152,25 @@ private fun PasswordField(text: String, onChange: (String) -> Unit) = SchoolText
 )
 
 @Composable
-private fun SendingSwitch(on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+private fun SendingSwitches(send: MaySend, enabled: Boolean, onChange: (MaySend) -> Unit) {
+    Heading(stringResource(R.string.teacher_can_send))
+    Hint(stringResource(R.string.teacher_can_send_hint), Modifier.padding(16.dp))
+    SendingSwitch(R.string.teacher_send_results, R.string.teacher_send_results_hint, send.results, enabled) { onChange(send.copy(results = it)) }
+    SendingSwitch(R.string.teacher_send_diary, null, send.diary, enabled) { onChange(send.copy(diary = it)) }
+    SendingSwitch(R.string.teacher_send_notices, null, send.notices, enabled) { onChange(send.copy(notices = it)) }
+    HorizontalDivider(color = RegisterColors.Rule)
+}
+
+@Composable
+private fun SendingSwitch(title: Int, hint: Int?, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
     HorizontalDivider(color = RegisterColors.Rule)
     Row(Modifier.fillMaxWidth().toggleable(on, enabled, Role.Switch, onChange).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.teacher_can_send), style = MaterialTheme.typography.titleMedium)
-            Hint(stringResource(R.string.teacher_can_send_hint))
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            if (hint != null) Hint(stringResource(hint))
         }
         Switch(on, null, enabled = enabled)
     }
-    HorizontalDivider(color = RegisterColors.Rule)
 }
 
 @Composable

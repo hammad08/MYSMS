@@ -5214,7 +5214,7 @@ paths:
       x-roles:
       - admin
       - teacher
-      x-teacher-scope: 'Teachers: own sections only, with can_send. The same version is never sent twice to a student.'
+      x-teacher-scope: 'Teachers: own sections only, with can_send_diary. The same version is never sent twice to a student.'
       parameters:
       - name: id
         in: path
@@ -5280,6 +5280,8 @@ paths:
       - Messaging
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only with can_send_results, and only for sections they are assigned to.'
       requestBody:
         required: true
         content:
@@ -5326,6 +5328,8 @@ paths:
       description: One message and one PDF per student, even for siblings. Idempotent per school, student, session, term and version.
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only with can_send_results, and only for sections they are assigned to.'
       requestBody:
         required: true
         content:
@@ -5378,6 +5382,8 @@ paths:
       description: Recipient numbers are always masked.
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only with can_send_results, and only for results of the sections they are assigned to; anything else is not found.'
       parameters:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
@@ -5483,6 +5489,8 @@ paths:
       - Messaging
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only with can_send_results, and only for results of the sections they are assigned to; anything else is not found.'
       parameters:
       - name: id
         in: path
@@ -5531,6 +5539,8 @@ paths:
       description: Reuses the same record; counts as an attempt.
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only with can_send_results, and only for results of the sections they are assigned to; anything else is not found.'
       parameters:
       - name: id
         in: path
@@ -5637,6 +5647,8 @@ paths:
       - Messaging
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only with can_send_results, and only for results of the sections they are assigned to; anything else is not found.'
       parameters:
       - name: id
         in: path
@@ -6069,7 +6081,7 @@ paths:
       x-roles:
       - admin
       - teacher
-      x-teacher-scope: 'Teachers: own notices only, with can_send; own sections, whole classes they teach, or their students.'
+      x-teacher-scope: 'Teachers: own notices only, with can_send_notices; own sections, whole classes they teach, or their students.'
       parameters:
       - name: id
         in: path
@@ -6137,7 +6149,7 @@ paths:
       x-roles:
       - admin
       - teacher
-      x-teacher-scope: 'Teachers: own notices only, with can_send; own sections, whole classes they teach, or their students.'
+      x-teacher-scope: 'Teachers: own notices only, with can_send_notices; own sections, whole classes they teach, or their students.'
       parameters:
       - name: id
         in: path
@@ -7329,9 +7341,15 @@ components:
         created_at:
           type: string
           format: date-time
-        can_send:
+        can_send_results:
           type: boolean
-          description: 'Teachers: may send the diary and notices. Always false for admins.'
+          description: 'Teachers: may send results to the parents of their own sections. Always false for admins, who can send anything.'
+        can_send_diary:
+          type: boolean
+          description: 'Teachers: may send the diary of their own sections. Always false for admins.'
+        can_send_notices:
+          type: boolean
+          description: 'Teachers: may send their own notices to their own sections. Always false for admins.'
       additionalProperties: false
       required:
       - id
@@ -7342,7 +7360,9 @@ components:
       - preferred_language
       - is_active
       - created_at
-      - can_send
+      - can_send_results
+      - can_send_diary
+      - can_send_notices
     StaffUserPage:
       type: object
       properties:
@@ -7374,9 +7394,15 @@ components:
           writeOnly: true
           minLength: 10
           maxLength: 72
-        can_send:
+        can_send_results:
           type: boolean
-          description: May send the diary and notices of their own sections. Results stay with the admin.
+          description: May send results to the parents of their own sections, which locks the marks. Unlocking stays with the admin. Off unless set.
+        can_send_diary:
+          type: boolean
+          description: May send the diary of their own sections. Off unless set.
+        can_send_notices:
+          type: boolean
+          description: May send their own notices to their own sections. Off unless set.
       additionalProperties: false
       required:
       - name
@@ -7399,9 +7425,15 @@ components:
           minLength: 10
           maxLength: 72
           description: A new password from the admin, for a teacher who forgot theirs.
-        can_send:
+        can_send_results:
           type: boolean
-          description: May send the diary and notices of their own sections. Results stay with the admin.
+          description: May send results to the parents of their own sections, which locks the marks. Unlocking stays with the admin. Off unless set.
+        can_send_diary:
+          type: boolean
+          description: May send the diary of their own sections. Off unless set.
+        can_send_notices:
+          type: boolean
+          description: May send their own notices to their own sections. Off unless set.
       additionalProperties: false
     AdmissionNumbering:
       type: object
