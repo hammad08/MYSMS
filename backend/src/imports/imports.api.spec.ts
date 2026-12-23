@@ -44,7 +44,7 @@ afterAll(async () => { await t?.close(); });
 it('offers a template with the classes of the school', async () => {
   const r = await request(t.http).get('/api/v1/students/import-template').set('Authorization', await auth(A)).buffer(true).parse((res, cb) => { const d: Buffer[] = []; res.on('data', (c: Buffer) => d.push(c)); res.on('end', () => cb(null, Buffer.concat(d))); });
   expect(r.headers['content-disposition']).toContain('students-template.xlsx');
-  expect(readXlsx(r.body, 'Classes').slice(1).map((x) => [...x.cells.values()].slice(0, 2).map((c) => c.text))).toEqual([['Five', 'A'], ['Five', 'B']]);
+  expect(readXlsx(r.body, 'Classes', 5000).slice(1).map((x) => [...x.cells.values()].slice(0, 2).map((c) => c.text))).toEqual([['Five', 'A'], ['Five', 'B']]);
 });
 
 it('previews without adding anybody, then adds students by the same rules as the form', async () => {
@@ -215,6 +215,15 @@ it('refuses an old preview, another session, other schools, teachers, and files 
 
   const no = await upload(Buffer.from('a,b'));
   expect([no.status, no.body.error.details[0]]).toEqual([422, { field: 'file', code: 'not_xlsx', message: 'This is not an Excel file (.xlsx)' }]);
+  // A CNIC or number in the wrong column is not repeated, because the problems are stored as they are.
+  const misplaced = await preview([child({ Class: '35202-7654321-1' }), child({ Section: '0300 7654321' }), child({ Class: 'y'.repeat(300) }), child({ 'Student Name': 'Zero_x0000_ _xD800_One' })]);
+  expect(misplaced.errors.map((e: any) => [e.row, e.code, e.detail])).toEqual([[2, 'class_not_found', null], [3, 'section_not_found', null], [4, 'class_not_found', `${'y'.repeat(60)}…`]]);
+  expect(JSON.stringify([misplaced, await sql(`SELECT errors FROM import_jobs`)])).not.toContain('7654321');
+  expect((await commit(misplaced)).body).toMatchObject({ created_rows: 1 });
+  expect(await byName('Zero One')).toBeTruthy();
+  const number = await upload(excel([[...child(), '1']], [...ALL, '03007654321']));
+  expect(number.body.error.details).toEqual([{ field: 'O', code: 'unknown_column', message: expect.not.stringContaining('7654321') }]);
+
   const heading = await upload(excel([[...child(), 'Red', '4']], [...ALL, 'Colour', 'Bus']));
   expect([heading.status, heading.body.error.details.map((d: any) => [d.field, d.code])]).toEqual([422, [['Colour', 'unknown_column'], ['Bus', 'unknown_column']]]);
   expect((await upload(Buffer.alloc(5 * 1024 * 1024 + 1))).status).toBe(413);

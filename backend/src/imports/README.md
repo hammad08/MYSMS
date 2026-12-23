@@ -15,6 +15,6 @@ Table `import_jobs` (migration `0015_import_jobs.sql`). Admin only. The app: dow
 - No student can be added by hand while an import is being written (`StudentsService.lockForImport`).
 
 ## Privacy
-Between preview and import the rows are stored encrypted (`rows_enc`), and deleted by the import or, after 24 hours, by the school's next preview. Error texts never repeat a CNIC or phone number. The file itself is not stored.
+Between preview and import the rows are stored encrypted (`rows_enc`), and deleted by the import or, after 24 hours, by the school's next preview. Error texts never repeat a CNIC or phone number, also when it is in the wrong column: a text with 7 or more digits is not repeated. The file itself is not stored.
 
-`xlsx-reader.ts` is our own small reader: it limits how far a file may unpack, and reports an unreadable cell by row instead of refusing the file.
+`xlsx-reader.ts` is our own small reader: it limits how far a file may unpack and how much text and how many rows it takes (reading blocks the server for everybody), and reports an unreadable cell by row instead of refusing the file.

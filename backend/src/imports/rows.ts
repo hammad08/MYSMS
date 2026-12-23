@@ -16,24 +16,33 @@ export interface SectionOption { id: string; name: string; className: string }
 /** `columns`: the ones it is about, when it is about some. */
 const refuse = (code: string, message: string, columns: string[] = []) => ApiError.validation((columns.length ? columns : ['file']).map((field) => ({ field, code, message })), message);
 const list = (xs: string[]) => xs.map((x) => `"${x}"`).join(', ');
-/** Without the invisible marks that come along when text is copied from WhatsApp or a web page, and with single spaces. */
-const clean = (s: string) => s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+/** With single spaces, and without control characters (the database refuses some) or the invisible marks that come along from WhatsApp or a web page. */
+const clean = (s: string) => s.replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]|(?!\s)[\p{Cc}\p{Cs}]/gu, '').replace(/\s+/g, ' ').trim();
+/**
+ * A text from the file as a message may repeat it; null when it may be a CNIC or phone number in the wrong column, because messages are
+ * stored and shown.
+ */
+const repeatable = (s: string) => ((s.match(/\p{Nd}/gu)?.length ?? 0) >= 7 ? null : s.length > 60 ? `${s.slice(0, 60)}…` : s);
+/** 0 -> A, 27 -> AB, as Excel names a column. */
+const letter = (i: number): string => (i > 25 ? letter(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
+/** Rows above the table: schools put their name there. */
+const ABOVE = 10;
+const tooMany = () => refuse('too_many_rows', `The file has more than ${MAX_ROWS} students. Split it into smaller files`);
 /** ۰۱۲ and ٠١٢ -> 012 */
 const latinDigits = (s: string) => s.replace(/[\u06f0-\u06f9\u0660-\u0669]/g, (c) => String(c.charCodeAt(0) & 0xf));
 
 /** The students in the file. Refuses the whole file only when its columns cannot be understood. */
 export function readRows(data: Uint8Array): RawRow[] {
   let rows: XlsxRow[];
-  try { rows = readXlsx(data, SHEET); } catch (e) { throw e instanceof XlsxError ? refuse(e.code, e.message) : e; }
-  // Schools put their name above the table, so the headings may be a few rows down.
+  try { rows = readXlsx(data, SHEET, MAX_ROWS + ABOVE); } catch (e) { throw !(e instanceof XlsxError) ? e : e.code === 'too_many_rows' ? tooMany() : refuse(e.code, e.message); }
   const known = (r: XlsxRow) => new Set([...r.cells.values()].map((c) => fieldOfHeading(c.text)).filter(Boolean)).size;
-  const at = rows.slice(0, 10).findIndex((r) => known(r) >= 3);
+  const at = rows.slice(0, ABOVE).findIndex((r) => known(r) >= 3);
   if (at < 0) throw refuse('no_headings', 'The row with the column names was not found. Use the template and keep its first row');
 
   const columns = new Map<number, Field>(), unknown: string[] = [], twice: string[] = [];
   for (const [i, c] of rows[at].cells) {
     const f = fieldOfHeading(c.text);
-    if (!f) unknown.push(clean(c.text));
+    if (!f) unknown.push(repeatable(clean(c.text)) ?? letter(i));
     else if ([...columns.values()].includes(f)) twice.push(COLUMN[f].title);
     else columns.set(i, f);
   }
@@ -41,7 +50,7 @@ export function readRows(data: Uint8Array): RawRow[] {
   if (missing.length) throw refuse('missing_column', `The file has no column ${list(missing)}`, missing);
   if (twice.length) throw refuse('column_twice', `The file has the column ${list(twice)} more than once`, twice);
   // Not ignored: a mistyped "WhatsApp Permision" would otherwise lose every parent's answer without a word.
-  if (unknown.length) throw refuse('unknown_column', `The column ${list(unknown)} is not known. Remove it, or use the name from the template`, unknown);
+  if (unknown.length) throw refuse('unknown_column', `The column ${list(unknown.slice(0, 5))} is not known. Remove it, or use the name from the template`, unknown.slice(0, 5));
 
   const out: RawRow[] = [];
   for (const r of rows.slice(at + 1)) {
@@ -55,7 +64,7 @@ export function readRows(data: Uint8Array): RawRow[] {
     if (raw.bad || Object.keys(raw.cells).length) out.push(raw);
   }
   if (!out.length) throw refuse('no_rows', 'The file has no students');
-  if (out.length > MAX_ROWS) throw refuse('too_many_rows', `The file has ${out.length} students. At most ${MAX_ROWS} can be added at once; split it into smaller files`);
+  if (out.length > MAX_ROWS) throw tooMany();
   return out;
 }
 
@@ -120,14 +129,14 @@ export function checkRow(raw: RawRow, sections: SectionOption[]): CheckedRow {
     else body[field] = field === 'whatsapp_number' ? latinDigits(text) : text;
   }
 
-  const cls = raw.cells.class, sec = raw.cells.section;
+  const cls = raw.cells.class, sec = raw.cells.section, clsText = cls && repeatable(cls), secText = sec && repeatable(sec);
   if (cls && !failed.has('class')) {
     const inClass = pick(sections, (s) => s.className, cls, classKey), names = new Set(inClass.map((s) => s.className));
-    if (!names.size) fail('class', 'class_not_found', `There is no class "${cls}" with sections in the current session`, cls);
-    else if (names.size > 1) fail('class', 'class_unclear', `"${cls}" can mean ${list([...names])}. Write the full name`, [...names].join(', '));
+    if (!names.size) fail('class', 'class_not_found', `There is no class ${clsText ? `"${clsText}" ` : 'of this name '}with sections in the current session`, clsText);
+    else if (names.size > 1) fail('class', 'class_unclear', `This can mean ${list([...names])}. Write the full name`, [...names].join(', '));
     else if (sec && !failed.has('section')) {
       const found = pick(inClass, (s) => s.name, sec, sectionKey);
-      if (found.length !== 1) fail('section', 'section_not_found', `${[...names][0]} has no section "${sec}"`, sec);
+      if (found.length !== 1) fail('section', 'section_not_found', `${[...names][0]} has no ${secText ? `section "${secText}"` : 'section of this name'}`, secText);
       else body.section_id = found[0].id;
     }
   }

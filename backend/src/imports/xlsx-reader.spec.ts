@@ -7,7 +7,7 @@ import { readXlsx } from './xlsx-reader';
 
 const codeOf = (fn: () => unknown) => { try { fn(); return 'accepted'; } catch (e: any) { return e.details?.[0]?.code ?? e.code; } };
 const sheet = (rows: string) => ({ 'xl/worksheets/sheet1.xml': `<worksheet><sheetData>${rows}</sheetData></worksheet>` });
-const texts = (data: Buffer) => readXlsx(data, 'Students').map((r) => [r.number, ...[...r.cells].map(([c, v]) => `${c}:${v.error ? '!' : ''}${v.text}`)]);
+const texts = (data: Buffer) => readXlsx(data, 'Students', 100).map((r) => [r.number, ...[...r.cells].map(([c, v]) => `${c}:${v.error ? '!' : ''}${v.text}`)]);
 
 describe('reading .xlsx', () => {
   it('reads shared and rich text, dates by their format, booleans, formulas and error cells', () => {
@@ -30,14 +30,26 @@ describe('reading .xlsx', () => {
   });
 
   it('refuses what is not Excel, broken XML, entities, and a small file that unpacks to a huge one', () => {
-    expect(codeOf(() => readXlsx(Buffer.from('hello'), 'S'))).toBe('not_xlsx');
-    expect(codeOf(() => readXlsx(zipSync({ 'word/document.xml': strToU8('<a/>') }), 'S'))).toBe('not_xlsx');
-    expect(codeOf(() => readXlsx(excel([], [], { 'xl/worksheets/sheet1.xml': '<worksheet><row>' }), 'S'))).toBe('not_xlsx');
-    expect(codeOf(() => readXlsx(excel([], [], { 'xl/worksheets/sheet1.xml': '<!DOCTYPE x [<!ENTITY a "aaaa">]><worksheet><sheetData><row><c><v>&a;</v></c></row></sheetData></worksheet>' }), 'S'))).toBe('not_xlsx');
-    const bomb = zipSync({ 'xl/sharedStrings.xml': new Uint8Array(61 * 1024 * 1024) });
+    expect(codeOf(() => readXlsx(Buffer.from('hello'), 'S', 100))).toBe('not_xlsx');
+    expect(codeOf(() => readXlsx(zipSync({ 'word/document.xml': strToU8('<a/>') }), 'S', 100))).toBe('not_xlsx');
+    expect(codeOf(() => readXlsx(excel([], [], { 'xl/worksheets/sheet1.xml': '<worksheet><row>' }), 'S', 100))).toBe('not_xlsx');
+    expect(codeOf(() => readXlsx(excel([], [], { 'xl/worksheets/sheet1.xml': '<!DOCTYPE x [<!ENTITY a "aaaa">]><worksheet><sheetData><row><c><v>&a;</v></c></row></sheetData></worksheet>' }), 'S', 100))).toBe('not_xlsx');
+    const bomb = zipSync({ 'xl/sharedStrings.xml': new Uint8Array(26 * 1024 * 1024) });
     expect(bomb.length).toBeLessThan(200_000);
-    expect(codeOf(() => readXlsx(bomb, 'S'))).toBe('too_large');
+    expect(codeOf(() => readXlsx(bomb, 'S', 100))).toBe('too_large');
   });
+
+  it('is not slowed down by a small file made for that', () => {
+    const start = Date.now(), long = 'x'.repeat(1_000_000), cell = (c: string) => `<c r="${c}" t="s"><v>0</v></c>`;
+    const shared = { 'xl/sharedStrings.xml': `<sst><si><t>${long}</t></si></sst>` };
+    expect(texts(excel([], [], { ...shared, ...sheet(`<row r="1">${cell('A1')}</row>`) }))[0][1]).toBe(`0:${'x'.repeat(600)}`);
+    const everywhere = Array.from({ length: 3000 }, (_v, i) => `<row r="${i + 1}">${NEEDED.map((_h, c) => cell(`${'ABCDEFGH'[c]}${i + 1}`)).join('')}</row>`).join('');
+    expect(codeOf(() => readRows(excel([], [], { ...shared, ...sheet(everywhere) })))).toBe('too_large');
+    expect(texts(excel([], [], { 'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="${'['.repeat(200_000)}"/></numFmts><cellXfs><xf numFmtId="164"/></cellXfs></styleSheet>`, ...sheet('<row><c s="0"><v>5</v></c></row>') }))).toEqual([[1, '0:5']]);
+    expect(codeOf(() => readRows(excel([], [], sheet('<row><c><v>1</v></c></row>'.repeat(500_000)))))).toBe('too_many_rows');
+    expect(codeOf(() => readRows(excel([], [], sheet(`<row ${Array.from({ length: 500_000 }, (_v, i) => `a${i}=""`).join(' ')}/>`))))).toBe('not_xlsx');
+    expect(Date.now() - start).toBeLessThan(30_000); // takes about a second; without the limits, minutes
+  }, 120_000);
 });
 
 describe('the rows of a file', () => {
@@ -63,9 +75,9 @@ describe('the rows of a file', () => {
 
   it('the empty template has every column and no students', () => {
     const data = buildTemplate([{ className: '5 & 6', sectionName: 'A' }]);
-    expect([...readXlsx(data, 'Students')[0].cells.values()].map((c) => headingKey(c.text))).toHaveLength(14);
+    expect([...readXlsx(data, 'Students', 100)[0].cells.values()].map((c) => headingKey(c.text))).toHaveLength(14);
     expect(texts(Buffer.from(data))).toHaveLength(1);
-    expect([...readXlsx(data, 'Classes')[1].cells.values()].map((c) => c.text)).toEqual(['5 & 6', 'A', '5 & 6', 'A']);
+    expect([...readXlsx(data, 'Classes', 100)[1].cells.values()].map((c) => c.text)).toEqual(['5 & 6', 'A', '5 & 6', 'A']);
     expect(codeOf(() => readRows(data))).toBe('no_rows');
   });
 });

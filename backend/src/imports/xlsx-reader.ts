@@ -7,12 +7,21 @@ export interface XlsxCell { text: string; error?: true }
 export interface XlsxRow { number: number; cells: Map<number, XlsxCell> }
 
 export class XlsxError extends Error {
-  constructor(readonly code: 'not_xlsx' | 'too_large', message: string) { super(message); this.name = 'XlsxError'; }
+  constructor(readonly code: 'not_xlsx' | 'too_large' | 'too_many_rows', message: string) { super(message); this.name = 'XlsxError'; }
 }
 
 /** An .xlsx is a zip, and a small zip can unpack to gigabytes. Real files of 3000 students need about 5 MB. */
-const MAX_UNPACKED = 60 * 1024 * 1024;
+const MAX_UNPACKED = 25 * 1024 * 1024;
+/**
+ * Reading happens on the thread that serves everybody, so a small file made to be slow must not get far. One shared text can be used in
+ * every cell: a cell is cut a little after the longest text a student can have (it is then reported as too long), and all cells
+ * together have a limit as well.
+ */
+const MAX_CELL = 600, MAX_TEXT = 5_000_000, MAX_COLUMNS = 200, MAX_ATTRIBUTES = 100;
+/** Excel's own limit. */
+const MAX_FORMAT = 255;
 const WANTED = /^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|styles\.xml|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/i;
+const tooLarge = () => new XlsxError('too_large', 'This Excel file is too large when opened. Copy the students into the template and try again');
 const notXlsx = () => new XlsxError('not_xlsx', 'This is not an Excel file (.xlsx)');
 
 type Files = Map<string, Uint8Array>;
@@ -24,6 +33,9 @@ function parse(xml: string, h: Handlers): void {
   const p = new SaxesParser();
   p.on('error', (e) => { throw e; });
   p.on('opentag', (t) => h.open?.(local(t.name), (name) => (t.attributes as Record<string, string>)[name] ?? Object.entries(t.attributes as Record<string, string>).find(([k]) => k.includes(':') && local(k) === name)?.[1]));
+  let attributes = 0;
+  p.on('opentagstart', () => { attributes = 0; });
+  p.on('attribute', () => { if (++attributes > MAX_ATTRIBUTES) throw notXlsx(); });
   p.on('closetag', (t) => h.close?.(local(t.name)));
   if (h.text) { p.on('text', h.text); p.on('cdata', h.text); }
   p.write(xml).close();
@@ -36,7 +48,7 @@ function unpack(data: Uint8Array): Files {
     filter: (f) => {
       if (!WANTED.test(f.name)) return false;
       total += f.originalSize;
-      if (total > MAX_UNPACKED) throw new XlsxError('too_large', 'This Excel file is too large when opened. Copy the students into the template and try again');
+      if (total > MAX_UNPACKED) throw tooLarge();
       return true;
     },
   });
@@ -62,6 +74,8 @@ function findSheet(files: Files, name: string): { path: string; date1904: boolea
 }
 
 /** Excel writes some characters as _x000D_. */
+/** `text` with `more` added, as far as it fits in a cell. */
+const grow = (text: string, more: string) => (text.length >= MAX_CELL ? text : text + more.slice(0, MAX_CELL - text.length));
 const unescape = (s: string) => s.replace(/_x([0-9A-Fa-f]{4})_/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16)));
 
 function sharedStrings(file: Uint8Array | undefined): string[] {
@@ -71,7 +85,7 @@ function sharedStrings(file: Uint8Array | undefined): string[] {
   parse(strFromU8(file), {
     open: (tag) => { if (tag === 'si') cur = ''; else if (tag === 'rPh') phonetic = true; else if (tag === 't') inText = !phonetic; },
     close: (tag) => { if (tag === 'si') out.push(unescape(cur)); else if (tag === 'rPh') phonetic = false; else if (tag === 't') inText = false; },
-    text: (t) => { if (inText) cur += t; },
+    text: (t) => { if (inText) cur = grow(cur, t); },
   });
   return out;
 }
@@ -87,7 +101,7 @@ function dateStyles(file: Uint8Array | undefined): boolean[] {
   let inCellXfs = false;
   parse(strFromU8(file), {
     open: (tag, a) => {
-      if (tag === 'numFmt') codes.set(Number(a('numFmtId')), a('formatCode') ?? '');
+      if (tag === 'numFmt') codes.set(Number(a('numFmtId')), (a('formatCode') ?? '').slice(0, MAX_FORMAT));
       else if (tag === 'cellXfs') inCellXfs = true;
       else if (tag === 'xf' && inCellXfs) { const id = Number(a('numFmtId') ?? 0); out.push(isDateFormat(id, codes.get(id))); }
     },
@@ -107,9 +121,10 @@ const columnOf = (ref: string) => { let n = 0; for (const c of /^[A-Z]*/.exec(re
 
 /**
  * The rows of the sheet called `sheetName`, or of the first sheet. Formulas give the value Excel last worked out. A cell that
- * cannot be read becomes an error cell, so that it can be reported by row instead of refusing the whole file.
+ * cannot be read becomes an error cell, so that it can be reported by row instead of refusing the whole file. Reading stops when
+ * there are more than `maxRows` rows with something in them.
  */
-export function readXlsx(data: Uint8Array, sheetName: string): XlsxRow[] {
+export function readXlsx(data: Uint8Array, sheetName: string, maxRows: number): XlsxRow[] {
   try {
     const files = unpack(data);
     const { path, date1904 } = findSheet(files, sheetName);
@@ -118,9 +133,9 @@ export function readXlsx(data: Uint8Array, sheetName: string): XlsxRow[] {
     const strings = sharedStrings(files.get('xl/sharedstrings.xml')), isDate = dateStyles(files.get('xl/styles.xml'));
 
     const rows: XlsxRow[] = [];
-    let row: XlsxRow = { number: 0, cells: new Map() }, column = -1, type = 'n', style = 0, value = '', reading = false, phonetic = false;
+    let row: XlsxRow = { number: 0, cells: new Map() }, column = -1, type = 'n', style = 0, value = '', reading = false, phonetic = false, total = 0;
     const finish = () => {
-      if (value === '') return;
+      if (value === '' || column >= MAX_COLUMNS) return;
       let cell: XlsxCell = { text: value };
       if (type === 's') { const s = strings[Number(value)]; cell = s === undefined ? { text: '', error: true } : { text: s }; }
       else if (type === 'inlineStr' || type === 'str') cell = { text: unescape(value) };
@@ -128,6 +143,7 @@ export function readXlsx(data: Uint8Array, sheetName: string): XlsxRow[] {
       else if (type === 'e') cell = { text: value, error: true };
       else if (type === 'd') cell = { text: value.slice(0, 10) };
       else { const n = Number(value); cell = Number.isFinite(n) ? { text: isDate[style] ? dateText(n, date1904) : String(n) } : { text: value, error: true }; }
+      if ((total += cell.text.length) > MAX_TEXT) throw tooLarge();
       if (cell.text.trim() !== '' || cell.error) row.cells.set(column, cell);
     };
     parse(strFromU8(sheet), {
@@ -141,9 +157,9 @@ export function readXlsx(data: Uint8Array, sheetName: string): XlsxRow[] {
         if (tag === 'v' || tag === 't') reading = false;
         else if (tag === 'rPh') phonetic = false;
         else if (tag === 'c') finish();
-        else if (tag === 'row' && row.cells.size) rows.push(row);
+        else if (tag === 'row' && row.cells.size && rows.push(row) > maxRows) throw new XlsxError('too_many_rows', `The file has more than ${maxRows} rows`);
       },
-      text: (t) => { if (reading) value += t; },
+      text: (t) => { if (reading) value = grow(value, t); },
     });
     return rows;
   } catch (e) {
