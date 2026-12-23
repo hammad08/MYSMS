@@ -126,6 +126,10 @@ describe('Save attendance', () => {
     expect((await status('admin')).sections.map((s: any) => s.section_id)).toEqual([A.sectionA]); // section B has no children
     expect((await status('admin', '?date=2026-12-20')).day_off).toBe(true);
     expect((await status('admin', '?date=2031-01-01')).sections).toEqual([]);
+    // Nobody was missing on a day before the first child joined.
+    await sql(`UPDATE enrollments SET created_at = '2026-12-22T05:00:00Z'`);
+    expect((await status('admin', '?date=2026-12-21')).sections).toEqual([]);
+    expect((await status('admin')).sections).toHaveLength(1);
     expect((await as('admin', 'get', '/attendance/status?date=today')).status).toBe(422);
     expect((await as('gate', 'get', '/attendance/status')).status).toBe(403);
   });

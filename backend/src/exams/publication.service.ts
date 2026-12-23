@@ -96,7 +96,7 @@ export class PublicationService {
           send_started_at = CASE WHEN m.status = 'failed' THEN NULL ELSE m.send_started_at END FROM message_batches b
         WHERE b.school_id = m.school_id AND b.id = m.batch_id AND m.kind = 'result' AND (m.status = 'pending' OR (m.status = 'failed' AND m.error_code IS DISTINCT FROM 'DELIVERY_UNKNOWN'))
           AND b.ref->>'section_id' = ${sectionId} AND b.ref->>'term_no' = ${String(termNo)}`;
-      await this.audit.log('results.unpublish', 'result_publication', cur.id, { before: { status: 'published', version: cur.version }, after: { status: 'draft', version: next.version, section_id: sectionId, term_no: termNo, messages_cancelled: withdrawn }, reason: reason.trim() });
+      await this.audit.log('results.unpublish', 'result_publication', cur.id, { before: { status: 'published', version: cur.version }, after: { status: 'draft', version: next.version, section_id: sectionId, section_label: await this.label(db, sectionId), term_no: termNo, messages_cancelled: withdrawn }, reason: reason.trim() });
       return this.view(next, (await this.completeness(db, sectionId, termNo)).missing.length === 0);
     });
   }
@@ -119,6 +119,12 @@ export class PublicationService {
     return out;
   }
 
+  /** For the people who read the activity log. */
+  private async label(db: Tx, sectionId: string) {
+    const s = await db.section.findFirst({ where: { id: sectionId }, select: { name: true, class: { select: { name: true } } } });
+    return s ? `${s.class.name} ${s.name}` : null;
+  }
+
   private async publishIn(db: Tx, a: { sectionId: string; termNo: TermNo; schoolId: string; actor: Actor; source: 'admin' | 'send' }): Promise<PublicationStatusView> {
     if (!a.schoolId) throw new Error('publish needs a school id');
     await this.lockSection(db, a.sectionId);
@@ -138,7 +144,7 @@ export class PublicationService {
       const last = await db.resultPublication.aggregate({ where: { sectionId: a.sectionId, termNo: a.termNo }, _max: { version: true } });
       row = await db.resultPublication.create({ data: { ...data, schoolId: a.schoolId, sectionId: a.sectionId, termNo: a.termNo, version: (last._max.version ?? 0) + 1 } });
     }
-    await this.audit.log('results.publish', 'result_publication', row.id, { after: { section_id: a.sectionId, term_no: a.termNo, version: row.version, scheme_id: schemeId, source: a.source } },
+    await this.audit.log('results.publish', 'result_publication', row.id, { after: { section_id: a.sectionId, section_label: await this.label(db, a.sectionId), term_no: a.termNo, version: row.version, scheme_id: schemeId, source: a.source } },
       { schoolId: a.schoolId, actor: a.actor });
     return this.view(row, true);
   }

@@ -6,6 +6,7 @@
     <string name="import_already_hint">Found by admission number, or by name, date of birth and father\'s CNIC.</string>
     <string name="import_changed">The students in the app have changed since the file was checked, so nobody was added. Choose your file again.</string>
     <string name="import_check_title">Check your file</string>
+    <string name="import_choice_held">This can\'t be changed until the server answers. To change it, choose the file again.</string>
     <string name="import_choose">Choose your file</string>
     <string name="import_done_added">Added</string>
     <string name="import_done_errors">Left out, to fix in Excel</string>

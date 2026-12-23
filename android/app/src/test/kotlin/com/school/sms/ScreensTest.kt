@@ -112,6 +112,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import kotlinx.serialization.json.JsonObject
@@ -168,6 +171,7 @@ import com.school.sms.feature.students.StudentsScreen
 import com.school.sms.feature.students.StudentsState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -918,6 +922,22 @@ class ScreensTest {
     @Test fun enterMarksSmallPhoneUrdu() { show("ur") { MarksScreen(marksState, marksActions()) }; picture("marks-small-ur"); compose.onNodeWithContentDescription(names[4], substring = true).assertIsDisplayed() }
     @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
     @Test fun enterMarksSideways() { show("en") { MarksScreen(marksState, marksActions()) }; picture("marks-sideways-en") }
+    @Config(qualifiers = "w640dp-h360dp-land-xhdpi", fontScale = 1.3f)
+    @Test fun enterMarksSidewaysSmallUrdu() {
+        val log = mutableListOf<Any?>()
+        show("ur") { MarksScreen(marksState, marksActions(log)) }
+        picture("marks-sideways-small-ur")
+        val screen = compose.onRoot().getUnclippedBoundsInRoot()
+        for (key in listOf("0", "9", "3")) compose.onNodeWithText(key).run {
+            val at = getUnclippedBoundsInRoot()
+            assertTrue("$key at $at of $screen", at.bottom <= screen.bottom && at.right <= screen.right)
+            performClick()
+        }
+        assertEquals(listOf<Any?>(0, 9, 3), log)
+        compose.onNodeWithContentDescription(names[4], substring = true).assertIsDisplayed()
+    }
+    @Config(qualifiers = "w640dp-h360dp-land-xhdpi", fontScale = 1.3f)
+    @Test fun enterMarksSidewaysSmall() { show("en") { MarksScreen(marksState, marksActions()) }; picture("marks-sideways-small-en") }
     @Test fun marksLocked() { show("en") { MarksScreen(marksState.copy(locked = true, current = null, typed = null), marksActions()) }; picture("marks-locked-en") }
 
     @Test fun marksWithoutInternet() {
@@ -996,6 +1016,17 @@ class ScreensTest {
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
     @Test fun oneResultSmallPhone() { show("en") { StudentResultScreen(three(), 3, true, {}, {}, {}) }; picture("result-small-en") }
 
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun oneResultSmallPhoneUrdu() {
+        show("ur") { StudentResultScreen(three(), 3, false, {}, {}, {}) }
+        val name = compose.onAllNodesWithText("Mathematics", substring = true).onFirst()
+        name.performScrollTo()
+        compose.onNodeWithText("%", useUnmergedTree = true).performScrollTo()
+        compose.onNodeWithText("%", useUnmergedTree = true).assertIsDisplayed()
+        name.assertIsDisplayed() // the numbers move beside it
+        picture("result-small-ur")
+    }
+
     private val maxMarks = MaxMarks("Class 5", exams.mapIndexed { i, (id, n) -> ClassSubject(id, "5", "s$i", n, i) }, exams.flatMap { (id, _) -> listOf(Cell(id, 1) to "50", Cell(id, 2) to "50") }.toMap())
     @Test fun maximumMarks() {
         val saved = tapped { log -> MaxMarksScreen(PageState(maxMarks), null, log::add, {}, {}) }
@@ -1013,6 +1044,22 @@ class ScreensTest {
         picture("grading-en")
         compose.onNodeWithText("Change the grade limits").performScrollTo().performClick()
         assertEquals(listOf<Any?>("limits"), saved)
+    }
+    @Test fun anotherPassMarkAsksBeforeItReplacesOwnLimits() {
+        val own = grading.copy(data = grading.data!!.run { copy(scheme = scheme.copy(bands = bands.map { if (it.grade == "A") it.copy(minPct = "75.50") else it })) })
+        val saved = tapped { log -> GradingScreen(own, log::add, {}, {}, {}) }
+        compose.onNodeWithText("33%", substring = true).performClick()
+        compose.onNodeWithText("Save pass mark").performClick()
+        screen("grading-replace-en")
+        assertEquals(0, saved.size)
+        tap("Use the standard limits")
+        assertEquals(listOf<Any?>(33), saved)
+    }
+    @Test fun aGradeAboveAHundredSaysSo() {
+        show("en") { GradeLimitsScreen(grading, {}, {}, {}) }
+        compose.onAllNodes(hasSetTextAction())[0].performTextReplacement("101")
+        compose.onNodeWithText("Save grade limits").performClick()
+        compose.onNodeWithText("No grade can start above 100.").assertIsDisplayed()
     }
     @Test fun passMarkUrdu() { show("ur") { GradingScreen(grading, {}, {}, {}, {}) }; picture("grading-ur") }
     @Test fun gradeLimits() { show("ur") { GradeLimitsScreen(grading, {}, {}, {}) }; picture("grade-limits-ur") }

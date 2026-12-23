@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 667 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 668 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -20,6 +20,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | SN1 | Send results (`backend/src/messages/results/`): preview, one message and PDF per child, status, and after a correction only the changed children are sent again. Tested with 30 children against a fake Meta server, not the real one. |
 | SN3 | Diary and notices (`backend/src/diary/`, `backend/src/notices/`, migration 0013): versions, subject teachers' own lines, sending by admins and teachers with `can_send`, notices in two languages, once per phone number, history. Tested against a fake Meta server. |
 | QA1 | Access tests (`backend/test/security/`): every route called by the wrong school, teacher, gate phone and platform owner |
+| QA2 | Security review of the server (`docs/security/second-review.md`): findings, fixes and what stays open. No high finding is open. |
 | QA3 | End-to-end test (`backend/test/e2e/`): one school from setup to 30 results, STOP reply and retry, against a fake Meta server |
 | AN1 | Android API client (`android/core/network/`), generated from the contract, and `npm run demo`: the real API with a made-up school, used in place of a mock server |
 | AN2 | Android foundation: sign-in, encrypted storage, roles, Urdu, theme, and the attendance queue that uploads when the internet returns. Checked on an emulator (Android 17). From AN3 also the home screen |
@@ -27,10 +28,10 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN4 | Students on Android: list, search, add, edit, the parent's number and permission, remove, the QR card on screen and printing cards. Checked on an emulator, printing only up to the saved PDF, not on a real printer. A half-filled form is lost if Android closes the app; keeping it would mean storing the CNIC on the phone. |
 | AN5 | Attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries, children marked twice, and the day, month and student reports, which can be saved as an Excel table (CSV). Changing an entry the school already has needs internet and a reason. Checked on an emulator with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. |
 | AN6 | Exams on Android: terms and how far each subject is, maximum marks, pass mark and grade limits, entering marks with the app's own number keys (saved one by one, needs internet), class results with lock and unlock, one student's result for each term and the PDFs. Checked with pictures, against the demo server and partly on an emulator. The Urdu wording is new and needs the owner's check. |
+| AN8 | Daily diary on Android: writing, editing and sending the diary of a class. Checked with pictures and against the demo server; not yet on an emulator. |
 
 ## In review
 - AN7 sending on Android: reports (also from the class results) and notices, with a check before sending, the reasons for leaving someone out, and a status for each student with what to do about it. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check.
-- QA2 security review of the current server: `docs/security/second-review.md` has the findings, the fixes and what stays open. No high finding is open.
 - QA4 deployment guide (`docs/deploy/README.md`): written, nothing in it has been run.
 
 ## Ready to start (all dependencies done)

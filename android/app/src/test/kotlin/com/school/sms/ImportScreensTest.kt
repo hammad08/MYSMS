@@ -139,6 +139,16 @@ class ImportScreensTest {
         picture("import-adding-en")
     }
 
+    @Test fun choiceIsHeldAfterALostAnswer() {
+        import("en", ImportState(preview = preview, note = Note(StudentsR.string.import_no_answer), unanswered = true))
+        compose.onNodeWithText("Skip them").assertIsNotEnabled()
+        compose.onNodeWithText("Update them").assertIsNotEnabled()
+        compose.onNodeWithText("This can't be changed until the server answers. To change it, choose the file again.").assertIsDisplayed()
+        tap("Add 392 students")
+        assertEquals(listOf<Any?>("add"), log)
+        picture("import-unanswered-en")
+    }
+
     @Test fun done() {
         import("en", ImportState(preview = preview, done = job))
         picture("import-done-en")

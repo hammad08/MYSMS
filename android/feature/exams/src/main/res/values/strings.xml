@@ -122,4 +122,8 @@
         <item quantity="one">The other mark you entered is saved.</item>
         <item quantity="other">The other %1$d marks you entered are saved.</item>
     </plurals>
+    <string name="grade_limits_above">No grade can start above 100.</string>
+    <string name="grade_replace_title">Replace your own grade limits?</string>
+    <string name="grade_replace_text">Your school’s own limits belong to the pass mark of %1$d%%. With another pass mark the standard limits take their place, and yours are not kept.</string>
+    <string name="grade_replace_do">Use the standard limits</string>
 </resources>
