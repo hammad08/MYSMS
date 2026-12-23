@@ -202,7 +202,11 @@ class ReportsViewModel @Inject constructor(
                 }
                 fetch()
             }
-            _state.update { it.copy(loading = false, failure = (r as? ApiResult.Failure)?.let { f -> text(f.error) }) }
+            // A report that is on the screen stays there when it cannot be fetched again.
+            _state.update {
+                val shown = it.day != null || it.month != null || it.student != null
+                it.copy(loading = false, failure = (r as? ApiResult.Failure)?.let { f -> text(f.error) }.takeUnless { shown })
+            }
         }
     }
 

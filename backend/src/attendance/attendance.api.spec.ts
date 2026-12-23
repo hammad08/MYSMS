@@ -22,6 +22,7 @@ const daily = async (date = '2026-12-22', section = A.sectionA) => (await as('ad
 beforeAll(async () => {
   env = await startEnv(PORT); A = env.A;
   fx = await seedExam(env.t.db, A, 5); fxB = await seedExam(env.t.db, env.B, 1);
+  await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
   env.t.app.get(AttendanceService).now = () => new Date(NOW);
 });
 afterAll(() => env?.close());
@@ -136,7 +137,10 @@ describe('Save attendance', () => {
     const rev = (await as('teacher', 'get', `/attendance/review?sectionId=${A.sectionA}&date=2026-12-22`)).body;
     expect(rev.saved).toBe(true); expect(rev.unscanned.map((u: any) => u.proposed_status)).toEqual(['absent', 'absent', 'absent', null]);
     expect((await as('teacher', 'post', '/attendance/review/confirm', { section_id: A.sectionA, date: '2026-12-22', decisions: [] })).body).toEqual({ saved: 3, duplicates: [], unmarked: 1 });
-    expect((await daily()).counts).toEqual({ present: 1, absent: 3, late: 0, leave: 0, unmarked: 1 });
+    // The child who joined on the 23rd is not missing on the 22nd.
+    expect((await daily()).counts).toEqual({ present: 1, absent: 3, late: 0, leave: 0, unmarked: 0 });
+    await sql(`UPDATE enrollments SET created_at = '2026-11-01T05:00:00Z'`);
+    expect((await daily()).counts.unmarked).toBe(1);
   });
 
   it('manual save keeps earlier entries and reports a different status as a conflict', async () => {
@@ -257,6 +261,6 @@ describe('reports', () => {
     expect((await as('admin', 'get', `/attendance/student/${fxB.students[0].studentId}`)).status).toBe(404);
     expect((await as('admin', 'get', `/attendance/daily?sectionId=${env.B.sectionA}&date=2026-12-22`)).status).toBe(404);
     expect((await as('gate', 'get', `/attendance/daily?sectionId=${A.sectionA}&date=2026-12-22`)).status).toBe(403);
-    expect((await as('admin', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-13`)).status).toBe(422);
+    expect((await as('teacher', 'get', `/attendance/monthly?sectionId=${A.sectionA}&month=2026-13`)).status).toBe(422);
   });
 });

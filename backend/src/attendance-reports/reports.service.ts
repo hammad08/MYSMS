@@ -45,7 +45,7 @@ export class AttendanceReportsService {
       const marked = new Set((taken ? all : []).map((r) => r.enrollmentId)); // a child who was in another section that day is not "unmarked" here
       const rolls = await this.rolls(db, rows, sec.students);
       rows.sort((a, b) => (rolls.get(a.enrollmentId)?.roll ?? Infinity) - (rolls.get(b.enrollmentId)?.roll ?? Infinity) || (rolls.get(a.enrollmentId)?.name ?? '').localeCompare(rolls.get(b.enrollmentId)?.name ?? ''));
-      const views = await entryViews(db, rows), unmarked = sec.students.filter((s) => !marked.has(s.enrollmentId));
+      const views = await entryViews(db, rows), unmarked = sec.students.filter((s) => !marked.has(s.enrollmentId) && schoolDate(s.enrolledAt) <= date); // who joined later was not missing
       return {
         rolls, unmarked,
         report: { section_id: sectionId, date, taken, counts: { ...countOf(rows), unmarked: unmarked.length }, entries: rows.map((r) => views.get(r.id)!) },
@@ -94,7 +94,7 @@ export class AttendanceReportsService {
 
   async monthlyCsv(sectionId: string, month: string) {
     const { report: r, admissionNos } = await this.loadMonthly(sectionId, month);
-    return toCsv(['Roll no', 'Admission no', 'Name', 'Month', 'Days taken', 'Present', 'Absent', 'Late', 'Leave', 'Not marked', 'Attendance %', ...r.dates],
+    return toCsv(['Roll no', 'Admission no', 'Name', 'Month', 'Days taken', 'Present', 'Absent', 'Late', 'Leave', 'Not marked', 'Attendance %', ...r.dates.map((d) => String(Number(d.slice(8))))], // the day alone: Excel shows a whole date as ##### in a narrow column
       r.rows.map((s) => [s.roll_no, admissionNos.get(s.student_id), s.name, month, r.days_taken, s.present, s.absent, s.late, s.leave, s.unmarked, s.percentage, ...s.marks.map((m) => (m ? LABEL[m] : ''))]));
   }
 

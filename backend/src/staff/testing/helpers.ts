@@ -40,7 +40,7 @@ export interface Env { t: TestApp; A: SeededSchool; B: SeededSchool; close(): Pr
 /** App on PGlite with two seeded schools (Alpha, Beta), each with an admin, a teacher assigned to section A, a class, two sections and a subject. */
 export async function startEnv(port: number, controllers: any[] = []): Promise<Env> {
   const db = await createDb();
-  const t = await createApiTestApp(port, { db, controllers });
+  const t = await createApiTestApp(port, { db, controllers, env: { THROTTLE_DEFAULT_LIMIT: '100000' } });
   // seedSchool does not set can_send or school_settings; the API creates settings on first read.
   const A = await seedSchool(t.db, 'Alpha'); const B = await seedSchool(t.db, 'Beta');
   for (const s of [A, B]) await t.db.admin.query(`INSERT INTO school_settings(school_id) VALUES ($1) ON CONFLICT DO NOTHING`, [s.schoolId]);

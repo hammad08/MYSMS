@@ -115,6 +115,16 @@ class ReportsTest {
         assertEquals(UiR.string.ui_offline, state.failure)
     }
 
+    @Test fun `a report on the screen stays when the internet goes`() {
+        assertEquals("$today", model.state.value.day?.date)
+        coEvery { attendance.getAttendanceStatus(any()) } throws IOException()
+        model.refresh() // as after coming back from Android's save page
+        assertNull(state.failure)
+        assertEquals("$today", state.day?.date)
+        model.date(today.minusDays(1)) // another day is not there yet, and it says why
+        assertEquals(UiR.string.ui_offline, state.failure)
+    }
+
     @Test fun `left open overnight, today moves on`() {
         assertEquals(today, state.date)
         every { SchoolTime.today(any()) } returns today.plusDays(1)
