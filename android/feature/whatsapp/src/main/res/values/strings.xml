@@ -1,0 +1,186 @@
+<resources>
+    <string name="wa_account">The school’s WhatsApp account has a problem</string>
+    <string name="wa_admin_sends">The admin checks it and sends it</string>
+    <string name="wa_again_text">WhatsApp did not say whether the first message arrived. The parent may get it twice.</string>
+    <string name="wa_again_title">Send again to the parent of %1$s?</string>
+    <string name="wa_again_yes">Send again</string>
+    <string name="wa_all_english">All in English.</string>
+    <string name="wa_all_parents">All parents</string>
+    <string name="wa_all_urdu">All in Urdu.</string>
+    <string name="wa_cancelled">Stopped before it was sent</string>
+    <string name="wa_changed_since">Changed since the last report</string>
+    <string name="wa_check">Check before sending</string>
+    <string name="wa_check_it">Check</string>
+    <string name="wa_choose">Choose</string>
+    <string name="wa_choose_both">Choose a class and a term to see who gets a report.</string>
+    <string name="wa_choose_class">Choose a class</string>
+    <string name="wa_choose_session">Choose a session</string>
+    <string name="wa_choose_student">Choose a student</string>
+    <string name="wa_choose_term">Choose a term</string>
+    <string name="wa_choose_who">Choose who gets this notice.</string>
+    <string name="wa_class">Class</string>
+    <string name="wa_class_incomplete">Reports can be sent when every student of this class has marks, or ABS, in every subject.</string>
+    <string name="wa_class_incomplete_all">Term 3 adds up all three terms. Reports can be sent when every student has marks, or ABS, in every subject of Terms 1, 2 and 3.</string>
+    <string name="wa_clear_all">Clear all</string>
+    <string name="wa_continues">Sending continues if you leave this screen.</string>
+    <string name="wa_count_failed">%1$d failed</string>
+    <string name="wa_count_not_sent">%1$d not sent</string>
+    <string name="wa_count_sent">%1$d sent</string>
+    <string name="wa_count_waiting">%1$d waiting</string>
+    <string name="wa_delivered">Delivered</string>
+    <string name="wa_diary_done">Diary sent</string>
+    <string name="wa_edit">Edit</string>
+    <string name="wa_edit_notice">Edit this notice</string>
+    <string name="wa_english">English</string>
+    <string name="wa_everyone_else">Everyone else</string>
+    <string name="wa_fail">Fail, %1$s</string>
+    <string name="wa_failed">Failed</string>
+    <string name="wa_file_gone">The PDF is no longer there</string>
+    <string name="wa_fix_add_number">Add number</string>
+    <string name="wa_fix_anew">Send again</string>
+    <string name="wa_fix_change_number">Change number</string>
+    <string name="wa_fix_consent">Update</string>
+    <string name="wa_fix_marks">Enter marks</string>
+    <string name="wa_fix_retry">Try again</string>
+    <string name="wa_from_teachers">Written by teachers</string>
+    <string name="wa_home">Back to home</string>
+    <string name="wa_in_english">Notice in English</string>
+    <string name="wa_in_languages">%1$d in Urdu and %2$d in English.</string>
+    <string name="wa_in_urdu">Notice in Urdu</string>
+    <string name="wa_loading">One moment…</string>
+    <string name="wa_lock">%1$s marks of %2$s will lock</string>
+    <string name="wa_lock_all">The marks of all three terms of %1$s will lock</string>
+    <string name="wa_lock_text">An admin can unlock them later to correct a mark.</string>
+    <string name="wa_long">This notice is long, so parents get it as a PDF.</string>
+    <string name="wa_marks_missing">Marks are missing</string>
+    <string name="wa_maybe_arrived">May have arrived. Ask the parent first</string>
+    <string name="wa_more">Show more</string>
+    <string name="wa_next_who">Next: choose who gets it</string>
+    <string name="wa_no_answer">There was no clear answer, so it may have been sent. Look at the list before you send again.</string>
+    <string name="wa_no_classes">There are no classes in this session.</string>
+    <string name="wa_no_connection">WhatsApp could not be reached after several tries</string>
+    <string name="wa_no_notices">No notices yet.</string>
+    <string name="wa_no_number">No WhatsApp number</string>
+    <string name="wa_no_students">There are no students here.</string>
+    <string name="wa_nobody">Nobody gets a message</string>
+    <string name="wa_not_agreed">Parent has not agreed</string>
+    <string name="wa_not_approved">WhatsApp has not approved this kind of message</string>
+    <string name="wa_not_delivered">WhatsApp did not deliver it</string>
+    <string name="wa_not_on_whatsapp">Not on WhatsApp</string>
+    <string name="wa_not_sent">Not sent</string>
+    <string name="wa_notice_changed">The list changed, so nothing was sent. Check it and send again.</string>
+    <string name="wa_notice_done">Notice sent</string>
+    <string name="wa_notice_was_sent">This notice has been sent, so it cannot be changed. Write a new one.</string>
+    <string name="wa_notices">Notices</string>
+    <string name="wa_notices_detail">Written and sent</string>
+    <string name="wa_number_changed">The number was changed</string>
+    <string name="wa_on_whatsapp">Sent on WhatsApp</string>
+    <string name="wa_one_class">One class</string>
+    <string name="wa_one_language">If you fill in only one language, every parent gets that one.</string>
+    <string name="wa_one_section">One section</string>
+    <string name="wa_one_student">One student</string>
+    <string name="wa_only_own">Each parent gets only their own child’s report.</string>
+    <string name="wa_pair">%1$s, %2$s</string>
+    <string name="wa_parent_gets">What the parent of %1$s will get</string>
+    <string name="wa_parents_will_get">What parents will get</string>
+    <string name="wa_read">Read</string>
+    <string name="wa_ready">Ready to send</string>
+    <string name="wa_reason_already">already have this report</string>
+    <string name="wa_reason_count">%1$d: %2$s</string>
+    <string name="wa_reason_off">not ticked</string>
+    <string name="wa_replaced">A newer one was sent instead</string>
+    <string name="wa_reports">Send reports</string>
+    <string name="wa_reports_done">Reports sent</string>
+    <string name="wa_results_changed">The results or the class changed, so nothing was sent. Check the list and send again.</string>
+    <string name="wa_retry_all">Try all again</string>
+    <string name="wa_retry_refused">This message cannot be sent again. Check that the parent has agreed, or send it from the start.</string>
+    <string name="wa_save_admin">Save for the admin</string>
+    <string name="wa_save_later">Save for later</string>
+    <string name="wa_section">Class and section</string>
+    <string name="wa_select_all">Select all</string>
+    <string name="wa_selected">%1$d of %2$d selected</string>
+    <string name="wa_send">Send</string>
+    <string name="wa_send_notice">Send notice</string>
+    <string name="wa_send_text">This cannot be taken back once it is sent.</string>
+    <string name="wa_send_to_others">Send this notice to others</string>
+    <string name="wa_sending_diary">Sending the diary</string>
+    <string name="wa_sending_notice">Sending the notice</string>
+    <string name="wa_sending_reports">Sending reports</string>
+    <string name="wa_sent">Sent</string>
+    <string name="wa_sent_of">%1$d of %2$d sent</string>
+    <string name="wa_session">Session</string>
+    <string name="wa_step_1">Step 1 of 2: choose students</string>
+    <string name="wa_step_2">Step 2 of 2: %1$s, %2$s</string>
+    <string name="wa_stopped">The parent replied STOP</string>
+    <string name="wa_student">Student</string>
+    <string name="wa_term">Term</string>
+    <string name="wa_term_n">Term %1$d</string>
+    <string name="wa_title">Title</string>
+    <string name="wa_urdu">Urdu</string>
+    <string name="wa_waiting">Waiting</string>
+    <string name="wa_who">Who gets it?</string>
+    <string name="wa_with_admin">With the admin</string>
+    <string name="wa_withdrawn">The marks were unlocked before it was sent</string>
+    <string name="wa_write">Write a notice</string>
+    <string name="wa_wrong_number">The WhatsApp number is wrong</string>
+    <plurals name="wa_already_notice">
+        <item quantity="one">%1$d parent already has this notice.</item>
+        <item quantity="other">%1$d parents already have this notice.</item>
+    </plurals>
+    <plurals name="wa_already_report">
+        <item quantity="one">%1$d already has this report</item>
+        <item quantity="other">%1$d already have this report</item>
+    </plurals>
+    <plurals name="wa_cannot_yet">
+        <item quantity="one">%1$d cannot be sent yet</item>
+        <item quantity="other">%1$d cannot be sent yet</item>
+    </plurals>
+    <plurals name="wa_had_it">
+        <item quantity="one">%1$d parent already had this message.</item>
+        <item quantity="other">%1$d parents already had this message.</item>
+    </plurals>
+    <plurals name="wa_left_out">
+        <item quantity="one">%1$d gets no message</item>
+        <item quantity="other">%1$d get no message</item>
+    </plurals>
+    <plurals name="wa_need_help">
+        <item quantity="one">%1$d needs your help</item>
+        <item quantity="other">%1$d need your help</item>
+    </plurals>
+    <plurals name="wa_next_check">
+        <item quantity="one">Next: check %1$d message</item>
+        <item quantity="other">Next: check %1$d messages</item>
+    </plurals>
+    <plurals name="wa_not_sent_to">
+        <item quantity="one">%1$d was not sent</item>
+        <item quantity="other">%1$d were not sent</item>
+    </plurals>
+    <plurals name="wa_on_the_way">
+        <item quantity="one">%1$d message is on its way</item>
+        <item quantity="other">%1$d messages are on their way</item>
+    </plurals>
+    <plurals name="wa_parents_get">
+        <item quantity="one">%1$d parent gets a message</item>
+        <item quantity="other">%1$d parents get a message</item>
+    </plurals>
+    <plurals name="wa_same_family">
+        <item quantity="one">%1$d student shares a number with a brother or sister. That number gets it once.</item>
+        <item quantity="other">%1$d students share a number with a brother or sister. Each number gets it once.</item>
+    </plurals>
+    <plurals name="wa_send_reports">
+        <item quantity="one">Send %1$d report</item>
+        <item quantity="other">Send %1$d reports</item>
+    </plurals>
+    <plurals name="wa_send_title">
+        <item quantity="one">Send to %1$d parent?</item>
+        <item quantity="other">Send to %1$d parents?</item>
+    </plurals>
+    <plurals name="wa_send_to">
+        <item quantity="one">Send to %1$d parent</item>
+        <item quantity="other">Send to %1$d parents</item>
+    </plurals>
+    <plurals name="wa_send_yes">
+        <item quantity="one">Yes, send to %1$d parent</item>
+        <item quantity="other">Yes, send to %1$d parents</item>
+    </plurals>
+</resources>

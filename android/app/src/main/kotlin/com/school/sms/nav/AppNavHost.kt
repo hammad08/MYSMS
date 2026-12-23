@@ -39,6 +39,7 @@ import com.school.sms.feature.scanner.CameraScanner
 import com.school.sms.feature.settings.SettingsRoute
 import com.school.sms.feature.students.STUDENT_ID
 import com.school.sms.feature.students.StudentsRoute
+import com.school.sms.feature.whatsapp.WhatsappRoute
 import com.school.sms.core.network.api.Role as ApiRole
 
 /** The role the screens are guarded for. The platform owner has no screens here and never gets past sign-in. */
@@ -134,7 +135,8 @@ fun AppNavHost(
                             val back = { navController.popBackStack(route.pattern, inclusive = true); Unit }
                             val shown = currentMe?.let {
                                 SettingsRoute(route, it, navController::navigate, back, onSignOut, onLanguage) ||
-                                    StudentsRoute(route, entry.arguments?.getString(STUDENT_ID), it, navController::navigate, { navController.popBackStack(Route.StudentList.pattern, inclusive = false) }, back)
+                                    StudentsRoute(route, entry.arguments?.getString(STUDENT_ID), it, navController::navigate, { navController.popBackStack(Route.StudentList.pattern, inclusive = false) }, back) ||
+                                    WhatsappRoute(route, it, navController::navigate, { next -> navController.popBackStack(Route.Home.pattern, inclusive = false); next?.let(navController::navigate) }, back)
                             } == true
                             if (!shown) PlaceholderScreen(route = route, onBack = onBack)
                         }

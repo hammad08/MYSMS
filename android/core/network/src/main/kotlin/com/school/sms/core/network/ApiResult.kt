@@ -1,10 +1,12 @@
 package com.school.sms.core.network
 
-import com.school.sms.core.network.api.ErrorBody
 import com.school.sms.core.network.api.ErrorCode
 import com.school.sms.core.network.api.FieldError
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.decodeFromJsonElement
 import retrofit2.HttpException
 import java.io.IOException
 
@@ -36,9 +38,16 @@ suspend fun <T> apiCall(call: suspend () -> T): ApiResult<T> = try {
     ApiResult.Failure(ApiFailure.Unexpected)
 }
 
+/** ErrorBody of the contract, but with details of any shape: a refused send lists the missing marks there, not fields. */
+@Serializable
+private data class Refusal(val error: Error) {
+    @Serializable
+    data class Error(val code: ErrorCode, val message: String, val details: List<JsonElement> = emptyList())
+}
+
 private fun refusal(e: HttpException): ApiFailure = try {
-    val error = ApiJson.decodeFromString<ErrorBody>(e.response()?.errorBody()?.string().orEmpty()).error
-    ApiFailure.Refused(e.code(), error.code, error.message, error.details.orEmpty())
+    val error = ApiJson.decodeFromString<Refusal>(e.response()?.errorBody()?.string().orEmpty()).error
+    ApiFailure.Refused(e.code(), error.code, error.message, error.details.mapNotNull { runCatching { ApiJson.decodeFromJsonElement<FieldError>(it) }.getOrNull() })
 } catch (_: IllegalArgumentException) { // not our JSON, for example a page from a proxy
     ApiFailure.Unexpected
 } catch (_: IOException) {

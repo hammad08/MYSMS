@@ -1,0 +1,243 @@
+package com.school.sms.feature.whatsapp
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.school.sms.core.network.ApiResult
+import com.school.sms.core.network.Clearable
+import com.school.sms.core.network.SessionState
+import com.school.sms.core.network.SessionStore
+import com.school.sms.core.network.all
+import com.school.sms.core.network.api.Audience
+import com.school.sms.core.network.api.AudienceType
+import com.school.sms.core.network.api.ClassesApi
+import com.school.sms.core.network.api.Language
+import com.school.sms.core.network.api.Me
+import com.school.sms.core.network.api.Message
+import com.school.sms.core.network.api.MessageBatchSummary
+import com.school.sms.core.network.api.MessageKind
+import com.school.sms.core.network.api.MessagingApi
+import com.school.sms.core.network.api.Notice
+import com.school.sms.core.network.api.NoticePatch
+import com.school.sms.core.network.api.NoticePreview
+import com.school.sms.core.network.api.NoticePreviewRequest
+import com.school.sms.core.network.api.NoticeRecipientDisposition
+import com.school.sms.core.network.api.NoticeSendRequest
+import com.school.sms.core.network.api.NoticeStatus
+import com.school.sms.core.network.api.NoticeTranslation
+import com.school.sms.core.network.api.NoticeWrite
+import com.school.sms.core.network.api.NoticesApi
+import com.school.sms.core.network.api.Role
+import com.school.sms.core.network.api.SchoolClass
+import com.school.sms.core.network.api.Section
+import com.school.sms.core.network.api.SectionsApi
+import com.school.sms.core.network.api.SendAccepted
+import com.school.sms.core.network.api.SessionsApi
+import com.school.sms.core.network.api.StudentSummary
+import com.school.sms.core.network.api.StudentsApi
+import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.currentClasses
+import com.school.sms.core.ui.page.PageViewModel
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+const val NOTICE_ID = "noticeId"
+const val NEW_NOTICE = "new"
+
+/** An admin, or a teacher whom an admin allowed to send. */
+internal val Me.maySendNotices get() = role == Role.ADMIN || "notices.send_scoped" in permissions
+
+private val SessionStore.me get() = (state.value as? SessionState.SignedIn)?.me
+
+/** [batches], every send with how it is doing, is for admins only; a teacher sees in [sent] which of their notices went out. */
+data class NoticeList(val drafts: List<Notice>, val fromOthers: List<Notice> = emptyList(), val batches: List<MessageBatchSummary> = emptyList(), val more: Boolean = false, val sent: List<Notice> = emptyList())
+
+@HiltViewModel
+class NoticesViewModel @Inject constructor(private val api: NoticesApi, private val messages: MessagingApi, private val session: SessionStore) : PageViewModel<NoticeList>() {
+    private var pages = 1
+
+    override suspend fun fetch(): NoticeList = coroutineScope {
+        val me = session.me
+        val drafts = async { list(NoticeStatus.DRAFT) }
+        if (me?.role == Role.ADMIN) {
+            val shown = (1..pages).map { messages.listMessageBatches(it, SHOWN, MessageKind.NOTICE) }
+            val (own, others) = drafts.await().partition { it.createdBy == me.id }
+            NoticeList(own, others, shown.flatMap { it.data }.distinctBy { it.id }, shown.last().pagination.totalPages > pages)
+        } else {
+            NoticeList(drafts.await(), sent = list(NoticeStatus.SENT))
+        }
+    }
+
+    private suspend fun list(status: NoticeStatus) = all({ api.listNotices(it, 200, status) }, { it.data }, { it.pagination })
+
+    fun more() {
+        pages++
+        refresh()
+    }
+
+    private companion object { const val SHOWN = 30 }
+}
+
+/** What is typed: one title, and the text in one or both languages. */
+data class NoticeForm(val title: String = "", val english: String = "", val urdu: String = "") {
+    val complete get() = title.isNotBlank() && (english.isNotBlank() || urdu.isNotBlank())
+    val long get() = maxOf(MessageTexts.singleLine(english).length, MessageTexts.singleLine(urdu).length) > MessageTexts.LONGEST_TEXT
+}
+
+internal fun formOf(n: Notice): NoticeForm {
+    val other = n.translation?.body.orEmpty()
+    return if (n.language == Language.UR) NoticeForm(n.title, other, n.body) else NoticeForm(n.title, n.body, other)
+}
+
+/** English is the notice and Urdu its translation, unless there is only Urdu. */
+private val NoticeForm.language get() = if (english.isBlank()) Language.UR else Language.EN
+private val NoticeForm.body get() = (if (language == Language.UR) urdu else english).trim()
+private val NoticeForm.translation get() = if (language == Language.EN && urdu.isNotBlank()) NoticeTranslation(body = urdu.trim()) else null
+
+internal fun NoticeForm.toWrite() = NoticeWrite(title.trim(), body, language, translation?.let { Clearable(it) })
+
+/** The server alone decides from the length whether it goes as a PDF; false lets a notice that was shortened go as text again. */
+internal fun NoticeForm.toPatch() = NoticePatch(title.trim(), body, language, Clearable(translation), asPdf = false)
+
+/** [notice] is null while nothing is saved yet. */
+data class Draft(val notice: Notice?)
+
+@HiltViewModel
+class WriteNoticeViewModel @Inject constructor(private val saved: SavedStateHandle, private val api: NoticesApi) : PageViewModel<Draft>() {
+    private val id get() = saved.get<String>(NOTICE_ID)?.takeIf { it != NEW_NOTICE }
+
+    override suspend fun fetch() = Draft(id?.let { api.getNotice(it) })
+
+    /** Saves only what changed; [then] gets the id of the notice. Once saved, a second save changes the same notice. */
+    fun save(form: NoticeForm, then: (String) -> Unit) {
+        val old = state.value.data?.notice
+        if (old != null && formOf(old) == form) return then(old.id)
+        change(conflict = R.string.wa_notice_was_sent, then = { then(id!!) }) {
+            val known = id
+            val notice = if (known == null) api.createNotice(form.toWrite()) else api.updateNotice(known, form.toPatch())
+            saved[NOTICE_ID] = notice.id
+        }
+    }
+}
+
+/** [preview] always belongs to the chosen audience; null until that is complete and the server has answered. */
+data class SendNoticeState(
+    val notice: Notice? = null,
+    val classes: List<Pair<SchoolClass, List<Section>>> = emptyList(),
+    val kind: AudienceType? = null,
+    val schoolClass: SchoolClass? = null,
+    val section: Section? = null,
+    /** The children of [section], to choose from. */
+    val students: List<StudentSummary>? = null,
+    val student: StudentSummary? = null,
+    val preview: NoticePreview? = null,
+    val failed: Map<String, Message> = emptyMap(),
+    val loading: Boolean = true,
+    @StringRes val failure: Int? = null,
+    val busy: Boolean = false,
+    @StringRes val message: Int? = null,
+    /** For a teacher, who cannot open the status screen. */
+    val done: SendAccepted? = null,
+) {
+    val audience: Audience? get() = when (kind) {
+        null -> null
+        AudienceType.ALL -> Audience(kind)
+        AudienceType.CLASS -> schoolClass?.let { Audience(kind, Clearable(it.id)) }
+        AudienceType.SECTION -> section?.let { Audience(kind, Clearable(it.id)) }
+        AudienceType.STUDENT -> student?.let { Audience(kind, Clearable(it.id)) }
+    }
+    val troubles get() = preview?.recipients.orEmpty().mapNotNull { r -> r.trouble(r.lastMessageId?.let(failed::get))?.let { r to it } }
+}
+
+@HiltViewModel
+class SendNoticeViewModel @Inject constructor(
+    saved: SavedStateHandle, private val api: NoticesApi, private val messages: MessagingApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi,
+    private val students: StudentsApi, private val session: SessionStore,
+) : ViewModel() {
+    private val id = saved.get<String>(NOTICE_ID)!!
+    private val admin get() = session.me?.role == Role.ADMIN
+    private val _state = MutableStateFlow(SendNoticeState())
+    val state: StateFlow<SendNoticeState> = _state.asStateFlow()
+    private var loading: Job? = null
+
+    /** When the screen comes back: the notice may have been edited, or a number corrected. */
+    fun refresh() = load(again = true)
+
+    fun kind(kind: AudienceType) = choose {
+        // Whoever has one class need not choose it.
+        val only = classes.flatMap { it.second }.singleOrNull()
+        copy(kind = kind, section = section ?: only.takeIf { kind == AudienceType.SECTION || kind == AudienceType.STUDENT })
+    }
+    fun schoolClass(c: SchoolClass) = choose { copy(schoolClass = c) }
+    fun section(s: Section) = choose { if (s.id == section?.id) this else copy(section = s, students = null, student = null) }
+    fun student(s: StudentSummary) = choose { copy(student = s) }
+
+    private fun choose(change: SendNoticeState.() -> SendNoticeState) {
+        if (_state.value.busy) return
+        _state.update { it.change().copy(preview = null, failed = emptyMap(), message = null, done = null) }
+        load()
+    }
+
+    private fun load(again: Boolean = false) {
+        if (_state.value.busy) return
+        loading?.cancel()
+        _state.update { it.copy(loading = true, failure = null) }
+        loading = viewModelScope.launch {
+            val failure = (apiCall { read(again) } as? ApiResult.Failure)?.error
+            _state.update { it.copy(loading = false, failure = failure?.let(::textFor)) }
+        }
+    }
+
+    private suspend fun read(again: Boolean = false) = coroutineScope {
+        if (again || _state.value.notice == null) {
+            val notice = async { api.getNotice(id) }
+            val rooms = async { _state.value.classes.ifEmpty { currentClasses(sessions, classes, sections) } }
+            val (n, r) = notice.await() to rooms.await()
+            _state.update { it.copy(notice = n, classes = r) }
+        }
+        val s = _state.value
+        if (s.kind == AudienceType.STUDENT && s.section != null && s.students == null) {
+            val list = all({ students.listStudents(it, 200, sectionId = s.section.id) }, { it.data }, { it.pagination }).sortedBy { it.rollNo ?: Int.MAX_VALUE }
+            _state.update { it.copy(students = list) }
+        }
+        val audience = _state.value.audience ?: return@coroutineScope
+        val preview = api.previewNoticeAudience(id, NoticePreviewRequest(audience.audienceType, audience.audienceRef))
+        val failed = if (admin && preview.recipients.any { it.disposition == NoticeRecipientDisposition.SEND_FAILED }) messages.failed(MessageKind.NOTICE) else emptyMap()
+        _state.update { it.copy(preview = preview, failed = failed) }
+    }
+
+    /** Sends to exactly as many parents as the preview shows; the server refuses when that changed. [then] gets the batch, for an admin. */
+    fun send(then: (String) -> Unit) {
+        val s = _state.value
+        val count = s.preview?.counts?.willSend ?: return
+        if (count == 0) return
+        change(R.string.wa_notice_changed) {
+            val sent = api.sendNotice(id, NoticeSendRequest(s.audience, count));
+            { if (admin) then(sent.batchId) else _state.update { it.copy(done = sent) } }
+        }
+    }
+
+    fun retry(message: String) = change(R.string.wa_retry_refused) { messages.retryMessage(message); {} }
+
+    /** Whatever happened, the preview is read again, so that it shows who has the notice. [call] returns what to do after a success. */
+    private fun change(@StringRes refused: Int, call: suspend () -> () -> Unit) {
+        if (_state.value.busy) return
+        loading?.cancel()
+        _state.update { it.copy(busy = true, loading = false, message = null, done = null) }
+        viewModelScope.launch {
+            val r = apiCall { call() }
+            apiCall { read(again = true) }
+            _state.update { it.copy(busy = false, message = (r as? ApiResult.Failure)?.error?.let { e -> if (e.refused) refused else R.string.wa_no_answer }) }
+            if (r is ApiResult.Success) r.value()
+        }
+    }
+}

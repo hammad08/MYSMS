@@ -85,17 +85,12 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     data object DiaryEntryForm : Route("diary/{classId}/{sectionId}/{date}/entry", "Diary entry", Access.STAFF)
     data object DiaryPublish : Route("diary/{classId}/{sectionId}/{date}/publish", "Publish and send", Access.STAFF)
 
-    // Send Reports (WhatsApp)
+    // Sending on WhatsApp. The status screen serves results, notices and the diary.
     data object SendReportsWizard : Route("send-reports", "Send Reports", Access.ADMIN_ONLY)
-    data object SendReportsPreview : Route("send-reports/preview", "Preview reports", Access.ADMIN_ONLY)
     data object SendReportsStatus : Route("send-reports/status/{batchId}", "Sending status", Access.ADMIN_ONLY)
-
-    // Send Notice (WhatsApp)
-    data object SendNoticeCompose : Route("send-notice", "Send Notice", Access.STAFF)
-    data object SendNoticeAudience : Route("send-notice/audience", "Audience", Access.STAFF)
-    data object SendNoticePreview : Route("send-notice/preview", "Preview notice", Access.STAFF)
-    data object SendNoticeStatus : Route("send-notice/status/{batchId}", "Sending status", Access.STAFF)
-    data object SendNoticeHistory : Route("send-notice/history", "Notice history", Access.STAFF)
+    data object SendNoticeCompose : Route("send-notice", "Notices", Access.STAFF)
+    data object SendNoticeWrite : Route("send-notice/write/{noticeId}", "Write a notice", Access.STAFF)
+    data object SendNoticeAudience : Route("send-notice/{noticeId}/audience", "Send Notice", Access.STAFF)
 
     // Settings (admin only)
     data object SettingsHome : Route("settings", "Settings", Access.ADMIN_ONLY)
@@ -128,9 +123,7 @@ object RouteCatalog {
         Route.AttendanceHome, Route.AttendanceTake, Route.AttendanceWaiting, Route.AttendanceReviewUnscanned,
         Route.AttendanceToday, Route.AttendanceReports,
         Route.DiaryPicker, Route.DiaryEntries, Route.DiaryEntryForm, Route.DiaryPublish,
-        Route.SendReportsWizard, Route.SendReportsPreview, Route.SendReportsStatus,
-        Route.SendNoticeCompose, Route.SendNoticeAudience, Route.SendNoticePreview,
-        Route.SendNoticeStatus, Route.SendNoticeHistory,
+        Route.SendReportsWizard, Route.SendReportsStatus, Route.SendNoticeCompose, Route.SendNoticeWrite, Route.SendNoticeAudience,
         Route.SettingsHome, Route.SettingsSchool, Route.SettingsSessions, Route.SettingsStructure, Route.SettingsSubjects,
         Route.SettingsTeachers, Route.SettingsTeacher, Route.SettingsLateCutoff, Route.SettingsAdmission, Route.SettingsWhatsApp, Route.SettingsAuditLogs,
     )

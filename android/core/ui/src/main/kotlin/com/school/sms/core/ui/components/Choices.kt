@@ -40,9 +40,9 @@ fun ChoiceButton(text: String, on: Boolean, modifier: Modifier = Modifier, enabl
     onClick, modifier.heightIn(min = 52.dp).semantics { selected = on },
     enabled = enabled,
     shape = MaterialTheme.shapes.small,
-    color = if (on) RegisterColors.Blue else Color.White,
+    color = if (on) MaterialTheme.colorScheme.primary else Color.White,
     contentColor = if (on) Color.White else RegisterColors.Ink,
-    border = BorderStroke(1.5.dp, if (on) RegisterColors.Blue else RegisterColors.ControlBorder),
+    border = BorderStroke(1.5.dp, if (on) MaterialTheme.colorScheme.primary else RegisterColors.ControlBorder),
 ) {
     Row(Modifier.padding(horizontal = 6.dp), Arrangement.Center, Alignment.CenterVertically) { Text(text, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall) }
 }

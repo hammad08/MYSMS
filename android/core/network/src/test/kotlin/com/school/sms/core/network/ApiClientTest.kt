@@ -73,6 +73,11 @@ class ApiClientTest {
         assertEquals(Tokens("new", "refresh-2", "u"), store.tokens)
     }
 
+    @Test fun `a refusal is understood whatever it lists`() = runBlocking {
+        answer = { MockResponse().setResponseCode(422).setBody("""{"error":{"code":"incomplete_results","message":"Marks are missing","details":[{"enrollment_id":"e","class_subject_id":"c"}],"request_id":"r"}}""") }
+        assertEquals(ApiResult.Failure(ApiFailure.Refused(422, ErrorCode.INCOMPLETE_RESULTS, "Marks are missing")), apiCall { subjects.listSubjects() })
+    }
+
     @Test fun `a refused refresh ends the session, an unavailable one does not`() = runBlocking {
         refreshAnswer = MockResponse().setResponseCode(502)
         assertEquals(ApiResult.Failure(ApiFailure.Offline), apiCall { subjects.listSubjects() })
