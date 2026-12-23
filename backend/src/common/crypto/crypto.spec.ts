@@ -18,7 +18,9 @@ describe('FieldEncryptionService (AES-256-GCM)', () => {
   });
   it('rejects tampering, a wrong context (aad), garbage and unknown key ids', () => {
     const s = svc(); const c = s.encrypt('secret', 'ctx');
-    const parts = c.split(':'); parts[5] = Buffer.from('x' + Buffer.from(parts[5], 'base64url').toString('binary').slice(1), 'binary').toString('base64url');
+    const parts = c.split(':'); const data = Buffer.from(parts[5], 'base64url');
+    data[0] ^= 1; // always another byte; a fixed one is sometimes the byte that was there
+    parts[5] = data.toString('base64url');
     expect(() => s.decrypt(parts.join(':'), 'ctx')).toThrow(DecryptionError);
     expect(() => s.decrypt(c, 'other')).toThrow(DecryptionError);
     expect(() => s.decrypt('not encrypted')).toThrow(DecryptionError);
