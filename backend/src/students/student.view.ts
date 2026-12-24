@@ -11,7 +11,7 @@ const iso = (d: Date) => d.toISOString();
 const dateOnly = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
- * Student detail. Teachers never get CNIC fields, family_id or the full number; the CNIC is shown only as the masked contract
+ * Student detail. Teachers never get CNIC fields, family_id, the fee or the full number; the CNIC is shown only as the masked contract
  * form (admin), and the encrypted value or hash never leave the service.
  */
 export function studentView(s: any, enrollment: EnrollmentView | null, role: ViewRole, extras: { cnicPlain?: string | null; familyId?: string | null }) {
@@ -39,6 +39,8 @@ export function studentView(s: any, enrollment: EnrollmentView | null, role: Vie
     base.whatsapp_number = s.whatsappNumber ?? null;
     base.father_cnic_masked = extras.cnicPlain ? maskCnic(extras.cnicPlain) : null;
     base.family_id = extras.familyId ?? null;
+    base.monthly_fee = s.monthlyFee ?? null;
+    base.fee_discount = s.feeDiscount;
   } else {
     base.whatsapp_number = null;
   }

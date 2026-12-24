@@ -32,6 +32,14 @@
     <string name="student_cnic_wrong">شناختی کارڈ نمبر میں 13 ہندسے ہوتے ہیں۔</string>
     <string name="student_details">تفصیلات</string>
     <string name="student_edit">طالب علم کی تفصیلات بدلیں</string>
+    <string name="student_discount">رعایت</string>
+    <string name="student_discount_hint">روپوں میں۔ رعایت نہ ہو تو خالی چھوڑیں۔</string>
+    <string name="student_discount_wrong">رعایت ماہانہ فیس سے زیادہ ہے۔</string>
+    <string name="student_fee">ماہانہ فیس</string>
+    <string name="student_fee_hint">روپوں میں، رعایت سے پہلے۔ یہ صرف ایڈمن دیکھ سکتے ہیں۔</string>
+    <string name="student_fee_none">ابھی درج نہیں</string>
+    <string name="student_to_pay">قابلِ ادائیگی</string>
+    <string name="student_to_pay_hint">ہر مہینے ادا کرنے ہیں: %1$s</string>
     <string name="student_father">والد</string>
     <string name="student_father_name">والد کا نام</string>
     <string name="student_gender">جنس</string>

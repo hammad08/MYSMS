@@ -7,7 +7,7 @@ export type OnExisting = 'skip' | 'update';
 interface Current { sectionId: string; rollNo: number | null }
 interface Known {
   id: string; admissionNo: string; name: string; gender: string; dateOfBirth: Date; address: string; fatherName: string; guardianName: string | null;
-  fatherCnicHash: string | null; whatsappNumber: string | null; whatsappOptIn: boolean; preferredLanguage: string | null; deletedAt: Date | null;
+  fatherCnicHash: string | null; whatsappNumber: string | null; whatsappOptIn: boolean; preferredLanguage: string | null; monthlyFee: number | null; feeDiscount: number; deletedAt: Date | null;
 }
 export interface PlannedRow extends CheckedRow {
   cnicHash: string | null;
@@ -100,6 +100,13 @@ export async function planRows(db: Tx, raw: RawRow[], mode: OnExisting, tools: P
     if (r.dto.whatsapp_opt_in && !already && stopped.has(r.dto.whatsapp_number)) fail(r, 'whatsapp_opt_in', 'opted_out', 'This parent replied STOP, and only the parent can allow messages again. Write No');
   }
 
+  // ---- fees. An empty cell keeps what the student has, so the two may come from different places.
+  for (const r of rows) {
+    if (r.existing && mode === 'skip') continue;
+    const discount = r.dto.fee_discount ?? r.existing?.feeDiscount ?? 0;
+    if (discount > (r.dto.monthly_fee ?? r.existing?.monthlyFee ?? 0) && !r.errors.some((e) => e.column === COLUMN.monthly_fee.title)) fail(r, 'fee_discount', 'discount_over_fee', 'The discount is more than the monthly fee');
+  }
+
   // ---- roll numbers in use. A student who moves away in this file frees theirs, but not when their own row has an error.
   const enrolled = await db.enrollment.findMany({ where: { academicYearId: tools.yearId, deletedAt: null, OR: [{ rollNo: { not: null } }, { studentId: { in: rows.flatMap((r) => r.existing?.id ?? []) } }] }, select: { studentId: true, sectionId: true, rollNo: true } });
   const current = new Map(enrolled.map((e) => [e.studentId, e]));
@@ -132,6 +139,8 @@ export function changesOf(r: PlannedRow): StudentPatchDto | null {
   if (d.guardian_name && d.guardian_name !== s.guardianName) p.guardian_name = d.guardian_name;
   if (d.address && d.address !== s.address) p.address = d.address;
   if (d.preferred_language && d.preferred_language !== s.preferredLanguage) p.preferred_language = d.preferred_language;
+  if (d.monthly_fee !== undefined && d.monthly_fee !== s.monthlyFee) p.monthly_fee = d.monthly_fee;
+  if (d.fee_discount !== undefined && d.fee_discount !== s.feeDiscount) p.fee_discount = d.fee_discount;
   if (moves(r)) p.section_id = d.section_id;
   if (d.roll_no !== undefined && (moves(r) || d.roll_no !== r.current?.rollNo)) p.roll_no = d.roll_no;
   if (d.whatsapp_number !== s.whatsappNumber) { p.whatsapp_number = d.whatsapp_number; if (d.whatsapp_opt_in !== undefined) p.whatsapp_opt_in = d.whatsapp_opt_in; }

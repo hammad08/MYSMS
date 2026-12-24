@@ -45,6 +45,7 @@ fun SchoolTextField(
     visualTransformation: VisualTransformation = VisualTransformation.None,
     /** For numbers, email addresses and the like: in Urdu "0300 1234567" would otherwise be shown as "1234567 0300". */
     leftToRight: Boolean = false,
+    trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val end = LocalLayoutDirection.current == LayoutDirection.Rtl
     val message = error ?: helperText
@@ -56,6 +57,7 @@ fun SchoolTextField(
         enabled = enabled,
         singleLine = singleLine,
         textStyle = LocalTextStyle.current.run { if (leftToRight) copy(textDirection = TextDirection.Ltr, textAlign = if (end) TextAlign.Right else TextAlign.Left) else this },
+        trailingIcon = trailingIcon,
         isError = error != null,
         supportingText = if (message != null) {
             { Text(message) }

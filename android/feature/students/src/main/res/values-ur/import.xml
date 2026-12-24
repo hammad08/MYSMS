@@ -49,6 +49,7 @@
     <string name="import_row_permission">⁦Yes⁩ یا ⁦No⁩ لکھیں، یا خالی چھوڑ دیں۔</string>
     <string name="import_row_required">یہ خالی ہے۔</string>
     <string name="import_row_reserved">یہ نمبر ایک ہٹائے گئے طالب علم کا تھا۔ دوبارہ استعمال نہیں ہو سکتا۔</string>
+    <string name="import_row_amount">پورے روپے لکھیں، مثلاً 3500۔ فیصد نہیں چلے گا۔</string>
     <string name="import_row_roll">پورا عدد لکھیں، 1 یا اس سے زیادہ۔</string>
     <string name="import_row_roll_taken">اس سیکشن میں یہ رول نمبر کسی اور طالب علم کا ہے۔</string>
     <string name="import_row_section">اس کلاس میں سیکشن %1$s نہیں ہے۔</string>

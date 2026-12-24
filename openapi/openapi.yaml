@@ -7921,6 +7921,18 @@ components:
           - string
           - 'null'
           format: date-time
+        monthly_fee:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 9999999
+          description: Whole rupees, before the discount. Null when none was entered. Admin only.
+        fee_discount:
+          type: integer
+          minimum: 0
+          maximum: 9999999
+          description: Rupees off the monthly fee; 0 when there is none. Admin only.
       additionalProperties: false
       required:
       - id
@@ -8065,6 +8077,16 @@ components:
           $ref: '#/components/schemas/Language'
         address:
           type: string
+        monthly_fee:
+          type: integer
+          minimum: 0
+          maximum: 9999999
+          description: Whole rupees, before the discount.
+        fee_discount:
+          type: integer
+          minimum: 0
+          maximum: 9999999
+          description: Rupees off the monthly fee, at most all of it. Left out means 0.
       additionalProperties: false
       required:
       - name
@@ -8118,6 +8140,17 @@ components:
           - type: 'null'
         address:
           type: string
+        monthly_fee:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 9999999
+        fee_discount:
+          type: integer
+          minimum: 0
+          maximum: 9999999
+          description: At most the monthly fee.
       additionalProperties: false
     Guardian:
       type: object

@@ -49,6 +49,7 @@
     <string name="import_row_permission">Write Yes or No, or leave it empty.</string>
     <string name="import_row_required">This is empty.</string>
     <string name="import_row_reserved">This number belonged to a student who was removed. It can\'t be used again.</string>
+    <string name="import_row_amount">Write whole rupees, for example 3500. A percentage does not work.</string>
     <string name="import_row_roll">Write a whole number, 1 or more.</string>
     <string name="import_row_roll_taken">Another student of this section has this roll number.</string>
     <string name="import_row_section">This class has no section %1$s.</string>

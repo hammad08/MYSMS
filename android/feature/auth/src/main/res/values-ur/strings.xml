@@ -2,8 +2,8 @@
     <string name="auth_app_title">اسکول رابطہ</string>
     <string name="auth_email">ای میل</string>
     <string name="auth_password">پاس ورڈ</string>
-    <string name="auth_show">دکھائیں</string>
-    <string name="auth_hide">چھپائیں</string>
+    <string name="auth_show">پاس ورڈ دکھائیں</string>
+    <string name="auth_hide">پاس ورڈ چھپائیں</string>
     <string name="auth_sign_in">سائن ان کریں</string>
     <string name="auth_forgot">پاس ورڈ بھول گئے؟ اپنے اسکول کے ایڈمن سے نیا پاس ورڈ لیں۔</string>
     <string name="auth_enter_email">اپنا ای میل لکھیں</string>

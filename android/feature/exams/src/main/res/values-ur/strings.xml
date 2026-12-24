@@ -55,7 +55,7 @@
     <string name="marks_lost_title">محفوظ کیے بغیر جائیں؟</string>
     <string name="marks_lost">ابھی محفوظ نہیں ہوئے: %1$s۔ لکھ لیں، یا یہیں رہ کر دوبارہ کوشش کریں۔</string>
     <string name="marks_most">زیادہ سے زیادہ %1$s</string>
-    <string name="marks_next">اگلا</string>
+    <string name="marks_save">محفوظ کریں</string>
     <string name="marks_not_there">ابھی محفوظ نہیں ہوئے: %1$s۔ ایپ کھلی رکھیں، اور انٹرنیٹ آنے پر دوبارہ کوشش کریں۔</string>
     <string name="marks_offline">نمبر درج کرنے کے لیے انٹرنیٹ چاہیے</string>
     <string name="marks_offline_do">وائی فائی یا موبائل ڈیٹا چلائیں، پھر جاری رکھیں۔</string>

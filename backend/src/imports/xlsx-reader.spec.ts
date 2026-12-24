@@ -76,7 +76,7 @@ describe('the rows of a file', () => {
 
   it('the empty template has every column and no students', () => {
     const data = buildTemplate([{ className: '5 & 6', sectionName: 'A' }]);
-    expect([...readXlsx(data, 'Students', 100)[0].cells.values()].map((c) => headingKey(c.text))).toHaveLength(14);
+    expect([...readXlsx(data, 'Students', 100)[0].cells.values()].map((c) => headingKey(c.text))).toHaveLength(16);
     expect(texts(Buffer.from(data))).toHaveLength(1);
     expect([...readXlsx(data, 'Classes', 100)[1].cells.values()].map((c) => c.text)).toEqual(['5 & 6', 'A', '5 & 6', 'A']);
     expect(codeOf(() => readRows(data))).toBe('no_rows');

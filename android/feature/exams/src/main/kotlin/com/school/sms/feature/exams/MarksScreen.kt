@@ -268,7 +268,7 @@ private fun Keys(act: MarksActions, height: Dp?, modifier: Modifier) = Compositi
         Column(Modifier.weight(side).fillMaxHeight(), Arrangement.spacedBy(6.dp)) {
             Key(Modifier.fillMaxWidth().weight(1f), act.delete, Color(0xFFCBD4E8)) { Icon(painterResource(R.drawable.ic_delete_digit), stringResource(R.string.marks_delete), Modifier.size(26.dp)) }
             Key(Modifier.fillMaxWidth().weight(1f), act.absent, RegisterColors.LightRed, RegisterColors.Red) { Word(stringResource(R.string.marks_absent)) }
-            Key(Modifier.fillMaxWidth().weight(2f), act.next, RegisterColors.Blue, Color.White) { Word(stringResource(R.string.marks_next)) }
+            Key(Modifier.fillMaxWidth().weight(2f), act.next, RegisterColors.Blue, Color.White) { Word(stringResource(R.string.marks_save)) }
         }
     }
 }

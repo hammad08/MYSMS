@@ -55,7 +55,7 @@
     <string name="marks_lost_title">Leave without saving?</string>
     <string name="marks_lost">Not saved yet: %1$s. Write it down, or stay and try again.</string>
     <string name="marks_most">The most is %1$s</string>
-    <string name="marks_next">Next</string>
+    <string name="marks_save">Save</string>
     <string name="marks_not_there">Not saved yet: %1$s. Keep the app open, and try again when you are online.</string>
     <string name="marks_offline">You need internet to enter marks</string>
     <string name="marks_offline_do">Connect to Wi-Fi or mobile data, then carry on.</string>

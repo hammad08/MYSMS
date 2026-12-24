@@ -32,6 +32,14 @@
     <string name="student_cnic_wrong">A CNIC has 13 digits.</string>
     <string name="student_details">Details</string>
     <string name="student_edit">Edit student</string>
+    <string name="student_discount">Discount</string>
+    <string name="student_discount_hint">In rupees. Leave this empty for no discount.</string>
+    <string name="student_discount_wrong">The discount is more than the monthly fee.</string>
+    <string name="student_fee">Monthly fee</string>
+    <string name="student_fee_hint">In rupees, before any discount. Only admins see it.</string>
+    <string name="student_fee_none">Not entered yet</string>
+    <string name="student_to_pay">To pay</string>
+    <string name="student_to_pay_hint">To pay each month: %1$s</string>
     <string name="student_father">Father</string>
     <string name="student_father_name">Father\'s name</string>
     <string name="student_gender">Gender</string>

@@ -3,7 +3,6 @@ package com.school.sms.feature.auth
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -16,9 +15,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -74,22 +75,21 @@ fun LoginScreen(
                 enabled = !state.busy,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next, autoCorrectEnabled = false),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SchoolTextField(
-                    value = state.password,
-                    onValueChange = onPassword,
-                    label = stringResource(R.string.auth_password),
-                    modifier = Modifier.weight(1f),
-                    error = state.passwordError?.let { stringResource(it) },
-                    enabled = !state.busy,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
-                    keyboardActions = KeyboardActions(onDone = { onSignIn() }),
-                    visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-                )
-                TextButton(onClick = { visible = !visible }, modifier = Modifier.padding(top = 10.dp)) {
-                    Text(stringResource(if (visible) R.string.auth_hide else R.string.auth_show))
-                }
-            }
+            SchoolTextField(
+                value = state.password,
+                onValueChange = onPassword,
+                label = stringResource(R.string.auth_password),
+                error = state.passwordError?.let { stringResource(it) },
+                enabled = !state.busy,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+                keyboardActions = KeyboardActions(onDone = { onSignIn() }),
+                visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(painterResource(if (visible) R.drawable.ic_eye_off else R.drawable.ic_eye), stringResource(if (visible) R.string.auth_hide else R.string.auth_show))
+                    }
+                },
+            )
             PrimaryButton(stringResource(R.string.auth_sign_in), onSignIn, Modifier.fillMaxWidth(), loading = state.busy)
             Text(stringResource(R.string.auth_forgot), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
         }

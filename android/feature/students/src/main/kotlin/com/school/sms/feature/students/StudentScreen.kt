@@ -59,6 +59,9 @@ private fun Fact(label: String, value: String, alert: Boolean = false) {
 /** Keeps numbers and codes from left to right inside Urdu text. */
 private fun ltr(text: String) = "\u2066$text\u2069"
 
+/** "Rs 3,500", in every language. */
+internal fun rupees(amount: Int) = ltr("Rs %,d".format(java.util.Locale.ROOT, amount))
+
 @Composable
 fun StudentScreen(state: PageState<StudentPage>, admin: Boolean, onEdit: () -> Unit, onCard: () -> Unit, onSibling: (String) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     val s = state.data?.student
@@ -95,6 +98,17 @@ fun StudentScreen(state: PageState<StudentPage>, admin: Boolean, onEdit: () -> U
         student.fatherCnicMasked?.let { Fact(stringResource(R.string.student_cnic), ltr(it)) }
         Fact(stringResource(R.string.student_born), longDate(LocalDate.parse(student.dateOfBirth), locale))
         Fact(stringResource(R.string.student_address), student.address)
+        if (admin) {
+            Heading(stringResource(R.string.student_fee))
+            val fee = student.monthlyFee
+            if (fee == null) Fact(stringResource(R.string.student_fee), stringResource(R.string.student_fee_none))
+            else {
+                val off = student.feeDiscount ?: 0
+                Fact(stringResource(R.string.student_fee), rupees(fee))
+                Fact(stringResource(R.string.student_discount), rupees(off))
+                Fact(stringResource(R.string.student_to_pay), rupees(fee - off))
+            }
+        }
         if (page.siblings.isNotEmpty()) Heading(stringResource(R.string.student_siblings))
         page.siblings.forEach { PageRow(it.name, sectionLabel(it.className, it.sectionName), onClick = { onSibling(it.id) }) }
     }

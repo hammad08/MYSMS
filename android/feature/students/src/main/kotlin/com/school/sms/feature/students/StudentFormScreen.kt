@@ -102,6 +102,12 @@ fun StudentFormScreen(state: PageState<FormData>, onSave: (StudentForm) -> Unit,
                 error = if (Field.CNIC in wrong) stringResource(R.string.student_cnic_wrong) else null, keyboardOptions = DIGITS, visualTransformation = CNIC, leftToRight = true,
             )
             SchoolTextField(f.address, { form = f.copy(address = it.take(500)) }, stringResource(R.string.student_address), error = needed(Field.ADDRESS in wrong), keyboardOptions = WORDS)
+            SchoolTextField(f.fee, { form = f.copy(fee = digits(it, 7)) }, stringResource(R.string.student_fee), helperText = stringResource(R.string.student_fee_hint), keyboardOptions = DIGITS, leftToRight = true)
+            SchoolTextField(
+                f.discount, { form = f.copy(discount = digits(it, 7)) }, stringResource(R.string.student_discount),
+                helperText = f.toPay()?.takeIf { f.discount.isNotEmpty() }?.let { stringResource(R.string.student_to_pay_hint, rupees(it)) } ?: stringResource(R.string.student_discount_hint),
+                error = if (Field.DISCOUNT in wrong) stringResource(R.string.student_discount_wrong) else null, keyboardOptions = DIGITS, leftToRight = true,
+            )
             if (!more) TextButton({ more = true }) { Text(stringResource(R.string.student_more)) }
             else {
                 SchoolTextField(f.admissionNo, { form = f.copy(admissionNo = it.take(50)) }, stringResource(R.string.student_admission), helperText = if (new) stringResource(R.string.student_admission_hint) else null, leftToRight = true)

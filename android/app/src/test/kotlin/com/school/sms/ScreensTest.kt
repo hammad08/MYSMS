@@ -798,7 +798,7 @@ class ScreensTest {
 
     private val ayesha = Student(
         "s1", "2026-0101", "Ayesha Khan", Gender.F, "2015-04-12", Enrollment("e", "y", "5", "Class 5", "5A", "A", 1), "Imran Khan", "Sana Imran", "Gulgasht Colony, Multan",
-        "+923001234567", "+92 *** ***4567", true, false, Language.UR, 1, "*****-*****67-1", "f", "2026-04-06T05:00:00Z", "2026-04-06T05:00:00Z", "2026-04-06T05:00:00Z",
+        "+923001234567", "+92 *** ***4567", true, false, Language.UR, 1, "*****-*****67-1", "f", "2026-04-06T05:00:00Z", "2026-04-06T05:00:00Z", "2026-04-06T05:00:00Z", monthlyFee = 3500, feeDiscount = 500,
     )
 
     @Composable
@@ -811,6 +811,9 @@ class ScreensTest {
         picture("student-en")
         compose.onNodeWithText("QR card").performClick()
         compose.onNodeWithText("Edit student").performClick()
+        compose.onNodeWithText("Hamza Ali").performScrollTo()
+        compose.onNodeWithText("Rs 3,000", substring = true).assertIsDisplayed()
+        picture("student-fee-en")
         compose.onNodeWithText("Hamza Ali").performScrollTo().performClick()
         assertEquals(listOf<Any?>("card", "edit", "s4"), log)
     }
@@ -824,7 +827,7 @@ class ScreensTest {
     @Test fun oneStudentForATeacher() {
         show("en") { Page(ayesha.copy(whatsappNumber = null, fatherCnicMasked = null, familyId = null, whatsappOptIn = false, optedOutByStop = true), false) }
         compose.onNodeWithText("No, the parent replied STOP").assertIsDisplayed()
-        for (text in listOf("Edit student", "QR card", "Father's CNIC")) compose.onNodeWithText(text).assertDoesNotExist()
+        for (text in listOf("Edit student", "QR card", "Father's CNIC", "Monthly fee")) compose.onNodeWithText(text).assertDoesNotExist()
         picture("student-teacher-en")
     }
 
@@ -843,16 +846,20 @@ class ScreensTest {
         type("Father's name", "Imran Khan")
         type("Father's CNIC", "3520212345671")
         type("Address", "Gulgasht Colony, Multan")
+        type("Monthly fee", "3500")
+        type("Discount", "500")
+        compose.onNodeWithText("To pay each month:", substring = true).assertIsDisplayed()
+        picture("student-add-fee-en")
         type("WhatsApp number", "03001234567")
         compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
         picture("student-add-en")
         assertEquals(0, saved.size)
         compose.onNodeWithText("Save student").performClick()
-        assertEquals(listOf<Any?>(StudentForm("Hiba Khan", Gender.F, "12042015", "5A", "Imran Khan", "3520212345671", "Gulgasht Colony, Multan", phone = "03001234567", language = Language.UR, agreed = true)), saved)
+        assertEquals(listOf<Any?>(StudentForm("Hiba Khan", Gender.F, "12042015", "5A", "Imran Khan", "3520212345671", "Gulgasht Colony, Multan", phone = "03001234567", language = Language.UR, agreed = true, fee = "3500", discount = "500")), saved)
     }
 
     private fun editing(student: Student) = StudentForm(
-        student.name, student.gender, "12042015", "5A", student.fatherName, "", student.address, student.admissionNo, "1", student.guardianName!!, "0300 1234567", Language.UR, student.whatsappOptIn,
+        student.name, student.gender, "12042015", "5A", student.fatherName, "", student.address, student.admissionNo, "1", student.guardianName!!, "0300 1234567", Language.UR, student.whatsappOptIn, "3500", "500",
     ).let { PageState(FormData(student, fiveClasses, Language.UR, null, it)) }
 
     @Test fun editAStudentUrdu() {
@@ -934,7 +941,7 @@ class ScreensTest {
         picture("marks-en")
         compose.onNodeWithText("7").performClick()
         tap("Absent")
-        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Save").performClick()
         compose.onNodeWithContentDescription("Decimal point").performClick()
         compose.onNodeWithContentDescription("Marks for ${names[1]}", substring = true).performClick()
         assertEquals(listOf<Any?>(7, "absent", "next", ".", 1), log)

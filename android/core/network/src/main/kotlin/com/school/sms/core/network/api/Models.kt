@@ -1617,6 +1617,10 @@ data class Student(
     @SerialName("created_at") val createdAt: String,
     @SerialName("updated_at") val updatedAt: String,
     @SerialName("opted_in_at") val optedInAt: String?,
+    /** Whole rupees, before the discount. Null when none was entered. Admin only. */
+    @SerialName("monthly_fee") val monthlyFee: Int? = null,
+    /** Rupees off the monthly fee; 0 when there is none. Admin only. */
+    @SerialName("fee_discount") val feeDiscount: Int? = null,
 )
 
 @Serializable
@@ -1652,6 +1656,10 @@ data class StudentCreate(
     @SerialName("whatsapp_opt_in") val whatsappOptIn: Boolean? = null,
     @SerialName("preferred_language") val preferredLanguage: Language? = null,
     val address: String,
+    /** Whole rupees, before the discount. */
+    @SerialName("monthly_fee") val monthlyFee: Int? = null,
+    /** Rupees off the monthly fee, at most all of it. Left out means 0. */
+    @SerialName("fee_discount") val feeDiscount: Int? = null,
 )
 
 @Serializable
@@ -1670,6 +1678,9 @@ data class StudentPatch(
     @SerialName("whatsapp_opt_in") val whatsappOptIn: Boolean? = null,
     @SerialName("preferred_language") val preferredLanguage: Clearable<Language>? = null,
     val address: String? = null,
+    @SerialName("monthly_fee") val monthlyFee: Clearable<Int>? = null,
+    /** At most the monthly fee. */
+    @SerialName("fee_discount") val feeDiscount: Int? = null,
 )
 
 @Serializable

@@ -395,10 +395,10 @@ class DemoAppTest {
         type("42")
         type("55")
         see(hasText("The most is", substring = true))
-        compose.onNodeWithText("Next").performClick() // stays, and saves nothing
+        compose.onNodeWithText("Save").performClick() // stays, and saves nothing
         repeat(2) { compose.onNodeWithContentDescription("Delete last digit").performClick() }
         type("38.5")
-        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Save").performClick()
         see(hasText("Saved"))
         assertEquals(1, saved("\"obtained\":\"38.50\""))
         cable!!.cut()

@@ -23,6 +23,8 @@ model Student {
   optOutSource       String?   @map("opt_out_source")
   preferredLanguage  String?   @map("preferred_language")
   qrVersion          Int       @default(1) @map("qr_version")
+  monthlyFee         Int?      @map("monthly_fee")
+  feeDiscount        Int       @default(0) @map("fee_discount")
   createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
   deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(6)

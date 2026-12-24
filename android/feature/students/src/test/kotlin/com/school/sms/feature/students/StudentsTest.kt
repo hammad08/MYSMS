@@ -42,7 +42,7 @@ class StudentsTest {
 
     @Test fun `a new student needs everything but the extra details`() {
         assertEquals(emptySet<Field>(), full.problems(true, today))
-        assertEquals(Field.entries.toSet() - Field.ROLL, StudentForm(language = Language.EN).problems(true, today))
+        assertEquals(Field.entries.toSet() - Field.ROLL - Field.DISCOUNT, StudentForm(language = Language.EN).problems(true, today))
         assertEquals(setOf(Field.ROLL), full.copy(roll = "0").problems(true, today))
         // Of a saved student the CNIC is not known here.
         assertEquals(emptySet<Field>(), full.copy(cnic = "").problems(false, today))
@@ -82,6 +82,18 @@ class StudentsTest {
         assertEquals(StudentPatch(sectionId = "5b", rollNo = Clearable(null)), saved.copy(sectionId = "5b", roll = "").toPatch(saved))
         assertEquals(StudentPatch(guardianName = Clearable(null), whatsappOptIn = false), saved.copy(guardian = "", agreed = false).toPatch(saved))
         assertEquals(StudentPatch(whatsappNumber = "+923001234568", whatsappOptIn = true), saved.copy(phone = "0300 1234568").toPatch(saved))
+    }
+
+    @Test fun `no discount is 0, and it cannot be more than the fee`() {
+        assertEquals(null, full.toCreate().feeDiscount) // the server makes it 0
+        val paying = full.copy(fee = "3500", discount = "500")
+        assertEquals(3000, paying.toPay())
+        assertEquals(3500 to 500, paying.toCreate().run { monthlyFee to feeDiscount })
+        val today = LocalDate.of(2026, 12, 21)
+        assertEquals(emptySet<Field>(), paying.problems(true, today))
+        assertEquals(setOf(Field.DISCOUNT), paying.copy(discount = "3501").problems(true, today))
+        assertEquals(setOf(Field.DISCOUNT), paying.copy(fee = "").problems(true, today))
+        assertEquals(StudentPatch(monthlyFee = Clearable(null), feeDiscount = 0), paying.copy(cnic = "", fee = "", discount = "").toPatch(paying.copy(cnic = "")))
     }
 
     @Test fun `digits are grouped while typing, and the cursor keeps its place`() {

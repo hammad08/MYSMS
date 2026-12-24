@@ -1,6 +1,6 @@
 export type Field =
   | 'admission_no' | 'name' | 'gender' | 'date_of_birth' | 'class' | 'section' | 'roll_no' | 'father_name' | 'father_cnic' | 'guardian_name'
-  | 'whatsapp_number' | 'whatsapp_opt_in' | 'preferred_language' | 'address';
+  | 'whatsapp_number' | 'whatsapp_opt_in' | 'preferred_language' | 'address' | 'monthly_fee' | 'fee_discount';
 
 export interface Column {
   field: Field; title: string; required: boolean; width: number;
@@ -25,6 +25,8 @@ export const COLUMNS: Column[] = [
   { field: 'whatsapp_opt_in', title: 'WhatsApp Permission', required: false, width: 20, also: ['permission', 'whatsappconsent', 'consent', 'whatsappoptin', 'optin'], help: 'Yes only when the parent has agreed to get messages. Empty means no permission, and then nothing is sent.' },
   { field: 'preferred_language', title: 'Message Language', required: false, width: 18, also: ['language', 'preferredlanguage'], help: 'English or Urdu. Empty means the language of the school.' },
   { field: 'address', title: 'Address', required: false, width: 32, also: ['homeaddress'], help: 'Home address.' },
+  { field: 'monthly_fee', title: 'Monthly Fee', required: false, width: 14, also: ['fee', 'fees', 'monthlyfees', 'feepermonth', 'tuitionfee'], help: 'In whole rupees, before the discount, for example 3500. Only admins see it.' },
+  { field: 'fee_discount', title: 'Discount', required: false, width: 12, also: ['feediscount', 'monthlydiscount', 'concession', 'feeconcession'], help: 'Rupees off the monthly fee, for example 500, not a percentage. Empty means 0.' },
 ];
 
 export const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.field, c])) as Record<Field, Column>;
