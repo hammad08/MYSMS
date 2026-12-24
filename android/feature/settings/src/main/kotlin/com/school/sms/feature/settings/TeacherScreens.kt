@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -32,6 +33,7 @@ import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTextField
 import com.school.sms.core.ui.components.SecondaryButton
+import com.school.sms.core.ui.components.WorkRow
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.page.CancelButton
 import com.school.sms.core.ui.page.ConfirmPanel
@@ -61,7 +63,8 @@ fun TeachersScreen(state: PageState<List<TeacherRow>>, onOpen: (String) -> Unit,
             // "Class 5 A" for a whole class, "Class 4 B: Maths" for one subject.
             val classes = given.joinToString(stringResource(R.string.list_separator)) { if (it.subjectName == null) it.room else "${it.room}: ${it.subjectName}" }
             val detail = if (!t.isActive) stringResource(R.string.teacher_stopped) else classes.ifEmpty { stringResource(R.string.teacher_no_class) }
-            PageRow(t.name, detail, alert = !t.isActive || given.isEmpty(), onClick = { onOpen(t.id) })
+            val idle = t.isActive && given.isEmpty()
+            WorkRow(painterResource(UiR.drawable.ic_teacher), t.name, detail, if (t.isActive && !idle) RegisterColors.Blue else RegisterColors.Amber, if (idle) stringResource(R.string.teacher_give_short) else null) { onOpen(t.id) }
         }
     }
 }

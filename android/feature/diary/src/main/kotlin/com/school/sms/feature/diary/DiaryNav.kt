@@ -11,7 +11,7 @@ import com.school.sms.core.ui.nav.Route
 /** Draws the diary when [route] is its page; false for any other route. [onOpen] takes a path. */
 @Composable
 fun DiaryRoute(route: Route, me: Me, onOpen: (String) -> Unit, onBack: () -> Unit): Boolean {
-    if (route != Route.DiaryPicker) return false
+    if (route != Route.DiaryPicker && route != Route.DiaryOf) return false
     val model = hiltViewModel<DiaryViewModel>()
     val state by model.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {

@@ -30,14 +30,14 @@
     <string name="import_first_hint">Look if the names and classes are in the right place.</string>
     <string name="import_left_out">Rows to fix are left out for now.</string>
     <string name="import_no_answer">No answer from the server. Press the button again. Nobody is added twice.</string>
-    <string name="import_no_session">There is no current session. Set it in Settings first.</string>
+    <string name="import_no_session">There is no school year yet. Add it in Settings first.</string>
     <string name="import_nothing">There is nobody new to add in this file.</string>
     <string name="import_problem_list">Download the list of problems</string>
     <string name="import_ready">Ready to add</string>
     <string name="import_row_cell">Excel shows an error in this cell.</string>
-    <string name="import_row_class">%1$s is not a class with sections in this session.</string>
+    <string name="import_row_class">%1$s is not a class with sections in this school year.</string>
     <string name="import_row_class_unclear">This can be more than one class: %1$s. Write the full name.</string>
-    <string name="import_row_class_unnamed">This is not a class with sections in this session.</string>
+    <string name="import_row_class_unnamed">This is not a class with sections in this school year.</string>
     <string name="import_row_cnic">A CNIC has 13 digits, for example 35202-1234567-1.</string>
     <string name="import_row_date">Write the day first, for example 25/03/2015.</string>
     <string name="import_row_exists">This student is already in the school, with admission number %1$s.</string>
@@ -49,6 +49,7 @@
     <string name="import_row_permission">Write Yes or No, or leave it empty.</string>
     <string name="import_row_required">This is empty.</string>
     <string name="import_row_reserved">This number belonged to a student who was removed. It can\'t be used again.</string>
+    <string name="import_row_amount">Write whole rupees, for example 3500. A percentage does not work.</string>
     <string name="import_row_roll">Write a whole number, 1 or more.</string>
     <string name="import_row_roll_taken">Another student of this section has this roll number.</string>
     <string name="import_row_section">This class has no section %1$s.</string>
@@ -59,7 +60,6 @@
     <string name="import_row_twice">The same student is also in row %1$s.</string>
     <string name="import_row_twice_admission">This number is also in row %1$s.</string>
     <string name="import_row_twice_roll">This roll number is also in row %1$s, in the same section.</string>
-    <string name="import_short">From Excel</string>
     <string name="import_skip">Skip them</string>
     <string name="import_step_fill">Fill it in</string>
     <string name="import_step_fill_text">One student in each row. Leave the admission number empty for new students.</string>
@@ -71,7 +71,7 @@
     <string name="import_step_send_text">You will see what is in it before anybody is added.</string>
     <string name="import_students">Go to the students</string>
     <string name="import_subtitle">Up to 3,000 students in one file</string>
-    <string name="import_title">Add students from Excel</string>
+    <string name="import_title">Add many students at once</string>
     <string name="import_to_fix">To fix</string>
     <string name="import_update">Update them</string>
     <string name="import_update_hint">Their details are changed to what is in the file. An empty cell changes nothing.</string>

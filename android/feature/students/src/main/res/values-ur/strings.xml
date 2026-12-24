@@ -32,6 +32,14 @@
     <string name="student_cnic_wrong">شناختی کارڈ نمبر میں 13 ہندسے ہوتے ہیں۔</string>
     <string name="student_details">تفصیلات</string>
     <string name="student_edit">طالب علم کی تفصیلات بدلیں</string>
+    <string name="student_discount">رعایت</string>
+    <string name="student_discount_hint">روپوں میں۔ رعایت نہ ہو تو خالی چھوڑیں۔</string>
+    <string name="student_discount_wrong">رعایت ماہانہ فیس سے زیادہ ہے۔</string>
+    <string name="student_fee">ماہانہ فیس</string>
+    <string name="student_fee_hint">روپوں میں، رعایت سے پہلے۔ یہ صرف ایڈمن دیکھ سکتے ہیں۔</string>
+    <string name="student_fee_none">ابھی درج نہیں</string>
+    <string name="student_to_pay">قابلِ ادائیگی</string>
+    <string name="student_to_pay_hint">ہر مہینے ادا کرنے ہیں: %1$s</string>
     <string name="student_father">والد</string>
     <string name="student_father_name">والد کا نام</string>
     <string name="student_gender">جنس</string>
@@ -45,7 +53,7 @@
     <string name="student_name">طالب علم کا نام</string>
     <string name="student_needed">یہ ضروری ہے۔</string>
     <string name="student_next_number">داخلہ نمبر %1$s ہو گا</string>
-    <string name="student_no_classes">ابھی کوئی کلاس نہیں۔ پہلے سیٹنگز میں شامل کریں۔</string>
+    <string name="student_no_classes">ابھی کوئی کلاس نہیں۔ پہلے ہوم سکرین پر کلاسیں کھول کر شامل کریں۔</string>
     <string name="student_no_number">واٹس ایپ نمبر نہیں</string>
     <string name="student_not_agreed">والدین نے اجازت نہیں دی</string>
     <string name="student_number">نمبر</string>
@@ -68,7 +76,6 @@
     <string name="student_whatsapp">واٹس ایپ نمبر</string>
     <string name="students_all_classes">تمام کلاسیں</string>
     <string name="students_choose_class">کلاس چنیں</string>
-    <string name="students_class">کلاس</string>
     <string name="students_in">%1$s، %2$s</string>
     <string name="students_more">مزید دکھائیں</string>
     <string name="students_no_class">آپ کو ابھی کوئی کلاس نہیں دی گئی۔ ایڈمن سے پوچھیں۔</string>
@@ -89,4 +96,17 @@
         <item quantity="other">%1$d والدین کو پیغام نہیں جا سکتے</item>
     </plurals>
     <string name="student_agrees_again">یہ نیا نمبر ہے۔ ان والدین سے پوچھ کر نشان لگائیں۔ تب تک کچھ نہیں بھیجا جائے گا۔</string>
+    <string name="students_show_of">کس کلاس کے طلبہ دیکھیں</string>
+    <string name="students_add">طلبہ شامل کریں</string>
+    <string name="student_add_one">ایک طالب علم شامل کریں</string>
+    <string name="student_add_one_detail">ایک چھوٹا فارم بھریں</string>
+    <string name="student_add_many">بہت سے طلبہ اکٹھے شامل کریں</string>
+    <string name="student_add_many_detail">ہماری تیار ایکسل فہرست کمپیوٹر یا فون پر بھریں، پھر یہاں اپ لوڈ کریں۔ نئے اسکول یا کلاس کے لیے بہترین۔</string>
+    <string name="student_father_is">والد: %1$s</string>
+    <string name="students_no_messages">جن والدین کو پیغام نہیں جاتا</string>
+    <plurals name="students_without_class">
+        <item quantity="one">%1$d طالب علم کی اس سال کوئی کلاس نہیں۔ نام سے تلاش کریں۔</item>
+        <item quantity="other">%1$d طلبہ کی اس سال کوئی کلاس نہیں۔ نام سے تلاش کریں۔</item>
+    </plurals>
+    <string name="students_class">کلاس</string>
 </resources>

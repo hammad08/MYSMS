@@ -172,13 +172,15 @@ class ImportScreensTest {
     @Test fun openedFromTheStudentsByAnAdmin() {
         show("en") { StudentsScreen(StudentsState(loading = false), true, StudentsActions({}, {}, {}, {}, { log += "one" }, {}, { log += "excel" })) {} }
         picture("students-none-en")
-        tap("From Excel")
-        tap("Add student")
+        tap("Add students")
+        tap("Add many students at once")
+        tap("Add students")
+        tap("Add one student")
         assertEquals(listOf<Any?>("excel", "one"), log)
     }
 
     @Test fun notOfferedToATeacher() {
         show("ur") { StudentsScreen(StudentsState(loading = false), false, StudentsActions({}, {}, {}, {}, {}, {}, {})) {} }
-        compose.onNodeWithText("ایکسل سے").assertDoesNotExist()
+        compose.onNodeWithText("طلبہ شامل کریں").assertDoesNotExist()
     }
 }

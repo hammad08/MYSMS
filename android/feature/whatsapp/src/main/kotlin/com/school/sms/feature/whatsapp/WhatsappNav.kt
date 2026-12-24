@@ -81,7 +81,8 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
             val model = hiltViewModel<NoticesViewModel>()
             val state by model.state.collectAsStateWithLifecycle()
             OnResume(model::refresh)
-            NoticesScreen(state, me.maySendNotices, NoticesActions({ onOpen(Route.SendNoticeWrite.path(it ?: NEW_NOTICE)) }, { onOpen(Route.SendNoticeAudience.path(it)) }, { onOpen(Route.SendReportsStatus.path(it)) }, model::more, model::refresh), onBack)
+            val act = NoticesActions({ onOpen(Route.SendNoticeWrite.path(it ?: NEW_NOTICE)) }, { onOpen(Route.SendNoticeAudience.path(it)) }, { onOpen(Route.SendReportsStatus.path(it)) }, model::more, model::refresh)
+            if (admin) MessagesScreen(state, act, { onOpen(it.pattern) }, onBack) else NoticesScreen(state, me.maySendNotices, act, onBack)
         }
         Route.SendNoticeWrite -> {
             val model = hiltViewModel<WriteNoticeViewModel>()

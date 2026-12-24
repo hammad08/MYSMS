@@ -36,6 +36,7 @@ fun SchoolTopAppBar(
     subtitle: String? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val back = onNavigateBack.takeUnless { LocalTabRoot.current }
     TopAppBar(
         title = {
             Column {
@@ -45,8 +46,8 @@ fun SchoolTopAppBar(
         },
         modifier = modifier,
         navigationIcon = {
-            if (onNavigateBack != null) {
-                IconButton(onClick = onNavigateBack) {
+            if (back != null) {
+                IconButton(onClick = back) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.ui_back))
                 }
             }

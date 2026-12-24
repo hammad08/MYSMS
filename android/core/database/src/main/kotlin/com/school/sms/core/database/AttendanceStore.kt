@@ -11,6 +11,7 @@ import com.school.sms.core.network.api.AttendanceSource
 import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.network.api.CorrectionRequest
 import com.school.sms.core.network.api.ErrorCode
+import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.ScanRequest
 import com.school.sms.core.network.api.ScanResultResult
 import com.school.sms.core.network.api.SyncItem
@@ -41,7 +42,7 @@ data class ClassDay(val children: List<Child>, val saved: Boolean, val saving: S
 /** What became of one scanned card. */
 sealed interface ScanAnswer {
     /** [onPhone]: kept here until there is internet; present or late is this phone's reckoning until the server decides. [name] is null when the phone does not know the child. */
-    data class Marked(val name: String?, val rollNo: Int?, val status: AttendanceStatus, val at: String, val onPhone: Boolean) : ScanAnswer
+    data class Marked(val name: String?, val rollNo: Int?, val status: AttendanceStatus, val at: String, val onPhone: Boolean, val section: SectionRow? = null) : ScanAnswer
     data class Already(val name: String?, val status: AttendanceStatus, val at: String) : ScanAnswer
     /** [reason]: one of the server's words, or "not_a_card". */
     data class Refused(val reason: String, val name: String? = null, val className: String? = null, val sectionName: String? = null) : ScanAnswer
@@ -76,6 +77,8 @@ class AttendanceStore @Inject constructor(
     private val device: DeviceId,
 ) {
     private val uploading = Mutex()
+    /** Class lists fetched since the app started: person, class and day. */
+    private val ahead = mutableSetOf<Triple<String, String, String>>()
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val waiting: Flow<List<WaitingEntry>> = session.state.map { (it as? SessionState.SignedIn)?.me?.id }.distinctUntilChanged()
@@ -108,6 +111,17 @@ class AttendanceStore @Inject constructor(
     suspend fun refreshDay(section: String, date: String): ApiFailure? {
         val user = session.userId ?: return signedOut
         return refreshDay(user, section, date)
+    }
+
+    /** Keeps the lists of these classes on the phone, so that every card can be scanned without internet. A long list of classes is fetched once a day. */
+    suspend fun fetchAhead(sections: List<String>, date: String) {
+        val user = session.userId ?: return
+        for (section in sections) {
+            val key = Triple(user, section, date)
+            if (sections.size > FEW && key in ahead) continue
+            if (refreshDay(user, section, date) == ApiFailure.Offline) return
+            ahead += key
+        }
     }
 
     /** For [user] only: nothing is asked or kept once someone else, or nobody, is signed in. */
@@ -154,13 +168,17 @@ class AttendanceStore @Inject constructor(
 
     /**
      * One scanned card. The server is asked first, but not for long: a line of children is waiting. Without an answer the scan is
-     * kept here under the same id, so that it does not matter whether the server had it already. [section] is empty at the gate.
+     * kept here under the same id, so that it does not matter whether the server had it already. Without a [section] the card says
+     * which class it is; the gate phone knows no classes and leaves that to the server.
      */
     suspend fun scan(text: String, section: String?, date: String, at: Instant): ScanAnswer {
         val me = (session.state.value as? SessionState.SignedIn)?.me ?: return ScanAnswer.Refused("signed_out")
         val card = Card.read(text) ?: return ScanAnswer.Refused("not_a_card")
         if (card.schoolId != me.schoolId) return ScanAnswer.Refused("wrong_school")
+        val gate = me.role == Role.GATE
         val child = dao.child(me.id, card.studentId)
+        val sections = if (gate) emptyList() else dao.sections(me.id)
+        val home = child?.let { c -> sections.find { it.sectionId == c.sectionId } }
         val waiting = dao.waitingFor(me.id, card.studentId, date)?.takeIf { it.problem == null }
         val known = dao.knownFor(me.id, card.studentId, date)
         // Someone marked absent or on leave who shows a card now is here after all; the server is told.
@@ -177,9 +195,12 @@ class AttendanceStore @Inject constructor(
                 if (r.result == ScanResultResult.INVALID || entry == null) {
                     return ScanAnswer.Refused(r.reason ?: "unknown_student", r.student?.name, r.student?.className, r.student?.sectionName)
                 }
-                if (section != null) dao.settle(listOf(KnownEntry(me.id, entry.studentId, date, section, entry.id, entry.status, entry.markedAt, entry.correctedAt)), emptySet(), emptyList(), emptyMap())
+                // The server's word on the class comes first: the child may have moved since the lists were fetched.
+                val place = r.student?.let { c -> sections.find { it.className == c.className && it.sectionName == c.sectionName } } ?: home
+                val room = section ?: place?.sectionId
+                if (room != null && !gate) dao.settle(listOf(KnownEntry(me.id, entry.studentId, date, room, entry.id, entry.status, entry.markedAt, entry.correctedAt)), emptySet(), emptyList(), emptyMap())
                 if (waiting != null) replaceByServer(me.id, waiting)
-                return if (r.result == ScanResultResult.MARKED) ScanAnswer.Marked(entry.studentName, entry.rollNo, entry.status, entry.markedAt, onPhone = false)
+                return if (r.result == ScanResultResult.MARKED) ScanAnswer.Marked(entry.studentName, entry.rollNo, entry.status, entry.markedAt, onPhone = false, place)
                 else ScanAnswer.Already(entry.studentName, entry.status, entry.markedAt)
             }
             refused?.status == 401 -> return ScanAnswer.Refused("signed_out")
@@ -187,15 +208,13 @@ class AttendanceStore @Inject constructor(
         }
 
         // Staff scan one class, whose list is on the phone. Another child would only be refused later, when nobody looks.
-        if (section != null && child?.sectionId != section) {
-            val other = child?.let { c -> dao.sections(me.id).find { it.sectionId == c.sectionId } }
-            return ScanAnswer.Refused(if (child == null) "not_in_list" else "other_section", child?.name, other?.className, other?.sectionName)
-        }
+        if (section != null && child?.sectionId != section) return ScanAnswer.Refused(if (child == null) "not_in_list" else "other_section", child?.name, home?.className, home?.sectionName)
+        if (!gate && child == null) return ScanAnswer.Refused("not_on_phone")
         val status = scanStatus(at, me.lateCutoff)
-        val row = WaitingEntry(id, me.id, card.studentId, date, section.orEmpty(), status, at.toString(), child?.rollNo, child?.name.orEmpty(), source = AttendanceSource.QR, token = text)
+        val row = WaitingEntry(id, me.id, card.studentId, date, (section ?: child?.sectionId.takeUnless { gate }).orEmpty(), status, at.toString(), child?.rollNo, child?.name.orEmpty(), source = AttendanceSource.QR, token = text)
         dao.save(listOf(row), waiting?.let(::stillToSave))
         scheduler.schedule()
-        return ScanAnswer.Marked(child?.name, child?.rollNo, status, at.toString(), onPhone = true)
+        return ScanAnswer.Marked(child?.name, child?.rollNo, status, at.toString(), onPhone = true, home)
     }
 
     private val AttendanceStatus.isHere get() = this == AttendanceStatus.PRESENT || this == AttendanceStatus.LATE
@@ -306,10 +325,14 @@ class AttendanceStore @Inject constructor(
         if (dao.countToSend(user) > 0 || dao.daysToSave(user).isNotEmpty()) scheduler.schedule()
     }
 
-    suspend fun forgetLists(user: String) = dao.forgetLists(user)
+    suspend fun forgetLists(user: String) {
+        ahead.removeAll { it.first == user }
+        dao.forgetLists(user)
+    }
 
     private companion object {
         const val BATCH = 200
+        const val FEW = 8
         const val PATIENCE_MS = 4_000L
     }
 }

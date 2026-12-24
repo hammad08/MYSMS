@@ -32,6 +32,7 @@ import { ResultSendingModule } from './messages/results/result-sending.module';
 import { DiaryModule } from './diary/diary.module';
 import { NoticesModule } from './notices/notices.module';
 import { ImportsModule } from './imports/imports.module';
+import { HomeModule } from './home/home.module';
 import { AttendanceReportsModule } from './attendance-reports/reports.module';
 
 /**
@@ -66,6 +67,7 @@ import { AttendanceReportsModule } from './attendance-reports/reports.module';
     DiaryModule,
     NoticesModule,
     ImportsModule,
+    HomeModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },

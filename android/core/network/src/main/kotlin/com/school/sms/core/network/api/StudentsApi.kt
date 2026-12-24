@@ -21,6 +21,7 @@ interface StudentsApi {
         @Query("sectionId") sectionId: String? = null,
         @Query("admissionNo") admissionNo: String? = null,
         @Query("sessionId") sessionId: String? = null,
+        @Query("unreachable") unreachable: Boolean? = null,
     ): StudentSummaryPage
 
     /** Add a student (admission number generated if blank). Roles: admin. */

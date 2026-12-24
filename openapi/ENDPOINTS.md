@@ -92,6 +92,7 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | POST | `/attendance/scan` | A, T, gate | Mark one student from a QR token (entry scan) |
 | POST | `/attendance/manual` | A, T | Save attendance for a section and date |
 | POST | `/attendance/sync` | A, T, gate | Upload offline entries |
+| GET | `/home` | A, T | What is left to do today, for the Home screen (T: own classes) |
 | GET | `/attendance/status` | A, T | Which sections have saved attendance on a day (T: own sections) |
 | GET | `/attendance/review` | A, T | Unscanned students awaiting teacher review |
 | POST | `/attendance/review/confirm` | A, T | Confirm reviewed absent/late/leave for unscanned students |

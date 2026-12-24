@@ -18,7 +18,7 @@ fun SettingsRoute(route: Route, me: Me, onOpen: (String) -> Unit, onBack: () -> 
         Route.SettingsSchool -> Loaded(hiltViewModel<SchoolViewModel>()) { m, s -> SchoolScreen(s, m::save, onBack, m::refresh) }
         Route.SettingsSessions -> Loaded(hiltViewModel<SessionsViewModel>()) { m, s -> SessionsScreen(s, SessionActions(m::save, m::makeCurrent, m::delete, m::clearMessage), onBack, m::refresh) }
         Route.SettingsStructure -> Loaded(hiltViewModel<ClassesViewModel>()) { m, s ->
-            ClassesScreen(s, ClassActions(m::addClass, m::renameClass, m::deleteClass, m::addSection, m::renameSection, m::deleteSection, m::clearMessage), { onOpen(Route.SettingsSessions.pattern) }, onBack, m::refresh)
+            ClassesScreen(s, ClassActions(m::addClass, m::renameClass, m::deleteClass, m::addSection, m::renameSection, m::deleteSection, m::clearMessage), { onOpen(Route.SettingsSessions.pattern) }, { onOpen(Route.SettingsSubjects.pattern) }, onBack, m::refresh)
         }
         Route.SettingsSubjects -> Loaded(hiltViewModel<SubjectsViewModel>()) { m, s -> SubjectsScreen(s, m::add, m::save, m::clearMessage, { onOpen(Route.SettingsStructure.pattern) }, onBack, m::refresh) }
         Route.SettingsTeachers -> Loaded(hiltViewModel<TeachersViewModel>()) { m, s -> TeachersScreen(s, { onOpen(Route.SettingsTeacher.path(it)) }, onBack, m::refresh) }

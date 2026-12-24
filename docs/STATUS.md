@@ -31,6 +31,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN7 | Sending on Android: reports (also from the class results) and notices, with a check before sending, the reasons for leaving someone out, and a status for each student with what to do about it. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check. Teachers see only what an admin lets them send. |
 | QA4 | Server setup guide (`docs/deploy/README.md`), followed step by step on a real PostgreSQL with a stand-in for Supabase, and the script for the platform owner and the WhatsApp details. What was not tried is listed at its end. |
 | AN8 | Daily diary on Android: writing, editing and sending the diary of a class. Checked with pictures and against the demo server; not yet on an emulator. |
+| AN9 | An easier app: tabs, a Home that shows today and what needs attention, one scanner for all classes, "Who is absent?", a Messages tab, students by class, setup steps for a new school, and plainer words. Checked with pictures and against the demo server; not yet on a phone. |
 
 ## In review
 - Test server on Render's free plan (`render.yaml`, `backend/src/start-hosted.ts`, `docs/deploy/render.md`): sets up database, storage, first school and admin by itself. Tried on a real PostgreSQL with a stand-in for Supabase, not yet on Render.

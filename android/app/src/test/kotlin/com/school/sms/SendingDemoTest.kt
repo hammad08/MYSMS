@@ -13,6 +13,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -68,9 +69,9 @@ class SendingDemoTest {
         call("/students/$usman", "PATCH", """{"whatsapp_number":"+923009999999","whatsapp_opt_in":true}""")
 
         cable = Cable(3001, 3000)
-        signIn("admin", "Send reports")
+        signIn("admin", "Manage school")
         fun choose() {
-            tap("Send reports")
+            tap("Send result cards")
             see(hasContentDescription("Class: Choose") and isEnabled())
             compose.onNodeWithContentDescription("Class: Choose").performClick()
             see(hasText("Class\u00A04\u00A0A", substring = true))
@@ -89,8 +90,8 @@ class SendingDemoTest {
         tap("Next: check 2 messages")
         see(hasText("The Term 2 result of", substring = true))
         see(hasText("1: Parent has not agreed", substring = true))
-        see(hasText("Send 2 reports") and isEnabled())
-        tap("Send 2 reports")
+        see(hasText("Send 2 result cards") and isEnabled())
+        tap("Send 2 result cards")
         see(hasText("1 of 2 sent"))
         see(hasText("Not on WhatsApp"))
         see(hasText("Parent has not agreed"))
@@ -124,15 +125,15 @@ class SendingDemoTest {
         val teacher = id(call("/teachers", "POST", """{"name":"Class Four","email":"four@demo.test","temporary_password":"demo-password"}"""))
         call("/teacher-assignments", "POST", """{"user_id":"$teacher","section_id":"$section"}""")
         cable = Cable(3001, 3000)
-        signIn("four", "Enter marks")
-        for (hidden in listOf("Send reports", "Send notice", "Send today’s diary")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        signIn("four", "Attendance today")
+        for (hidden in listOf("Send result cards", "Send a notice", "Send today’s homework")) compose.onNodeWithText(hidden).assertDoesNotExist()
 
         call("/teachers/$teacher", "PATCH", """{"can_send_results":true}""")
-        compose.onNodeWithText("Enter marks").performClick()
-        see(hasContentDescription("Back"))
-        compose.onNodeWithContentDescription("Back").performClick()
-        tap("Send reports") // without signing in again
-        for (hidden in listOf("Send notice", "Send today’s diary")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        tap("Marks")
+        see(hasText("Term 1"))
+        tap("Home")
+        tap("Send result cards") // without signing in again
+        for (hidden in listOf("Send a notice", "Send today’s homework")) compose.onNodeWithText(hidden).assertDoesNotExist()
         see(hasContentDescription("Class: Choose") and isEnabled())
         compose.onNodeWithContentDescription("Class: Choose").performClick()
         see(hasText("Class\u00A04\u00A0A", substring = true))
@@ -142,8 +143,8 @@ class SendingDemoTest {
         tap("Term 1")
         tap("Next: check", part = true)
         see(hasText("An admin can unlock them later", substring = true))
-        see(hasText("Send ", substring = true) and hasText("report", substring = true) and isEnabled())
-        compose.onNode(hasText("Send ", substring = true) and hasText("report", substring = true) and isEnabled()).performClick()
+        see(hasText("Send ", substring = true) and hasText("result card", substring = true) and isEnabled())
+        compose.onNode(hasText("Send ", substring = true) and hasText("result card", substring = true) and isEnabled()).performClick()
         see(hasText("Back to home"))
         val batch = id(call("/messages/batches?kind=result"))
         see(hasText("sent", substring = true))
@@ -151,15 +152,15 @@ class SendingDemoTest {
         assertTrue(detail, "\"created_by_name\":\"Class Four\"" in detail || teacher in detail || "Class Four" in detail)
         assertTrue("\"locked\":true" in call("/exams/marks?sectionId=$section&term=1"))
         compose.onNodeWithText("Back to home").performClick()
-        see(hasText("Send reports"))
+        see(hasText("Send result cards"))
     }
 
     @Test fun `a notice goes from the admin to everyone, and from a teacher to their class`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         fun write(home: String, title: String) {
-            compose.onNodeWithText(home).performClick()
-            see(hasText("Written and sent"))
-            tap("Write a notice")
+            compose.onNodeWithText(home).performScrollTo().performClick()
+            see(hasText("Title") and hasSetTextAction() or hasText("Written and sent"))
+            if (compose.onAllNodesWithText("Written and sent").fetchSemanticsNodes().isNotEmpty()) tap("Write a notice") // a teacher sees their own first
             see(hasText("Title") and hasSetTextAction())
             compose.onNode(hasText("Title") and hasSetTextAction()).performTextInput(title)
             compose.onNodeWithContentDescription("Notice in English").performScrollTo().performTextInput("The school is closed on Friday.")
@@ -169,8 +170,8 @@ class SendingDemoTest {
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Who gets it?"))
         }
         cable = Cable(3001, 3000)
-        signIn("admin", "Send notice")
-        write("Send notice", "Closed on Friday")
+        signIn("admin", "Send a notice")
+        write("Send a notice", "Closed on Friday")
         compose.onNodeWithText("All parents").performScrollTo().performClick()
         see(hasText("Send to", substring = true) and isEnabled())
         val count = find("Send to (\\d+) parents", compose.onNode(hasText("Send to", substring = true)).printToString()).toInt()
@@ -179,16 +180,17 @@ class SendingDemoTest {
         tap("Yes, send to $count parents")
         see(hasText("$count of $count sent"))
         compose.onNodeWithText("Back to home").performClick()
-        tap("Send notice")
-        see(hasText("$count of $count sent") or hasText("Closed on Friday", substring = true)) // the history
-        compose.onNodeWithContentDescription("Back").performClick()
-        see(hasContentDescription("Settings"))
-        compose.onNodeWithContentDescription("Settings").performClick()
+        tap("Messages")
+        see(hasText("Closed on Friday", substring = true)) // the history
+        see(hasText("Sent to $count parents", substring = true))
+        tap("Home")
+        see(hasText("Settings"))
+        compose.onNodeWithText("Settings").performClick()
         see(hasText("Sign out"))
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
 
-        signIn("teacher", "Send notice")
-        write("Send notice", "Bring your books")
+        signIn("teacher", "Send a notice")
+        write("Send a notice", "Bring your books")
         compose.onNodeWithText("All parents").assertDoesNotExist()
         compose.onNodeWithText("One section").performScrollTo().performClick()
         see(hasText("Send to", substring = true) and isEnabled())
@@ -197,7 +199,7 @@ class SendingDemoTest {
         tap("Yes, send to $own parents")
         see(hasText("$own of $own sent")) // the same page as for the admin
         compose.onNodeWithText("Back to home").performClick()
-        tap("Send notice")
+        tap("Send a notice")
         see(hasText("$own of $own sent"))
         compose.onNodeWithText("Closed on Friday", substring = true).assertDoesNotExist() // the admin's
         tap("Bring your books", part = true)

@@ -68,6 +68,12 @@ export function readRows(data: Uint8Array): RawRow[] {
   return out;
 }
 
+/** Whole rupees, also as "Rs. 3,500/-" or 3500.00. null for anything else, such as 10%. */
+export function parseRupees(text: string): number | null {
+  const m = /^(?:rs\.?|pkr)?\s*(\d{1,9}|\d{1,3}(?:,\d{2,3})+)(?:\.0+)?\s*(?:\/[-=])?$/i.exec(latinDigits(text));
+  return m ? Number(m[1].replace(/,/g, '')) : null;
+}
+
 /** Day first, as written in Pakistan, or year first. null when it is not a real date. */
 export function parseDate(text: string): string | null {
   const s = latinDigits(text);
@@ -93,6 +99,8 @@ const PROBLEM: Partial<Record<Field, [code: string, message: string]>> = {
   whatsapp_number: ['invalid_number', 'This is not a valid WhatsApp number. Example: 03001234567'],
   whatsapp_opt_in: ['invalid_choice', 'Write Yes or No, or leave it empty'],
   preferred_language: ['invalid_choice', 'Write English or Urdu, or leave it empty'],
+  monthly_fee: ['invalid_amount', 'Write whole rupees, for example 3500'],
+  fee_discount: ['invalid_amount', 'Write whole rupees, for example 500, not a percentage'],
 };
 const key = (s: string) => clean(s).toLowerCase();
 const classKey = (s: string) => key(afterClass(s));
@@ -126,6 +134,7 @@ export function checkRow(raw: RawRow, sections: SectionOption[]): CheckedRow {
       else body[field] = date;
     } else if (field === 'roll_no') { const s = latinDigits(text); if (/^\d{1,9}$/.test(s)) body[field] = Number(s); else problem(field); }
     else if (field === 'father_cnic') { const s = latinDigits(text); if (/^[\d\s-]+$/.test(s)) body[field] = s.replace(/[\s-]/g, ''); else problem(field); }
+    else if (field === 'monthly_fee' || field === 'fee_discount') { const n = parseRupees(text); if (n === null) problem(field); else body[field] = n; }
     else body[field] = field === 'whatsapp_number' ? latinDigits(text) : text;
   }
 

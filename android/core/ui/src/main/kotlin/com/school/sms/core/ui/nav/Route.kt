@@ -54,6 +54,8 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
 
     // Students
     data object StudentList : Route("students", "Students", Access.STAFF)
+    /** Only those whose parents cannot get messages. */
+    data object StudentsUnreachable : Route("students/unreachable", "Parents who cannot get messages", Access.ADMIN_ONLY)
     data object StudentAdd : Route("students/add/{sectionId}", "Add student", Access.ADMIN_ONLY)
     data object StudentImportCsv : Route("students/import", "Import CSV", Access.ADMIN_ONLY)
     data object StudentBulkCards : Route("students/cards", "Bulk card sheet", Access.ADMIN_ONLY)
@@ -69,13 +71,13 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     data object ExamsMarksEntry : Route("exams/term/{term}/marks/{sectionId}/{classSubjectId}", "Marks entry", Access.STAFF)
     data object ExamsResults : Route("exams/results/{term}/{sectionId}", "Class results", Access.STAFF)
     data object ExamsStudentReport : Route("exams/report/{term}/{studentId}", "Student report", Access.STAFF)
-    data object ExamsConfig : Route("exams/max-marks/{classId}", "Maximum marks", Access.ADMIN_ONLY)
+    data object ExamsConfig : Route("exams/max-marks/{classId}", "Total marks", Access.ADMIN_ONLY)
     data object ExamsGrading : Route("exams/grading", "Grading criteria", Access.ADMIN_ONLY)
     data object ExamsGradeLimits : Route("exams/grading/limits", "Grade limits", Access.ADMIN_ONLY)
 
     // Attendance
     data object AttendanceHome : Route("attendance", "Attendance", Access.STAFF)
-    data object AttendanceTake : Route("attendance/take", "Take attendance", Access.STAFF)
+    data object AttendanceTake : Route("attendance/class/{section}", "Take attendance", Access.STAFF)
     data object AttendanceWaiting : Route("attendance/waiting", "Saved on this phone", Access.STAFF)
     data object AttendanceReviewUnscanned : Route("attendance/review", "Review unscanned", Access.STAFF)
     data object AttendanceToday : Route("attendance/today", "Today", Access.STAFF)
@@ -83,7 +85,8 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
 
     // Daily diary
     data object DiaryPicker : Route("diary", "Daily Diary", Access.STAFF)
-    data object DiaryEntries : Route("diary/{classId}/{sectionId}/{date}", "Diary entries", Access.STAFF)
+    /** The same screen with the class already chosen. */
+    data object DiaryOf : Route("diary/of/{sectionId}", "Daily Diary", Access.STAFF)
     data object DiaryEntryForm : Route("diary/{classId}/{sectionId}/{date}/entry", "Diary entry", Access.STAFF)
     data object DiaryPublish : Route("diary/{classId}/{sectionId}/{date}/publish", "Publish and send", Access.STAFF)
 
@@ -121,23 +124,30 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
 object RouteCatalog {
     val all: List<Route> = listOf(
         Route.Splash, Route.Login, Route.Scanner, Route.Home,
-        Route.StudentList, Route.StudentAdd, Route.StudentImportCsv, Route.StudentBulkCards,
+        Route.StudentList, Route.StudentsUnreachable, Route.StudentAdd, Route.StudentImportCsv, Route.StudentBulkCards,
         Route.StudentProfile, Route.StudentEdit, Route.StudentContact, Route.StudentGuardians, Route.StudentQrCard,
         Route.ExamsTermPicker, Route.ExamsMarksEntry, Route.ExamsResults,
         Route.ExamsStudentReport, Route.ExamsConfig, Route.ExamsGrading, Route.ExamsGradeLimits,
         Route.AttendanceHome, Route.AttendanceTake, Route.AttendanceWaiting, Route.AttendanceReviewUnscanned,
         Route.AttendanceToday, Route.AttendanceReports,
-        Route.DiaryPicker, Route.DiaryEntries, Route.DiaryEntryForm, Route.DiaryPublish,
+        Route.DiaryPicker, Route.DiaryOf, Route.DiaryEntryForm, Route.DiaryPublish,
         Route.SendReportsWizard, Route.SendReportsOf, Route.SendReportsStatus, Route.SendNoticeCompose, Route.SendNoticeWrite, Route.SendNoticeAudience,
         Route.SettingsHome, Route.SettingsSchool, Route.SettingsSessions, Route.SettingsStructure, Route.SettingsSubjects,
         Route.SettingsTeachers, Route.SettingsTeacher, Route.SettingsLateCutoff, Route.SettingsAdmission, Route.SettingsWhatsApp, Route.SettingsAuditLogs,
     )
 
-    /** The six dashboard tiles from the requirements, in order. */
-    val homeTiles: List<Route> = listOf(
-        Route.StudentList, Route.ExamsTermPicker, Route.AttendanceHome,
-        Route.DiaryPicker, Route.SendReportsWizard, Route.SendNoticeCompose,
-    )
+    /** The tabs at the bottom, in order. */
+    fun tabs(role: Role?): List<Route> = when (role) {
+        Role.ADMIN -> listOf(Route.Home, Route.StudentList, Route.AttendanceHome, Route.ExamsTermPicker, Route.SendNoticeCompose)
+        Role.TEACHER -> listOf(Route.Home, Route.AttendanceHome, Route.ExamsTermPicker, Route.DiaryPicker, Route.StudentList)
+        Role.GATE, null -> emptyList()
+    }
+
+    /** Screens that belong to Home and keep the tabs in reach. The others have a form or a choice to finish first. */
+    private val underHome = setOf(Route.SettingsHome, Route.SettingsTeachers, Route.SettingsStructure)
+
+    /** The tab that [route] shows as chosen, or null when it is drawn without tabs. */
+    fun tabOf(role: Role?, route: Route?): Route? = tabs(role).let { tabs -> if (route in tabs) route else Route.Home.takeIf { route in underHome && tabs.isNotEmpty() } }
 
     private val byPattern: Map<String, Route> = all.associateBy { it.pattern }
 

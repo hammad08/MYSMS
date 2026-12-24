@@ -1,6 +1,7 @@
 package com.school.sms.feature.diary
 
 import androidx.annotation.StringRes
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.school.sms.core.network.ApiFailure
@@ -84,7 +85,7 @@ internal fun DiaryEntry?.line(subjectId: String) = this?.lines?.find { it.subjec
 
 @HiltViewModel
 class DiaryViewModel @Inject constructor(
-    private val diary: DiaryApi, private val auth: AuthApi, private val settings: SettingsApi, private val sessions: SessionsApi, private val classes: ClassesApi,
+    private val saved: SavedStateHandle, private val diary: DiaryApi, private val auth: AuthApi, private val settings: SettingsApi, private val sessions: SessionsApi, private val classes: ClassesApi,
     private val sections: SectionsApi, private val classSubjects: ClassSubjectsApi, private val students: StudentsApi,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DiaryState())
@@ -108,7 +109,7 @@ class DiaryViewModel @Inject constructor(
                 me = who.await()
                 _state.update { s ->
                     val today = SchoolTime.today()
-                    val section = rooms.find { it.id == s.section?.id } ?: rooms.singleOrNull()
+                    val section = rooms.find { it.id == (s.section?.id ?: saved.get<String>("sectionId")) } ?: rooms.singleOrNull()
                     // Left open overnight, the screen moves on to the new day, unless something is being written.
                     val date = (if (s.date == s.today && s.draft == null) today else s.date).let { d -> if (session == null) d else d.coerceIn(session) }
                     val next = s.copy(today = today, session = session ?: today..today, off = off, sections = rooms, choosing = s.choosing && rooms.size > 1 || section == null && rooms.isNotEmpty())

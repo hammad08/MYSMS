@@ -43,7 +43,7 @@ import com.school.sms.core.network.api.PublicationStatusStatus
 import com.school.sms.core.network.api.Section
 import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.ChoiceGrid
-import com.school.sms.core.ui.components.HeaderButton
+import com.school.sms.core.ui.components.HeaderChoice
 import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SecondaryButton
@@ -83,8 +83,8 @@ fun ExamsScreen(state: ExamsState, admin: Boolean, act: ExamsActions, onBack: ()
     var choosing by remember { mutableStateOf(false) }
     val rooms = state.rooms
     FormPage(
-        stringResource(R.string.exams_title), PageState(state.takeIf { rooms != null }, failure = state.failure), onBack, act.retry, subtitle = state.room?.label ?: " ",
-        actions = { if (rooms != null && rooms.size > 1) HeaderButton({ choosing = true }, Modifier.padding(end = 12.dp)) { Text(stringResource(R.string.exams_change), style = MaterialTheme.typography.titleSmall) } },
+        stringResource(if (admin) R.string.exams_title else R.string.exams_title_teacher), PageState(state.takeIf { rooms != null }, failure = state.failure), onBack, act.retry, subtitle = state.term?.takeIf { state.room != null }?.let { termName(it) } ?: " ",
+        actions = { if (!rooms.isNullOrEmpty()) HeaderChoice(state.room?.label ?: stringResource(R.string.exams_choose_class), stringResource(R.string.exams_choose_class), Modifier.padding(end = 12.dp)) { choosing = true } },
         footer = if (state.sheet == null || state.sheet.students.isEmpty() || state.sheet.subjects.isEmpty()) null else ({ PrimaryButton(stringResource(R.string.exams_results), act.results, Modifier.fillMaxWidth()) }),
     ) {
         if (state.room == null) {

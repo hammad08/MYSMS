@@ -1,6 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import {
-  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, Min,
+  ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsISO8601, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min,
   ValidateIf, ValidateNested,
 } from 'class-validator';
 import { PaginationQuery } from '../common/http/pagination';
@@ -13,6 +13,8 @@ const patchOnly = () => ValidateIf((_o, v) => v !== undefined);
 
 export const CNIC_RE = /^\d{5}-?\d{7}-?\d$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+/** Whole rupees. The columns have the same limit. */
+export const MAX_FEE = 9_999_999;
 const PHONE_MSG = 'Enter a valid WhatsApp number (for example 03001234567 or +923001234567)';
 
 export class StudentListQuery extends PaginationQuery {
@@ -22,6 +24,8 @@ export class StudentListQuery extends PaginationQuery {
   @IsOptional() @IsUUID() sectionId?: string;
   @IsOptional() @IsString() @MaxLength(50) @trim() admissionNo?: string;
   @IsOptional() @IsUUID() sessionId?: string;
+  /** Only students whose parent gets no messages: no number, or the parent has not agreed. */
+  @IsOptional() @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value)) @IsBoolean() unreachable?: boolean;
   /** Admin only: list soft-deleted students (to restore them). */
   @IsOptional() @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value)) @IsBoolean() deleted?: boolean;
 }
@@ -43,6 +47,9 @@ export class StudentCreateDto {
   @IsOptional() @IsBoolean() whatsapp_opt_in?: boolean;
   @IsOptional() @IsIn(['en', 'ur']) preferred_language?: 'en' | 'ur';
   @IsString() @MaxLength(500) @trim() address!: string;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_FEE) monthly_fee?: number;
+  /** Rupees off the monthly fee, at most all of it. Absent means 0. */
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_FEE) fee_discount?: number;
 }
 
 export class StudentPatchDto {
@@ -59,6 +66,8 @@ export class StudentPatchDto {
   @patchOnly() @IsBoolean() whatsapp_opt_in?: boolean;
   @IsOptional() @IsIn(['en', 'ur']) preferred_language?: 'en' | 'ur' | null;
   @patchOnly() @IsString() @MaxLength(500) @trim() address?: string;
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_FEE) monthly_fee?: number | null;
+  @patchOnly() @IsInt() @Min(0) @Max(MAX_FEE) fee_discount?: number;
 }
 
 export class GuardianWriteDto {

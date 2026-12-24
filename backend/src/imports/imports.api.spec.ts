@@ -16,7 +16,7 @@ const post = async (path: string, body: object, s = A) => request(t.http).post(`
 const upload = async (file: Buffer, s = A, name = 'students.xlsx') => request(t.http).post('/api/v1/students/import/preview').set('Authorization', await auth(s)).attach('file', file, name);
 
 type Row = (string | number | null)[];
-const ALL = [...NEEDED, 'Admission No', 'Roll No', 'WhatsApp Permission', 'Message Language', 'Guardian Name', 'Address'];
+const ALL = [...NEEDED, 'Admission No', 'Roll No', 'WhatsApp Permission', 'Message Language', 'Guardian Name', 'Address', 'Monthly Fee', 'Discount'];
 let seq = 0;
 /** A good row; `more` sets cells by heading. */
 const child = (more: Record<string, string | number | null> = {}): Row => {
@@ -122,6 +122,23 @@ it('reports every problem with its row and column, and never repeats a CNIC or n
   expect(await count()).toBe(before + 3);
 });
 
+it('reads the fee and discount in rupees, and an update never leaves a discount above the fee', async () => {
+  const cnic = '35202-6666666-1', me = { 'Student Name': 'Feeha', 'Father CNIC': cnic, 'WhatsApp Number': '03006666661' };
+  const p = await preview([
+    child({ ...me, 'Monthly Fee': 'Rs. 3,500/-', Discount: 500 }), child({ 'Student Name': 'No fee' }), child({ 'Student Name': 'Only fee', 'Monthly Fee': '2000.00' }), // 2 3 4
+    child({ 'Monthly Fee': 1000, Discount: '10%' }), child({ 'Monthly Fee': 1000, Discount: 1001 }), child({ Discount: 5 }), child({ 'Monthly Fee': '99.5', Discount: 5 }), // 5 6 7 8
+  ]);
+  expect(problems(p)).toEqual([[5, 'Discount', 'invalid_amount'], [6, 'Discount', 'discount_over_fee'], [7, 'Discount', 'discount_over_fee'], [8, 'Monthly Fee', 'invalid_amount']]);
+  await commit(p);
+  expect(await byName('Feeha')).toMatchObject({ monthly_fee: 3500, fee_discount: 500 });
+  expect(await byName('No fee')).toMatchObject({ monthly_fee: null, fee_discount: 0 });
+  expect(await byName('Only fee')).toMatchObject({ monthly_fee: 2000, fee_discount: 0 });
+
+  expect((await commit(await preview([child({ ...me, 'Monthly Fee': 400 })]), 'update')).body).toMatchObject({ updated_rows: 0, error_rows: 1 });
+  expect((await commit(await preview([child({ ...me, 'Monthly Fee': 4000 })]), 'update')).body).toMatchObject({ updated_rows: 1 });
+  expect(await byName('Feeha')).toMatchObject({ monthly_fee: 4000, fee_discount: 500 });
+});
+
 it('knows students the school already has: skips or updates them, and never writes over somebody else', async () => {
   const cnic = '35202-4444444-1';
   const first = await preview([child({ 'Student Name': 'Bilal', 'Father CNIC': cnic, 'Roll No': 41, 'WhatsApp Permission': 'Yes', 'WhatsApp Number': '03004444441', Address: 'Old' }), child({ 'Student Name': 'Fatima', 'Roll No': 42 }), child({ 'Student Name': 'Gone', 'Admission No': 'G-1' })]);
@@ -222,7 +239,7 @@ it('refuses an old preview, another session, other schools, teachers, and files 
   expect((await commit(misplaced)).body).toMatchObject({ created_rows: 1 });
   expect(await byName('Zero One')).toBeTruthy();
   const number = await upload(excel([[...child(), '1']], [...ALL, '03007654321']));
-  expect(number.body.error.details).toEqual([{ field: 'O', code: 'unknown_column', message: expect.not.stringContaining('7654321') }]);
+  expect(number.body.error.details).toEqual([{ field: 'Q', code: 'unknown_column', message: expect.not.stringContaining('7654321') }]);
 
   const heading = await upload(excel([[...child(), 'Red', '4']], [...ALL, 'Colour', 'Bus']));
   expect([heading.status, heading.body.error.details.map((d: any) => [d.field, d.code])]).toEqual([422, [['Colour', 'unknown_column'], ['Bus', 'unknown_column']]]);

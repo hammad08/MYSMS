@@ -74,7 +74,8 @@ class NoticesViewModel @Inject constructor(private val api: NoticesApi, private 
         val me = session.me
         val drafts = async { list(NoticeStatus.DRAFT) }
         if (me?.role == Role.ADMIN) {
-            val shown = (1..pages).map { messages.listMessageBatches(it, SHOWN, MessageKind.NOTICE) }
+            // The Messages tab: result cards, notices and the diary together.
+            val shown = (1..pages).map { messages.listMessageBatches(it, SHOWN) }
             val (own, others) = drafts.await().partition { it.createdBy == me.id }
             NoticeList(own, others, shown.flatMap { it.data }.distinctBy { it.id }, shown.last().pagination.totalPages > pages)
         } else {

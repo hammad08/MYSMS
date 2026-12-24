@@ -100,7 +100,7 @@ const CASES: Record<string, Case> = {
   'POST /attendance/review/confirm': { roles: AT, body: () => ({ section_id: A.sectionA, date: DAY, decisions: fx.students.slice(1).map((s) => ({ student_id: s.studentId, status: 'absent' })) }) },
   'GET /attendance/conflicts': { roles: AT, path: () => `/attendance/conflicts?sectionId=${A.sectionA}` },
   'PATCH /attendance/:id': { roles: AT, path: byId('/attendance', () => x.attendance), body: () => ({ status: 'leave', reason: 'Was sick' }) },
-  'GET /attendance/status': { roles: AT },
+  'GET /attendance/status': { roles: AT }, 'GET /home': { roles: AT },
   'GET /attendance/daily': { roles: AT, path: () => `/attendance/daily?${day()}` }, 'GET /attendance/daily.csv': { roles: AT, path: () => `/attendance/daily.csv?${day()}` },
   'GET /attendance/monthly': { roles: AT, path: () => `/attendance/monthly?sectionId=${A.sectionA}&month=2026-12` }, 'GET /attendance/monthly.csv': { roles: AT, path: () => `/attendance/monthly.csv?sectionId=${A.sectionA}&month=2026-12` },
   'GET /attendance/student/:id': { roles: AT, path: byId('/attendance/student', kid) }, 'GET /attendance/student/:id.csv': { roles: AT, path: byId('/attendance/student', kid, '.csv') },

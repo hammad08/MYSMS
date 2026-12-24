@@ -41,8 +41,7 @@ class RouteGuardTest {
 
     @Test
     fun teacherSeesEverythingButSettings() {
-        assertEquals(RouteCatalog.homeTiles, RouteGuard.visible(Role.ADMIN, RouteCatalog.homeTiles))
-        assertEquals(RouteCatalog.homeTiles, RouteGuard.visible(Role.TEACHER, RouteCatalog.homeTiles))
+        listOf(Role.ADMIN, Role.TEACHER).forEach { role -> assertEquals(RouteCatalog.tabs(role), RouteGuard.visible(role, RouteCatalog.tabs(role))) }
         listOf(Route.SettingsHome, Route.StudentAdd, Route.StudentImportCsv, Route.StudentQrCard)
             .forEach { assertFalse(it.pattern, RouteGuard.canOpen(Role.TEACHER, it)) }
     }
@@ -72,6 +71,15 @@ class RouteGuardTest {
             assertEquals(GuardDecision.Allow, RouteGuard.decide(Role.ADMIN, it))
         }
         assertEquals(GuardDecision.Redirect(Route.Home), RouteGuard.decide(Role.ADMIN, Route.Login))
+    }
+
+    @Test
+    fun tabsStayOnTheFirstScreenOfEachPart() {
+        assertEquals(Route.SendNoticeCompose, RouteCatalog.tabOf(Role.ADMIN, Route.SendNoticeCompose))
+        assertEquals("a teacher's notices are not a tab", null, RouteCatalog.tabOf(Role.TEACHER, Route.SendNoticeCompose))
+        assertEquals(Route.Home, RouteCatalog.tabOf(Role.ADMIN, Route.SettingsTeachers))
+        assertEquals(null, RouteCatalog.tabOf(Role.ADMIN, Route.StudentAdd))
+        assertEquals(null, RouteCatalog.tabOf(Role.GATE, Route.Scanner))
     }
 
     @Test

@@ -1,6 +1,8 @@
 package com.school.sms
 
 import android.app.Application
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
@@ -95,17 +97,17 @@ class DemoAppTest {
     @Test fun `each person signs in to their own screen and out again`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         cable = Cable(3001, 3000)
-        for ((who, landing) in listOf("teacher" to "Enter marks", "admin" to "Send reports", "gate" to "All scans are uploaded.")) {
+        for ((who, landing) in listOf("teacher" to "Attendance today", "admin" to "Manage school", "gate" to "All scans are uploaded.")) {
             signIn(who, landing)
             assertFalse("the token is stored as text", saved!!.contains("eyJhbGci")) // how every token begins; three letters alone turn up in ciphertext by chance
             when (who) {
                 "teacher" -> {
-                    compose.waitUntilAtLeastOneExists(hasText("not marked yet", substring = true) or hasText("is marked", substring = true) or hasText("weekly holiday", substring = true), WAIT)
+                    compose.waitUntilAtLeastOneExists(hasText("Not marked yet") or hasText("Saved:", substring = true) or hasText("weekly holiday", substring = true), WAIT)
                     compose.onNodeWithContentDescription("Sign out").performClick()
                 }
                 "admin" -> {
-                    compose.waitUntilAtLeastOneExists(hasText("classes marked", substring = true) or hasText("All classes are marked") or hasText("weekly holiday", substring = true), WAIT)
-                    compose.onNodeWithContentDescription("Settings").performClick()
+                    compose.waitUntilAtLeastOneExists(hasText("taken attendance", substring = true) or hasText("weekly holiday", substring = true), WAIT)
+                    compose.onNodeWithText("Settings").performClick()
                     compose.onNodeWithText("Sign out").performScrollTo().performClick()
                 }
                 else -> compose.onNodeWithText("Sign out").performClick()
@@ -119,34 +121,42 @@ class DemoAppTest {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         assumeTrue("no attendance on the weekly holiday", SchoolTime.today().dayOfWeek != DayOfWeek.SUNDAY)
         cable = Cable(3001, 3000)
-        signIn("teacher", "Enter marks")
-        see(hasText("is not marked yet", substring = true))
+        signIn("teacher", "Attendance today")
+        see(hasText("Not marked yet"))
+        tab("Attendance")
+        val mine = hasText("Class\u00A05\u00A0A", substring = true) and hasClickAction()
+        see(mine)
         // The class list is fetched ahead; opening the class once shows that it is there.
-        compose.onNodeWithText("Mark by hand").performClick()
+        compose.onNode(mine).performClick()
         see(hasText("Ali Raza"))
         compose.onNodeWithContentDescription("Back").performClick()
 
         cable!!.cut()
-        see(hasText("Mark by hand"))
-        compose.onNodeWithText("Mark by hand").performClick()
+        see(mine)
+        compose.onNode(mine).performClick()
         see(hasText("Ali Raza"))
         compose.onAllNodesWithText("Absent")[0].performClick()
         compose.onNodeWithContentDescription("Back").performClick()
         see(hasText("Save before you leave?"))
         compose.onNodeWithText("Save and leave").performClick()
-        see(hasText("7 entries are saved on this phone. They upload when you are online."))
+        tab("Home")
+        see(hasText("7 students’ attendance is only on this phone"))
         assertFalse(""""saved":true""" in status())
 
         cable = Cable(3001, 3000)
-        compose.onNodeWithText("Mark by hand").performClick()
+        tab("Attendance")
+        compose.onNode(mine).performClick()
         see(hasText("Saved on this phone at", substring = true) or hasText("Saved at", substring = true)) // the upload may be quicker
         compose.onNodeWithContentDescription("Back").performClick()
         compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED) // as when coming back to the app
-        see(hasText("is marked", substring = true))
-        compose.onNodeWithText("7 entries are saved on this phone. They upload when you are online.").assertDoesNotExist()
+        see(hasText("Saved: 1 absent"))
+        tab("Home")
+        see(hasText("Saved: 1 absent"))
+        compose.onNodeWithText("only on this phone", substring = true).assertDoesNotExist()
+        tab("Attendance")
         assertTrue(""""saved":true""" in status())
 
-        compose.onNodeWithText("Mark by hand").performClick()
+        compose.onNode(mine).performClick()
         see(hasText("Saved at", substring = true))
         compose.onAllNodesWithText("Late")[0].performClick()
         compose.onNodeWithText("Save attendance").performClick()
@@ -166,7 +176,7 @@ class DemoAppTest {
         try {
             fun admin(path: String) = call(path, adminToken)
             fun first(json: String, name: String) = Regex("\"$name\":\"([^\"]+)").find(json)!!.groupValues[1]
-            val cards = listOf("Omar", "Sana", "Usman", "Ali").associateWith { first(admin("/students/${first(admin("/students?q=$it"), "id")}/qr"), "token") }
+            val cards = listOf("Omar", "Sana", "Usman").associateWith { first(admin("/students/${first(admin("/students?q=$it"), "id")}/qr"), "token") }
             val today = SchoolTime.today()
 
             cable = Cable(3001, 3000)
@@ -184,29 +194,29 @@ class DemoAppTest {
             compose.onAllNodesWithText("Sign out").onLast().performClick()
 
             cable = Cable(3001, 3000)
-            signIn("admin", "Send reports")
-            see(hasText("classes marked", substring = true) or hasText("1 of 2", substring = true))
-            compose.onNodeWithText("Scan cards").performClick()
-            see(hasText("Choose class"))
-            compose.onNodeWithText("Class\u00A04\u00A0A", substring = true).performClick()
-            compose.onNodeWithText("Open", substring = true).performClick()
-            see(hasText("2 not scanned yet")) // Omar was scanned at the gate; the gate phone still keeps Sana
-            compose.runOnUiThread { show(cards.getValue("Ali")) }
-            see(hasText("This student is in", substring = true))
+            signIn("admin", "Manage school")
+            see(hasText("taken attendance", substring = true))
+            compose.onNodeWithText("Scan student cards").performClick()
+            see(hasText("Hold the card inside the frame.")) // nothing was asked
+            val fetched = System.nanoTime() + TimeUnit.SECONDS.toNanos(3) // the lists of the classes come meanwhile
+            compose.waitUntil(WAIT) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); System.nanoTime() > fetched }
             cable!!.cut()
             compose.runOnUiThread { show(cards.getValue("Sana")); show(cards.getValue("Usman")) }
-            see(hasText("0 not scanned yet"))
+            see(hasText("2 scanned"))
             see(hasText("Kept on this phone at", substring = true))
-            compose.onNodeWithText("Next: check and save").performClick()
-            see(hasText("Not saved yet"))
-            compose.onNodeWithText("Save attendance").performClick()
-            see(hasText("Saved on this phone at", substring = true))
+            compose.onNodeWithText("Done: see who is absent").performClick()
+            see(hasText("Save Class\u00A04\u00A0A", substring = true) or hasText("Save \u2066Class\u00A04\u00A0A\u2069"))
+            see(hasText("Nobody is absent.")) // Omar was scanned at the gate
+            compose.onNode(hasText("Save \u2066Class\u00A04\u00A0A\u2069")).performClick()
+            see(hasText("Saved on this phone", substring = true) or hasText("Saved"))
 
             cable = Cable(3001, 3000)
             compose.onNodeWithContentDescription("Back").performClick()
-            see(hasText("Scan cards"))
+            see(hasText("Just scanned"))
+            compose.onNodeWithContentDescription("Back").performClick()
+            see(hasText("Manage school"))
             compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED)
-            see(hasText("1 of 2 classes marked", substring = true) or hasText("All classes are marked")) // the other test may have marked Class 5
+            see(hasText("1 of 2 classes have taken", substring = true) or hasText("All classes have taken", substring = true)) // the other test may have marked Class 5
             val day = admin("/attendance/review?sectionId=$classFour&date=$today")
             assertTrue(day, """"saved":true""" in day && """"unscanned":[]""" in day && Regex(""""source":"qr"""").findAll(day).count() == 3)
         } finally {
@@ -217,11 +227,8 @@ class DemoAppTest {
     @Test fun `the admin sets up a class and a teacher, who can then sign in`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         cable = Cable(3001, 3000)
-        signIn("admin", "Send reports")
-        compose.onNodeWithContentDescription("Settings").performClick()
-        see(hasText("School year", substring = true) and hasText("2026", substring = true) or hasText("Late after", substring = true))
-
-        compose.onNodeWithText("Classes and sections").performClick()
+        signIn("admin", "Manage school")
+        compose.onNodeWithText("Classes").performClick()
         see(hasText("Class 5"))
         compose.onNodeWithText("Add a class").performClick()
         compose.onNode(hasText("Class name") and hasSetTextAction()).performTextInput("Class 9")
@@ -236,18 +243,20 @@ class DemoAppTest {
         compose.onNodeWithText("Save").performClick()
         see(hasText("There is already a class with this name."))
         compose.onNodeWithText("Cancel").performClick()
-        compose.onNodeWithContentDescription("Back").performClick()
 
-        compose.onNodeWithText("Subjects").performClick()
-        see(hasText("Class") and hasClickAction())
-        compose.onNodeWithText("Class").performClick()
+        compose.onNodeWithText("Subjects of each class").performScrollTo().performClick()
+        see(hasContentDescription("Choose a class", substring = true))
+        compose.onNodeWithContentDescription("Choose a class", substring = true).performClick()
         compose.onNodeWithText("Class 9").performClick()
         see(hasText("Tick what Class 9 studies."))
         compose.onAllNodes(isToggleable())[0].performClick()
         compose.onNodeWithText("Save subjects").performClick()
         see(hasText("Saved"))
         compose.onNodeWithContentDescription("Back").performClick()
+        see(hasText("Add a class"))
+        compose.onNodeWithContentDescription("Back").performClick()
 
+        see(hasText("Teachers"))
         compose.onNodeWithText("Teachers").performClick()
         see(hasText("Add a teacher"))
         compose.onNodeWithText("Add a teacher").performClick()
@@ -270,7 +279,9 @@ class DemoAppTest {
         see(hasText("Bilal Khan"))
         compose.onNodeWithContentDescription("Back").performClick()
 
-        see(hasText("Activity log"))
+        see(hasText("Settings"))
+        compose.onNodeWithText("Settings").performClick()
+        see(hasText("Late after", substring = true))
         compose.onNodeWithText("Activity log").performScrollTo().performClick()
         see(hasText("Gave a teacher a new password", substring = true))
         see(hasText("Added a class", substring = true))
@@ -279,13 +290,16 @@ class DemoAppTest {
         see(hasText("Sign out"))
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
 
-        signIn("bilal", "Enter marks", "a-second-password")
-        see(hasText("Class 9 B"))
+        signIn("bilal", "Scan student cards", "a-second-password")
+        tab("Students")
+        see(hasText("Class\u00A09\u00A0B", substring = true))
+        tab("Home")
+        see(hasContentDescription("Sign out"))
         compose.onNodeWithContentDescription("Sign out").performClick()
 
         // A teacher is shown less of a student than the admin, and must still be able to open the page.
-        signIn("teacher", "Enter marks")
-        compose.onNodeWithText("My students").performScrollTo().performClick()
+        signIn("teacher", "Attendance today")
+        tab("Students")
         see(hasText("Bilal Ahmed", substring = true))
         compose.onNodeWithText("Bilal Ahmed", substring = true).performClick()
         see(hasText("****", substring = true))
@@ -297,8 +311,8 @@ class DemoAppTest {
         cable = Cable(3001, 3000)
         fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
         fun back() = compose.onNodeWithContentDescription("Back").performClick()
-        signIn("admin", "Send reports")
-        compose.onNodeWithText("Students").performClick()
+        signIn("admin", "Manage school")
+        tab("Students")
         see(hasText("Ali Raza"))
         compose.onNode(hasText("Name or admission number") and hasSetTextAction()).performTextInput("ayesha")
         ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS) // the search waits until the typing stops
@@ -306,7 +320,8 @@ class DemoAppTest {
         see(hasText("Ayesha Noor"))
         compose.onNodeWithContentDescription("Clear").performClick()
 
-        compose.onNodeWithText("Add student").performClick()
+        compose.onNodeWithText("Add students").performClick()
+        compose.onNodeWithText("Add one student").performClick()
         see(hasText("Student name"))
         type("Student name", "Hiba Khan")
         compose.onNodeWithText("Girl").performClick()
@@ -357,8 +372,10 @@ class DemoAppTest {
     @Test fun `the reports show what the server counted`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         cable = Cable(3001, 3000)
-        signIn("teacher", "Enter marks")
-        compose.onNodeWithText("Reports").performClick()
+        signIn("teacher", "Attendance today")
+        tab("Attendance")
+        see(hasText("Attendance history"))
+        compose.onNodeWithText("Attendance history").performScrollTo().performClick()
         see(hasText("Not marked") or hasText("5\u00A0A", substring = true) or hasText("weekly holiday", substring = true))
         compose.onNodeWithText("Month").performClick()
         compose.onNodeWithContentDescription("Month before").performClick() // the last full weeks may lie in it
@@ -370,9 +387,9 @@ class DemoAppTest {
         see(hasText("Choose a student"))
         see(hasText("Hamza Khan"))
         compose.onNodeWithText("Hamza Khan").performClick()
-        see(hasText("See the whole session"))
-        compose.onNodeWithText("See the whole session").performClick()
-        see(hasText("This session so far"))
+        see(hasText("See the whole school year"))
+        compose.onNodeWithText("See the whole school year").performClick()
+        see(hasText("This school year so far"))
         val id = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Hamza"))!!.groupValues[1]
         val absent = Regex("\"absent\":(\\d+)").find(call("/attendance/student/$id"))!!.groupValues[1]
         see(hasText("Absent") and hasText(absent)) // read together
@@ -387,18 +404,18 @@ class DemoAppTest {
         val maths = Regex("\"class_subject_id\":\"([^\"]+)\",\"name\":\"Maths\"").find(marks())!!.groupValues[1]
         fun saved(what: String) = Regex("\\{[^{}]*$maths[^{}]*\\}").findAll(marks()).count { what in it.value }
         cable = Cable(3001, 3000)
-        signIn("teacher", "Enter marks")
-        compose.onNodeWithText("Enter marks").performClick()
+        signIn("teacher", "Attendance today")
+        tab("Marks")
         see(hasText("5 marks left before results are ready."))
         compose.onNodeWithText("Maths").performClick()
         see(hasText("2 of 7 done"))
         type("42")
         type("55")
         see(hasText("The most is", substring = true))
-        compose.onNodeWithText("Next").performClick() // stays, and saves nothing
+        compose.onNodeWithText("Save").performClick() // stays, and saves nothing
         repeat(2) { compose.onNodeWithContentDescription("Delete last digit").performClick() }
         type("38.5")
-        compose.onNodeWithText("Next").performClick()
+        compose.onNodeWithText("Save").performClick()
         see(hasText("Saved"))
         assertEquals(1, saved("\"obtained\":\"38.50\""))
         cable!!.cut()
@@ -421,18 +438,18 @@ class DemoAppTest {
         see(hasText("All marks are in. The results are ready."))
         assertEquals(1, saved("\"is_absent\":true"))
         assertEquals(1, saved("\"obtained\":\"5.00\""))
-        compose.onNodeWithText("Maximum marks").assertDoesNotExist()
+        compose.onNodeWithText("Total marks for each subject").assertDoesNotExist()
         compose.onNodeWithText("See class results").performClick()
         see(hasText("Marks are open.", substring = true))
         compose.onNodeWithText("Lock marks").assertDoesNotExist()
         back()
         see(hasText("See class results"))
-        back()
+        tab("Home")
         see(hasContentDescription("Sign out"))
         compose.onNodeWithContentDescription("Sign out").performClick()
 
-        signIn("admin", "Send reports")
-        compose.onNodeWithText("Exams").performScrollTo().performClick()
+        signIn("admin", "Manage school")
+        tab("Exams")
         see(hasText("Class\u00A05\u00A0A", substring = true) and hasClickAction())
         compose.onNodeWithText("Class\u00A05\u00A0A", substring = true).performClick()
         if (compose.onAllNodesWithText("Open", substring = true).fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Open", substring = true).performClick()
@@ -468,6 +485,12 @@ class DemoAppTest {
         compose.waitUntilAtLeastOneExists(what, WAIT)
     } catch (e: ComposeTimeoutException) {
         throw AssertionError("Not on the screen: ${what.description}\n" + compose.onAllNodes(isRoot()).printToString(Int.MAX_VALUE), e)
+    }
+
+    private fun tab(name: String) {
+        val tab = hasText(name) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+        see(tab)
+        compose.onNode(tab).performClick()
     }
 
     private fun signIn(who: String, landing: String, password: String = "demo-password") {

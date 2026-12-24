@@ -161,6 +161,8 @@ internal fun ImportRowError.text(): Int? = when (code) {
     "invalid_cnic" -> R.string.import_row_cnic
     "invalid_number" -> R.string.import_row_number
     "invalid_choice" -> if (column == "WhatsApp Permission") R.string.import_row_permission else R.string.import_row_language
+    "invalid_amount" -> R.string.import_row_amount
+    "discount_over_fee" -> R.string.student_discount_wrong
     "cell_error" -> R.string.import_row_cell
     "class_not_found" -> if (detail == null) R.string.import_row_class_unnamed else R.string.import_row_class
     "class_unclear" -> R.string.import_row_class_unclear

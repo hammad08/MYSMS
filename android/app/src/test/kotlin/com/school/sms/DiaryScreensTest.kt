@@ -205,7 +205,7 @@ class DiaryScreensTest {
     @Test fun `another day and another class`() {
         show("en", written)
         compose.onNodeWithText("18").performClick()
-        compose.onNodeWithText("Change").performClick()
+        compose.onNodeWithContentDescription("Choose class: ${sectionLabel("Class 5", "A")}").performClick()
         picture("diary-choose-en")
         compose.onNodeWithText(sectionLabel("Class 5", "B")).performClick()
         compose.onNodeWithText("Open ${sectionLabel("Class 5", "B")}").performClick()

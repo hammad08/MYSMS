@@ -171,7 +171,7 @@ class ImportTest {
     @Test fun `every problem the server knows has a text`() {
         for (code in listOf(
             "required", "too_long", "invalid", "invalid_gender", "invalid_date", "in_future", "invalid_roll_no", "invalid_cnic", "invalid_number", "invalid_choice", "cell_error", "class_not_found",
-            "class_unclear", "section_not_found", "student_exists", "number_reserved", "number_taken", "twice_in_file", "opted_out", "roll_no_taken",
+            "class_unclear", "section_not_found", "student_exists", "number_reserved", "number_taken", "twice_in_file", "opted_out", "roll_no_taken", "invalid_amount", "discount_over_fee",
         )) assertNotNull(code, error(2, "Class", code).text())
         assertNull(error(2, "Class", "a newer one").text())
         assertEquals(R.string.import_row_class, error(2, "Class", "class_not_found", "Nine").text())

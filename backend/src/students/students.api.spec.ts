@@ -121,6 +121,26 @@ describe('create, read, update', () => {
     expect((await api.patch(A, 'admin', `/students/${s.id}`, { name: null })).status).toBe(422);
   });
 
+  it('keeps a monthly fee and a discount (0 unless given), never more than the fee, for admins only', async () => {
+    const plain = await create(A);
+    expect(plain).toMatchObject({ monthly_fee: null, fee_discount: 0 });
+    const s = await create(A, { monthly_fee: 3500, fee_discount: 500 });
+    expect(s).toMatchObject({ monthly_fee: 3500, fee_discount: 500 });
+    const seen = await api.get(A, 'teacher', `/students/${s.id}`);
+    expect(seen.status).toBe(200);
+    expect(JSON.stringify(seen.body)).not.toMatch(/fee/);
+
+    const url = `/students/${s.id}`;
+    for (const bad of [{ fee_discount: 3501 }, { monthly_fee: 499 }, { monthly_fee: null }]) {
+      const r = await api.patch(A, 'admin', url, bad);
+      expect(r.status).toBe(422); expect(r.body.error.details[0]).toMatchObject({ field: 'fee_discount', code: 'discount_over_fee' });
+    }
+    for (const bad of [{ monthly_fee: -1 }, { monthly_fee: 10.5 }, { fee_discount: null }]) expect((await api.patch(A, 'admin', url, bad)).status).toBe(422);
+    expect((await api.post(A, 'admin', '/students', body(A, { fee_discount: 1 }))).status).toBe(422);
+    expect((await api.patch(A, 'admin', url, { monthly_fee: 4000 })).body).toMatchObject({ monthly_fee: 4000, fee_discount: 500 });
+    expect((await api.patch(A, 'admin', url, { monthly_fee: null, fee_discount: 0 })).body).toMatchObject({ monthly_fee: null, fee_discount: 0 });
+  });
+
   it('opted-out-by-STOP numbers cannot be switched on by staff', async () => {
     const s = await create(A, { whatsapp_number: '03007770001', whatsapp_opt_in: true });
     await stop('+923007770001');
@@ -344,7 +364,7 @@ describe('search and filters', () => {
   it('returns the summary shape with masked numbers and pages the result', async () => {
     const r = await api.get(C, 'admin', '/students?page=1&page_size=2');
     expect(r.body.pagination).toEqual({ page: 1, page_size: 2, total: 3, total_pages: 2 });
-    expect(r.body.data[0]).toEqual({ id: expect.any(String), admission_no: expect.any(String), name: 'Bilal Raza', class_name: `Class of Search`, section_name: 'A', section_id: C.sectionA, roll_no: 7, whatsapp_opt_in: false, whatsapp_number_masked: expect.stringMatching(/^\*+\d{4}$/) });
+    expect(r.body.data[0]).toEqual({ id: expect.any(String), admission_no: expect.any(String), name: 'Bilal Raza', father_name: expect.any(String), class_name: `Class of Search`, section_name: 'A', section_id: C.sectionA, roll_no: 7, whatsapp_opt_in: false, whatsapp_number_masked: expect.stringMatching(/^\*+\d{4}$/) });
     expect(JSON.stringify(r.body)).not.toMatch(/\+92|cnic/i);
     expect((await api.get(C, 'admin', '/students?page_size=500')).status).toBe(422);
   });

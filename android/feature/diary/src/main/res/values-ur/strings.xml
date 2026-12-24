@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="diary_title">روزانہ ڈائری</string>
-    <string name="diary_change">تبدیل کریں</string>
     <string name="diary_choose">کلاس چنیں</string>
     <string name="diary_date">تاریخ</string>
     <string name="diary_open">%1$s کھولیں</string>
     <string name="diary_no_class">آپ کے پاس کوئی کلاس نہیں۔ ایڈمن سے پوچھیں کہ آپ کی کلاسیں کون سی ہیں۔</string>
-    <string name="diary_no_subjects">اس کلاس کے مضامین ابھی نہیں چنے گئے۔ ایڈمن انہیں سیٹنگز میں شامل کرتے ہیں۔</string>
+    <string name="diary_no_subjects">اس کلاس کے مضامین ابھی نہیں چنے گئے۔ ایڈمن انہیں ہوم سکرین پر کلاسیں کھول کر شامل کرتے ہیں۔</string>
     <string name="diary_none">اس دن کا کوئی ہوم ورک نہیں لکھا گیا۔</string>
     <string name="diary_unwritten">ابھی کچھ نہیں لکھا</string>
     <string name="diary_edit">%1$s کا ہوم ورک بدلیں</string>

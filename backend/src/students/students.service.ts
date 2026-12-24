@@ -12,6 +12,7 @@ import { TeacherScopeService } from '../tenancy/teacher-scope.service';
 import { TenantTx } from '../tenancy/tenant-tx';
 import { ConsentState, nextConsent } from './consent';
 import { GuardiansService } from './guardians.service';
+import { UNREACHABLE } from '../home/home.service';
 import { StudentAccessService } from './student-access.service';
 import { auditRow, writeAudit } from './student-audit';
 import { EnrollmentView, studentView, summaryView } from './student.view';
@@ -53,6 +54,7 @@ export class StudentsService {
         deletedAt: q.deleted ? { not: null } : null,
         enrollments: { some: { deletedAt: null, ...(yearId ? { academicYearId: yearId } : {}), ...(sectionIds ? { sectionId: { in: sectionIds } } : {}) } },
         ...(q.admissionNo ? { admissionNo: { contains: q.admissionNo, mode: 'insensitive' } } : {}),
+        ...(q.unreachable ? { AND: [{ OR: UNREACHABLE }] } : {}),
         ...(text ? {
           OR: [
             { name: { contains: text, mode: 'insensitive' } },
@@ -111,6 +113,7 @@ export class StudentsService {
       const { section, year } = await this.resolveSection(db, dto.section_id, dto.session_id);
       const hash = this.hash.cnicHash(dto.father_cnic);
       if (!hash) throw fieldErr('father_cnic', 'invalid_cnic', 'father_cnic must be 13 digits');
+      this.assertDiscount(dto.monthly_fee, dto.fee_discount);
       await this.assertNewStudent(db, dto.name, dob, hash);
       await this.assertRollFree(db, section.id, dto.roll_no, null);
 
@@ -185,6 +188,13 @@ export class StudentsService {
       if (dto.guardian_name !== undefined) data.guardianName = dto.guardian_name || null;
       if (dto.address !== undefined) data.address = dto.address;
       if (dto.preferred_language !== undefined) data.preferredLanguage = dto.preferred_language;
+      if (dto.monthly_fee !== undefined || dto.fee_discount !== undefined) {
+        // Read under the row lock: somebody else may have changed the other of the two since `before`.
+        const now = await db.student.findFirstOrThrow({ where: { id }, select: { monthlyFee: true, feeDiscount: true } });
+        data.monthlyFee = dto.monthly_fee !== undefined ? dto.monthly_fee : now.monthlyFee;
+        data.feeDiscount = dto.fee_discount ?? now.feeDiscount;
+        this.assertDiscount(data.monthlyFee as number | null, data.feeDiscount as number);
+      }
       if (dto.father_cnic !== undefined) {
         const hash = this.hash.cnicHash(dto.father_cnic);
         if (!hash) throw fieldErr('father_cnic', 'invalid_cnic', 'father_cnic must be 13 digits');
@@ -312,12 +322,16 @@ export class StudentsService {
     if (clash) throw new ApiError(409, 'duplicate', `Roll number ${rollNo} is already used in this section`);
   }
 
+  private assertDiscount(fee: number | null | undefined, discount: number | undefined) {
+    if ((discount ?? 0) > (fee ?? 0)) throw fieldErr('fee_discount', 'discount_over_fee', 'The discount is more than the monthly fee');
+  }
+
   private newStudent(schoolId: string, admissionNo: string, dto: StudentCreateDto, consent: ConsentState) {
     return {
       schoolId, admissionNo, name: dto.name, gender: dto.gender, dateOfBirth: this.parseDob(dto.date_of_birth), address: dto.address ?? '', fatherName: dto.father_name,
       guardianName: dto.guardian_name || null,
       fatherCnicEnc: this.enc.encrypt(this.hash.normalizeCnic(dto.father_cnic)!, CNIC_AAD), fatherCnicHash: this.hash.cnicHash(dto.father_cnic),
-      whatsappNumber: dto.whatsapp_number, preferredLanguage: dto.preferred_language ?? null, ...consent,
+      whatsappNumber: dto.whatsapp_number, preferredLanguage: dto.preferred_language ?? null, monthlyFee: dto.monthly_fee ?? null, feeDiscount: dto.fee_discount ?? 0, ...consent,
     };
   }
 
@@ -333,7 +347,7 @@ export class StudentsService {
     return {
       admission_no: s.admissionNo, name: s.name, gender: s.gender, section_id: sectionId ?? undefined,
       whatsapp_number_masked: maskPhone(s.whatsappNumber), whatsapp_opt_in: s.whatsappOptIn, preferred_language: s.preferredLanguage ?? null,
-      has_father_cnic: !!s.fatherCnicHash,
+      has_father_cnic: !!s.fatherCnicHash, monthly_fee: s.monthlyFee ?? null, fee_discount: s.feeDiscount,
     };
   }
 }

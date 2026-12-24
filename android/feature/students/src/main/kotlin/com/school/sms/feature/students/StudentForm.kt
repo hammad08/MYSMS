@@ -13,18 +13,20 @@ import com.school.sms.core.network.api.StudentPatch
 import java.time.DateTimeException
 import java.time.LocalDate
 
-enum class Field { NAME, GENDER, BORN, SECTION, FATHER, CNIC, ADDRESS, ROLL, PHONE }
+enum class Field { NAME, GENDER, BORN, SECTION, FATHER, CNIC, ADDRESS, ROLL, PHONE, DISCOUNT }
 
-/** What is typed on the form. [born] and [cnic] are digits only, the date as day, month, year. */
+/** What is typed on the form. [born] and [cnic] are digits only, the date as day, month, year. [fee] and [discount] are whole rupees; no discount is 0. */
 data class StudentForm(
     val name: String = "", val gender: Gender? = null, val born: String = "", val sectionId: String? = null, val father: String = "", val cnic: String = "",
     val address: String = "", val admissionNo: String = "", val roll: String = "", val guardian: String = "",
     val phone: String = "", val language: Language, val agreed: Boolean = false,
+    val fee: String = "", val discount: String = "",
 )
 
 internal fun formOf(s: Student, school: Language) = StudentForm(
     s.name, s.gender, LocalDate.parse(s.dateOfBirth).run { "%02d%02d%04d".format(java.util.Locale.ROOT, dayOfMonth, monthValue, year) }, s.enrollment.sectionId, s.fatherName, "",
     s.address, s.admissionNo, s.enrollment.rollNo?.toString().orEmpty(), s.guardianName.orEmpty(), localPhone(s.whatsappNumber.orEmpty()), s.preferredLanguage ?: school, s.whatsappOptIn,
+    s.monthlyFee?.toString().orEmpty(), s.feeDiscount?.takeIf { it > 0 }?.toString().orEmpty(),
 )
 
 internal fun dateOf(digits: String): LocalDate? = try {
@@ -53,6 +55,11 @@ internal fun StudentForm.withPhone(typed: String, saved: StudentForm): StudentFo
     return copy(phone = typed, agreed = if (number == fullPhone(phone)) agreed else number != null && number == fullPhone(saved.phone) && saved.agreed)
 }
 
+/** What the parent pays each month, once a fee is typed and the discount is not more than it. */
+internal fun StudentForm.toPay(): Int? = fee.toIntOrNull()?.minus(rupeesOff())?.takeIf { it >= 0 }
+
+private fun StudentForm.rupeesOff() = discount.toIntOrNull() ?: 0
+
 /** What is still wrong. Of a saved student only the last part of the CNIC is known, so there it may stay empty. */
 internal fun StudentForm.problems(new: Boolean, today: LocalDate): Set<Field> = buildSet {
     if (name.isBlank()) add(Field.NAME)
@@ -64,12 +71,13 @@ internal fun StudentForm.problems(new: Boolean, today: LocalDate): Set<Field> = 
     if (address.isBlank()) add(Field.ADDRESS)
     if (roll.isNotEmpty() && (roll.toIntOrNull() ?: 0) < 1) add(Field.ROLL)
     if (fullPhone(phone) == null) add(Field.PHONE)
+    if (rupeesOff() > (fee.toIntOrNull() ?: 0)) add(Field.DISCOUNT)
 }
 
 internal fun StudentForm.toCreate() = StudentCreate(
     admissionNo = admissionNo.trim().ifEmpty { null }, name = name.trim(), gender = gender!!, dateOfBirth = "${dateOf(born)}", sectionId = sectionId!!, rollNo = roll.toIntOrNull(),
     fatherName = father.trim(), fatherCnic = cnic, guardianName = guardian.trim().ifEmpty { null }, whatsappNumber = fullPhone(phone)!!, whatsappOptIn = agreed,
-    preferredLanguage = language, address = address.trim(),
+    preferredLanguage = language, address = address.trim(), monthlyFee = fee.toIntOrNull(), feeDiscount = rupeesOff().takeIf { it > 0 },
 )
 
 /** Only what differs from [before], so that two people editing at once do not undo each other's work. */
@@ -84,6 +92,7 @@ internal fun StudentForm.toPatch(before: StudentForm): StudentPatch {
         // The permission belongs to a number, so with a new number it is always said.
         whatsappOptIn = if (fullPhone(phone) != fullPhone(before.phone)) agreed else changed { it.agreed },
         preferredLanguage = changed { it.language }?.let { Clearable(it) }, address = changed { it.address.trim() },
+        monthlyFee = if (fee.toIntOrNull() != before.fee.toIntOrNull()) Clearable(fee.toIntOrNull()) else null, feeDiscount = changed { it.rupeesOff() },
     )
 }
 
