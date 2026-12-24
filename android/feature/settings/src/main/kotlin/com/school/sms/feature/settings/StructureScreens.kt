@@ -41,7 +41,9 @@ import com.school.sms.core.network.api.Session
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.ChoiceGrid
-import com.school.sms.core.ui.components.HeaderButton
+import com.school.sms.core.ui.components.HeaderChoice
+import com.school.sms.core.ui.components.WorkRow
+import com.school.sms.core.ui.page.Heading
 import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.PickDate
 import com.school.sms.core.ui.components.PrimaryButton
@@ -140,7 +142,7 @@ private sealed interface ClassPanel {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ClassesScreen(state: PageState<ClassList>, act: ClassActions, onSessions: () -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
+fun ClassesScreen(state: PageState<ClassList>, act: ClassActions, onSessions: () -> Unit, onSubjects: () -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     var panel by remember { mutableStateOf<ClassPanel?>(null) }
     fun open(p: ClassPanel) { act.clear(); panel = p }
     val close = { panel = null }
@@ -150,6 +152,10 @@ fun ClassesScreen(state: PageState<ClassList>, act: ClassActions, onSessions: ()
     })) { list ->
         if (list.session == null) NeedsSession(onSessions)
         else if (list.classes.isEmpty()) Hint(stringResource(R.string.classes_none), Modifier.padding(16.dp))
+        else {
+            WorkRow(painterResource(UiR.drawable.ic_diary), stringResource(R.string.classes_subjects), stringResource(R.string.classes_subjects_detail), onClick = onSubjects)
+            Heading(stringResource(R.string.classes_title))
+        }
         list.classes.forEach { (c, sections) ->
             Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { open(ClassPanel.OneClass(c)) }.heightIn(min = 48.dp).padding(start = 16.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(c.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
@@ -202,8 +208,8 @@ fun SubjectsScreen(state: PageState<SubjectList>, onAdd: (String, () -> Unit) ->
     val gone = data?.subjects.orEmpty().filter { it.id in had && it.id !in ticked }
     val save = { current?.let { onSave(it.id, ticked) { removing = false } } ?: Unit }
     FormPage(
-        stringResource(R.string.subjects_title), state, onBack, onRetry, subtitle = current?.name, unsaved = ticked != had,
-        actions = { if (current != null && data!!.classes.size > 1) HeaderButton({ choosing = true }, Modifier.padding(end = 12.dp)) { Text(stringResource(R.string.subjects_class), style = MaterialTheme.typography.titleSmall) } },
+        stringResource(R.string.subjects_title), state, onBack, onRetry, subtitle = stringResource(R.string.classes_subjects_detail), unsaved = ticked != had,
+        actions = { if (current != null) HeaderChoice("\u2066${current.name}\u2069", stringResource(R.string.subjects_choose), Modifier.padding(end = 12.dp)) { choosing = true } },
         footer = if (current == null) null else ({
             PrimaryButton(stringResource(if (ticked == had) R.string.subjects_saved else R.string.subjects_save), { onClear(); if (gone.isEmpty()) save() else removing = true }, Modifier.fillMaxWidth(), enabled = ticked != had, loading = state.busy)
         }),

@@ -1,6 +1,5 @@
 <resources>
     <string name="att_title">Attendance</string>
-    <string name="att_change">Change</string>
     <string name="att_hint">Everyone is present unless you mark them.</string>
     <string name="att_present">Present</string>
     <string name="att_absent">Absent</string>
@@ -32,7 +31,7 @@
     <string name="att_change_offline">Changing an entry the school already has needs internet. It is not saved yet.</string>
     <string name="att_change_refused">This entry could not be changed. An admin may have corrected it, or someone changed it just now.</string>
     <string name="att_day_off">This is a weekly holiday, so attendance is not taken.</string>
-    <string name="att_no_list">This class was never opened on this phone. Open it once with internet, then it also works without.</string>
+    <string name="att_no_list">This class is not on this phone yet. Open it once with internet, then it also works without.</string>
     <string name="att_no_classes">No class to mark. Ask the admin which classes are yours.</string>
     <string name="att_empty">This class has no students yet.</string>
     <string name="wait_title">Saved on this phone</string>
@@ -46,8 +45,8 @@
         <item quantity="other">%1$d not accepted by the school</item>
     </plurals>
     <plurals name="wait_twice">
-        <item quantity="one">%1$d marked twice</item>
-        <item quantity="other">%1$d marked twice</item>
+        <item quantity="one">%1$d student was marked twice. Choose which is right.</item>
+        <item quantity="other">%1$d students were marked twice. Choose which is right.</item>
     </plurals>
     <string name="wait_nothing">Everything is uploaded.</string>
     <string name="wait_twice_offline">Entries that were marked twice are shown when you are online.</string>
@@ -66,7 +65,7 @@
     <string name="att_hint_scanned">Not scanned means absent. Check them, then save.</string>
     <string name="att_hint_taken">Attendance is taken. You can still change a mark.</string>
     <string name="att_scan">Scan cards</string>
-    <string name="scan_title">Scan QR cards</string>
+    <string name="scan_title">Scan student cards</string>
     <string name="scan_count">%1$d of %2$d</string>
     <plurals name="scan_left">
         <item quantity="one">%1$d not scanned yet</item>
@@ -110,7 +109,7 @@
     <string name="scan_hint">Hold the card inside the frame.</string>
     <string name="att_day_passed">These marks are for %1$s, not for today. Save them first.</string>
     <string name="att_joined_later">Joined the class later</string>
-    <string name="rep_title">Attendance reports</string>
+    <string name="rep_title">Attendance history</string>
     <string name="rep_day">Day</string>
     <string name="rep_month">Month</string>
     <string name="rep_student">Student</string>
@@ -118,8 +117,8 @@
     <string name="rep_day_after">Next day</string>
     <string name="rep_month_before">Month before</string>
     <string name="rep_month_after">Next month</string>
-    <string name="rep_session">This session so far</string>
-    <string name="rep_whole_session">See the whole session</string>
+    <string name="rep_session">This school year so far</string>
+    <string name="rep_whole_session">See the whole school year</string>
     <string name="rep_choose_class">Choose a class to see its month.</string>
     <string name="rep_choose_student">Choose a student to see their attendance.</string>
     <string name="rep_choose">Choose a student</string>
@@ -152,4 +151,31 @@
         <item quantity="one">%1$d student has no entry for this day.</item>
         <item quantity="other">%1$d students have no entry for this day.</item>
     </plurals>
+    <string name="scan_any_class">Today, any class</string>
+    <plurals name="scan_scanned">
+        <item quantity="one">%1$d scanned</item>
+        <item quantity="other">%1$d scanned</item>
+    </plurals>
+    <string name="scan_just">Just scanned</string>
+    <string name="scan_done">Done: see who is absent</string>
+    <string name="who_title">Who is absent?</string>
+    <string name="who_hint">Students who were not scanned are listed as absent. Tap a class to change one, then save it.</string>
+    <string name="who_none">No class is waiting to be saved. Scan a card, or take attendance by hand.</string>
+    <string name="who_arriving">Still arriving</string>
+    <string name="who_here">%1$d of %2$d are here</string>
+    <string name="who_absent">Absent: %1$s</string>
+    <string name="who_everyone">Nobody is absent.</string>
+    <string name="who_save">Save %1$s</string>
+    <string name="who_more">Scan more cards</string>
+    <string name="why_not_on_phone">This student’s class is not on this phone yet. Connect to the internet and scan again, or mark by hand.</string>
+    <string name="tab_by_hand">Mark a class by hand</string>
+    <string name="tab_not_marked">Not marked yet</string>
+    <string name="tab_all_here">Saved: nobody is absent</string>
+    <plurals name="tab_absent">
+        <item quantity="one">Saved: %1$d absent</item>
+        <item quantity="other">Saved: %1$d absent</item>
+    </plurals>
+    <string name="tab_earlier">Earlier days</string>
+    <string name="tab_history_detail">By day, by month or for one student</string>
+    <string name="tab_offline">No internet. You can still take attendance; it uploads later.</string>
 </resources>

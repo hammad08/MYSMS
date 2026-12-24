@@ -1,12 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="diary_title">Daily diary</string>
-    <string name="diary_change">Change</string>
     <string name="diary_choose">Choose class</string>
     <string name="diary_date">Date</string>
     <string name="diary_open">Open %1$s</string>
     <string name="diary_no_class">No class to write for. Ask the admin which classes are yours.</string>
-    <string name="diary_no_subjects">This class has no subjects yet. The admin adds them in Settings.</string>
+    <string name="diary_no_subjects">This class has no subjects yet. The admin adds them under Classes on the Home screen.</string>
     <string name="diary_none">No homework was written for this day.</string>
     <string name="diary_unwritten">Nothing written yet</string>
     <string name="diary_edit">Edit %1$s homework</string>
@@ -29,7 +28,7 @@
     <string name="diary_changed">Someone else is changing this diary right now. Try again in a moment.</string>
     <string name="diary_only_line_sent">Parents already have this diary, so one homework must stay in it. Change the text instead.</string>
     <string name="diary_not_yours">You may not write this subject for this class. Ask the admin.</string>
-    <string name="diary_outside_session">This day is outside the school session.</string>
+    <string name="diary_outside_session">This day is outside the school year.</string>
     <string name="diary_deadline_wrong">The hand-in date cannot be before the day of the diary.</string>
     <string name="diary_send">Send diary to %1$s</string>
     <string name="diary_send_change">Send the changed diary to %1$s</string>

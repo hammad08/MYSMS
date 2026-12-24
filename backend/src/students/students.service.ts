@@ -12,6 +12,7 @@ import { TeacherScopeService } from '../tenancy/teacher-scope.service';
 import { TenantTx } from '../tenancy/tenant-tx';
 import { ConsentState, nextConsent } from './consent';
 import { GuardiansService } from './guardians.service';
+import { UNREACHABLE } from '../home/home.service';
 import { StudentAccessService } from './student-access.service';
 import { auditRow, writeAudit } from './student-audit';
 import { EnrollmentView, studentView, summaryView } from './student.view';
@@ -53,6 +54,7 @@ export class StudentsService {
         deletedAt: q.deleted ? { not: null } : null,
         enrollments: { some: { deletedAt: null, ...(yearId ? { academicYearId: yearId } : {}), ...(sectionIds ? { sectionId: { in: sectionIds } } : {}) } },
         ...(q.admissionNo ? { admissionNo: { contains: q.admissionNo, mode: 'insensitive' } } : {}),
+        ...(q.unreachable ? { AND: [{ OR: UNREACHABLE }] } : {}),
         ...(text ? {
           OR: [
             { name: { contains: text, mode: 'insensitive' } },

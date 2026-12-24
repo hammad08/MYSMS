@@ -24,6 +24,8 @@ export class StudentListQuery extends PaginationQuery {
   @IsOptional() @IsUUID() sectionId?: string;
   @IsOptional() @IsString() @MaxLength(50) @trim() admissionNo?: string;
   @IsOptional() @IsUUID() sessionId?: string;
+  /** Only students whose parent gets no messages: no number, or the parent has not agreed. */
+  @IsOptional() @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value)) @IsBoolean() unreachable?: boolean;
   /** Admin only: list soft-deleted students (to restore them). */
   @IsOptional() @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value)) @IsBoolean() deleted?: boolean;
 }

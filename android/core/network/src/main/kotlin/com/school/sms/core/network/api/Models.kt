@@ -516,6 +516,54 @@ data class GuardianWrite(
     @SerialName("whatsapp_opt_in") val whatsappOptIn: Boolean,
 )
 
+/** Today's diary of a class - how many of the caller's subjects there are and have homework. */
+@Serializable
+data class HomeDiary(
+    @SerialName("section_id") val sectionId: String,
+    @SerialName("class_name") val className: String,
+    @SerialName("section_name") val sectionName: String,
+    val subjects: Int,
+    val written: Int,
+)
+
+/** The earliest term with maximum marks in which children still have no mark in this subject. */
+@Serializable
+data class HomeMarks(
+    @SerialName("section_id") val sectionId: String,
+    @SerialName("class_name") val className: String,
+    @SerialName("section_name") val sectionName: String,
+    @SerialName("class_subject_id") val classSubjectId: String,
+    @SerialName("subject_name") val subjectName: String,
+    @SerialName("term_no") val termNo: Int,
+    val left: Int,
+    val total: Int,
+)
+
+/** How far the school is set up, and what waits for an admin. */
+@Serializable
+data class HomeSchool(
+    @SerialName("has_session") val hasSession: Boolean,
+    val sections: Int,
+    @SerialName("sections_with_subjects") val sectionsWithSubjects: Int,
+    val teachers: Int,
+    val students: Int,
+    @SerialName("unreachable_students") val unreachableStudents: Int,
+    @SerialName("notices_to_check") val noticesToCheck: Int,
+    /** Who wrote the newest of these notices. */
+    @SerialName("notice_from") val noticeFrom: String?,
+)
+
+/** Work that is left today. Attendance itself comes from /attendance/status. */
+@Serializable
+data class HomeSummary(
+    val date: String,
+    val diary: List<HomeDiary>,
+    /** Teachers only: subjects with marks left to enter. */
+    val marks: List<HomeMarks>,
+    /** Null for a teacher. */
+    val school: HomeSchool?,
+)
+
 @Serializable
 data class ImportCommitRequest(
     @SerialName("import_job_id") val importJobId: String,
@@ -1713,6 +1761,8 @@ data class StudentSummary(
     val id: String,
     @SerialName("admission_no") val admissionNo: String,
     val name: String,
+    /** Only in lists of students. */
+    @SerialName("father_name") val fatherName: String? = null,
     @SerialName("class_name") val className: String,
     @SerialName("section_name") val sectionName: String,
     @SerialName("section_id") val sectionId: String,

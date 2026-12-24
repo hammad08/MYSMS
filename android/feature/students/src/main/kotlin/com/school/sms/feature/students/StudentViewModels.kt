@@ -48,7 +48,10 @@ const val STUDENT_ID = "studentId"
 const val SECTION_ID = "sectionId"
 const val NO_SECTION = "none"
 
-/** With a [section], [rows] is the whole class in roll order and the search looks through it. Without one the server searches, page by page. */
+/**
+ * With a [section], [rows] is the whole class in roll order and the search looks through it. Without one, [rows] is one class after
+ * the other, of which [opened] are here; a search asks the server, page by page.
+ */
 data class StudentsState(
     val sections: List<Section> = emptyList(),
     val section: Section? = null,
@@ -57,8 +60,14 @@ data class StudentsState(
     val total: Int = 0,
     val loading: Boolean = true,
     @StringRes val failure: Int? = null,
+    val opened: Int = 0,
+    /** Only students whose parents cannot get messages. */
+    val unreachable: Boolean = false,
 ) {
-    val more get() = section == null && rows.size < total
+    val byClass get() = section == null && query.isBlank() && !unreachable && sections.isNotEmpty()
+    val more get() = if (byClass) opened < sections.size else section == null && rows.size < total
+    /** They were in a class of an older school year. */
+    val withoutClass get() = if (byClass && !more && !loading) (total - rows.size).coerceAtLeast(0) else 0
     val shown get() = query.trim().let { q -> if (section == null || q.isEmpty()) rows else rows.filter { q.lowercase() in it.name.lowercase() || q.lowercase() in it.admissionNo.lowercase() || q == "${it.rollNo}" } }
 }
 
@@ -72,20 +81,21 @@ class StudentsViewModel @Inject constructor(private val students: StudentsApi, p
     private var loading: Job? = null
 
     /** When the screen comes back: what is shown stays until the new list is there. */
-    fun refresh() = load {
+    fun refresh(unreachable: Boolean = false) = load {
+        _state.update { it.copy(unreachable = unreachable) }
         val rooms = currentClasses(sessions, classes, sections).flatMap { it.second }
         // A teacher with one class starts in it.
-        _state.update { s -> s.copy(sections = rooms, section = rooms.find { it.id == s.section?.id } ?: rooms.singleOrNull()) }
+        _state.update { s -> s.copy(sections = rooms, section = rooms.find { it.id == s.section?.id } ?: rooms.singleOrNull().takeUnless { unreachable }) }
         first()
     }
 
     fun choose(section: Section?) {
-        _state.update { it.copy(section = section, rows = emptyList(), total = 0) }
+        _state.update { it.copy(section = section, rows = emptyList(), total = 0, opened = 0) }
         load { first() }
     }
 
     fun search(query: String) {
-        _state.update { it.copy(query = query) }
+        _state.update { it.copy(query = query, opened = if (query.isBlank() != it.query.isBlank()) 0 else it.opened) }
         if (_state.value.section == null) load {
             delay(300) // until the typing stops
             first()
@@ -94,19 +104,35 @@ class StudentsViewModel @Inject constructor(private val students: StudentsApi, p
 
     fun next() = load {
         val s = _state.value
-        val page = students.listStudents(s.rows.size / SHOWN + 1, SHOWN, s.query.trim().ifEmpty { null })
+        if (s.byClass) return@load classes(s.rows, s.opened, s.opened + 1)
+        val page = students.listStudents(s.rows.size / SHOWN + 1, SHOWN, s.query.trim().ifEmpty { null }, unreachable = s.unreachable.takeIf { it })
         _state.update { it.copy(rows = (it.rows + page.data).distinctBy { r -> r.id }, total = page.pagination.total) }
     }
 
     private suspend fun first() {
         val s = _state.value
         if (s.section != null) {
-            val rows = all({ students.listStudents(it, 200, sectionId = s.section.id) }, { it.data }, { it.pagination }).sortedBy { it.rollNo ?: Int.MAX_VALUE }
+            val rows = whole(s.section)
             _state.update { it.copy(rows = rows, total = rows.size) }
+        } else if (s.byClass) {
+            val total = students.listStudents(1, 1).pagination.total
+            _state.update { it.copy(total = total) }
+            classes(emptyList(), 0, s.opened)
         } else {
-            val page = students.listStudents(1, SHOWN, s.query.trim().ifEmpty { null })
+            val page = students.listStudents(1, SHOWN, s.query.trim().ifEmpty { null }, unreachable = s.unreachable.takeIf { it })
             _state.update { it.copy(rows = page.data, total = page.pagination.total) }
         }
+    }
+
+    private suspend fun whole(section: Section) = all({ students.listStudents(it, 200, sectionId = section.id) }, { it.data }, { it.pagination }).sortedBy { it.rollNo ?: Int.MAX_VALUE }
+
+    /** Puts classes after [rows], starting with number [from]: at least up to [to], and on until there is about a screen full. */
+    private suspend fun classes(rows: List<StudentSummary>, from: Int, to: Int) {
+        val sections = _state.value.sections
+        var list = rows
+        var n = from
+        while (n < sections.size && (n < to || list.size < rows.size + SCREEN)) list = list + whole(sections[n++])
+        _state.update { it.copy(rows = list.distinctBy { r -> r.id }, opened = n) }
     }
 
     private fun load(work: suspend () -> Unit) {
@@ -118,7 +144,10 @@ class StudentsViewModel @Inject constructor(private val students: StudentsApi, p
         }
     }
 
-    private companion object { const val SHOWN = 50 }
+    private companion object {
+        const val SHOWN = 50
+        const val SCREEN = 12
+    }
 }
 
 /** [attendance]: per cent of this month's days, null while there are none. */

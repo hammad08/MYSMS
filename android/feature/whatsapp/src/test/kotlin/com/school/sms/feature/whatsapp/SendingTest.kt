@@ -80,7 +80,7 @@ class SendingTest {
     private val sections = mockk<SectionsApi> { coEvery { listSections(any(), any()) } returns SectionPage(listOf(room), one) }
     private val messages = mockk<MessagingApi>()
 
-    private fun child(id: String) = StudentSummary(id, "2026-$id", id, "Class 5", "A", "5A", 1, true, "********4567")
+    private fun child(id: String) = StudentSummary(id, "2026-$id", id, null, "Class 5", "A", "5A", 1, true, "********4567")
     private fun recipient(id: String, vararg blockers: ResultRecipientBlocker, number: String = "********4567", agreed: Boolean = true) = ResultRecipient(
         child(id), if (ResultRecipientBlocker.INCOMPLETE_MARKS in blockers) ResultRecipientResultStatus.INCOMPLETE else ResultRecipientResultStatus.COMPLETE, ResultRecipientOutcome.PASS, "84.00", number, agreed, true, Language.UR,
         blockers.isEmpty(), blockers.toList(), null, ResultRecipientPreviousSend.NONE, "m$id",

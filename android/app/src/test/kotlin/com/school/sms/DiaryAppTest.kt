@@ -70,7 +70,7 @@ class DiaryAppTest {
         write("English", "Write 5 sentences")
         see(hasText("Write 5 sentences"))
         see(hasText("Saved. Nothing goes to parents until you send."))
-        compose.onNodeWithText("Change").performClick()
+        compose.onNodeWithContentDescription("Choose class", substring = true).performClick()
         see(hasText("Open Class\u00A05\u00A0A", substring = true) or hasText("Open ", substring = true))
         compose.onNodeWithText("B", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Cancel").performClick()
@@ -112,7 +112,7 @@ class DiaryAppTest {
     }
 
     private fun openDiary() {
-        compose.onNodeWithText("Daily diary").performScrollTo().performClick()
+        compose.onNodeWithText("Diary").performClick()
         see(hasText("Class\u00A05\u00A0A", substring = true))
     }
 
@@ -129,11 +129,11 @@ class DiaryAppTest {
         compose.onNode(hasText("Email") and hasSetTextAction()).performTextInput("$who@demo.test")
         compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("demo-password")
         compose.onNodeWithText("Sign in").performClick()
-        see(hasText("Enter marks"))
+        see(hasText("Attendance today"))
     }
 
     private fun signOut() {
-        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithText("Home").performClick()
         see(hasContentDescription("Sign out"))
         compose.onNodeWithContentDescription("Sign out").performClick()
     }

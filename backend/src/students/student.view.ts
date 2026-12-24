@@ -52,6 +52,7 @@ export function summaryView(s: any, e: EnrollmentView | null) {
     id: s.id,
     admission_no: s.admissionNo,
     name: s.name,
+    ...(s.fatherName === undefined ? {} : { father_name: s.fatherName }),
     class_name: e?.class_name ?? '',
     section_name: e?.section_name ?? '',
     section_id: e?.section_id ?? '',

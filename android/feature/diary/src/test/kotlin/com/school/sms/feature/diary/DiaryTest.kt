@@ -1,5 +1,6 @@
 package com.school.sms.feature.diary
 
+import androidx.lifecycle.SavedStateHandle
 import com.school.sms.core.network.Clearable
 import com.school.sms.core.network.api.AttendanceSettings
 import com.school.sms.core.network.api.AuthApi
@@ -112,7 +113,7 @@ class DiaryTest {
     private val sections = mockk<SectionsApi>()
 
     private fun <T> page(list: List<T>) = list to Pagination(1, 200, list.size, 1)
-    private fun child(n: Int, agreed: Boolean = true) = StudentSummary("$n", "$n", "Child $n", "Class 5", "A", "5a", n, agreed, "+92 *** ***$n")
+    private fun child(n: Int, agreed: Boolean = true) = StudentSummary("$n", "$n", "Child $n", null, "Class 5", "A", "5a", n, agreed, "+92 *** ***$n")
 
     @Before fun server() {
         Dispatchers.setMain(StandardTestDispatcher())
@@ -144,7 +145,7 @@ class DiaryTest {
         coEvery { settings.getAttendanceSettings() } returns AttendanceSettings("08:30", listOf(0))
         coEvery { subjects.listClassSubjects(any(), any(), "5") } returns page(listOf("en", "ma", "ur").mapIndexed { i, s -> ClassSubject(s, "5", s, s, i) }).let { (d, p) -> ClassSubjectPage(d, p) }
         coEvery { students.listStudents(any(), any(), any(), any(), "5a", any(), any()) } returns page(listOf(child(1), child(2), child(3, agreed = false))).let { (d, p) -> StudentSummaryPage(d, p) }
-        return DiaryViewModel(diary, auth, settings, sessions, classes, sections, subjects, students).also { it.refresh(); advanceUntilIdle() }
+        return DiaryViewModel(SavedStateHandle(), diary, auth, settings, sessions, classes, sections, subjects, students).also { it.refresh(); advanceUntilIdle() }
     }
 
     private fun TestScope.write(model: DiaryViewModel, draft: Draft) { model.write(draft); model.save(); advanceUntilIdle() }

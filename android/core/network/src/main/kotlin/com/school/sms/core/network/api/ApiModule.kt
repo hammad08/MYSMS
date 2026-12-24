@@ -21,6 +21,7 @@ internal object ApiModule {
     @Provides @Singleton fun diaryApi(retrofit: Retrofit): DiaryApi = retrofit.create()
     @Provides @Singleton fun examsApi(retrofit: Retrofit): ExamsApi = retrofit.create()
     @Provides @Singleton fun gradingApi(retrofit: Retrofit): GradingApi = retrofit.create()
+    @Provides @Singleton fun homeApi(retrofit: Retrofit): HomeApi = retrofit.create()
     @Provides @Singleton fun importApi(retrofit: Retrofit): ImportApi = retrofit.create()
     @Provides @Singleton fun messagingApi(retrofit: Retrofit): MessagingApi = retrofit.create()
     @Provides @Singleton fun noticesApi(retrofit: Retrofit): NoticesApi = retrofit.create()

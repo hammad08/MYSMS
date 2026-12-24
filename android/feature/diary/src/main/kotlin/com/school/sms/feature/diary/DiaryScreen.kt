@@ -61,7 +61,7 @@ import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.ChoiceButton
 import com.school.sms.core.ui.components.ChoiceGrid
 import com.school.sms.core.ui.components.ErrorState
-import com.school.sms.core.ui.components.HeaderButton
+import com.school.sms.core.ui.components.HeaderChoice
 import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PageBody
 import com.school.sms.core.ui.components.PanelTitle
@@ -112,9 +112,9 @@ fun DiaryScreen(state: DiaryState, act: DiaryActions, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         SchoolTopAppBar(
             stringResource(R.string.diary_title), onNavigateBack = { leave(onBack) },
-            subtitle = state.section?.let { "${it.label}, ${SchoolTime.shortDate(state.date, locale)}" } ?: " ",
+            subtitle = state.section?.let { SchoolTime.shortDate(state.date, locale) } ?: " ",
             actions = {
-                if (state.sections.isNotEmpty()) HeaderButton({ leave { act.choose(true) } }, Modifier.padding(end = 12.dp)) { Text(stringResource(R.string.diary_change), style = MaterialTheme.typography.titleSmall) }
+                if (state.sections.isNotEmpty()) HeaderChoice(state.section?.label ?: stringResource(R.string.diary_choose), stringResource(R.string.diary_choose), Modifier.padding(end = 12.dp)) { leave { act.choose(true) } }
             },
         )
         val days: @Composable () -> Unit = { state.section?.let { s -> Days(state) { d -> leave { act.open(s, d) } } } }

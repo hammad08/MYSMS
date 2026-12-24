@@ -61,6 +61,8 @@ tags:
   description: Usage endpoints
 - name: System
   description: System endpoints
+- name: Home
+  description: Home endpoints
 paths:
   /auth/login:
     post:
@@ -2679,6 +2681,12 @@ paths:
         schema:
           type: string
           format: uuid
+      - name: unreachable
+        in: query
+        required: false
+        schema:
+          type: boolean
+        description: 'true: only students whose parent gets no messages, because there is no number or the parent has not agreed'
       responses:
         '200':
           description: Success
@@ -4158,6 +4166,41 @@ paths:
                 $ref: '#/components/schemas/Error'
         '422':
           description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /home:
+    get:
+      operationId: getHome
+      summary: What is left to do today, for the Home screen
+      tags:
+      - Home
+      x-roles:
+      - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only their own classes and subjects; school is null.'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeSummary'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
           content:
             application/json:
               schema:
@@ -7964,6 +8007,9 @@ components:
           type: string
         name:
           type: string
+        father_name:
+          type: string
+          description: Only in lists of students.
         class_name:
           type: string
         section_name:
@@ -9145,6 +9191,120 @@ components:
       - publication
       - complete
       - students
+    HomeSummary:
+      type: object
+      description: Work that is left today. Attendance itself comes from /attendance/status.
+      additionalProperties: false
+      required:
+      - date
+      - diary
+      - marks
+      - school
+      properties:
+        date:
+          type: string
+          format: date
+        diary:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeDiary'
+        marks:
+          type: array
+          description: 'Teachers only: subjects with marks left to enter.'
+          items:
+            $ref: '#/components/schemas/HomeMarks'
+        school:
+          description: Null for a teacher.
+          oneOf:
+          - $ref: '#/components/schemas/HomeSchool'
+          - type: 'null'
+    HomeDiary:
+      type: object
+      description: Today's diary of a class - how many of the caller's subjects there are and have homework.
+      additionalProperties: false
+      required:
+      - section_id
+      - class_name
+      - section_name
+      - subjects
+      - written
+      properties:
+        section_id:
+          type: string
+          format: uuid
+        class_name:
+          type: string
+        section_name:
+          type: string
+        subjects:
+          type: integer
+        written:
+          type: integer
+    HomeMarks:
+      type: object
+      description: The earliest term with maximum marks in which children still have no mark in this subject.
+      additionalProperties: false
+      required:
+      - section_id
+      - class_name
+      - section_name
+      - class_subject_id
+      - subject_name
+      - term_no
+      - left
+      - total
+      properties:
+        section_id:
+          type: string
+          format: uuid
+        class_name:
+          type: string
+        section_name:
+          type: string
+        class_subject_id:
+          type: string
+          format: uuid
+        subject_name:
+          type: string
+        term_no:
+          type: integer
+        left:
+          type: integer
+        total:
+          type: integer
+    HomeSchool:
+      type: object
+      description: How far the school is set up, and what waits for an admin.
+      additionalProperties: false
+      required:
+      - has_session
+      - sections
+      - sections_with_subjects
+      - teachers
+      - students
+      - unreachable_students
+      - notices_to_check
+      - notice_from
+      properties:
+        has_session:
+          type: boolean
+        sections:
+          type: integer
+        sections_with_subjects:
+          type: integer
+        teachers:
+          type: integer
+        students:
+          type: integer
+        unreachable_students:
+          type: integer
+        notices_to_check:
+          type: integer
+        notice_from:
+          type:
+          - string
+          - 'null'
+          description: Who wrote the newest of these notices.
     AttendanceDayStatus:
       type: object
       required:

@@ -40,7 +40,7 @@
     <string name="log_marks_clear">Cleared a mark</string>
     <string name="log_marks_set">Entered marks</string>
     <string name="log_marks_update">Changed marks</string>
-    <string name="log_max_marks">Changed the maximum marks</string>
+    <string name="log_max_marks">Changed the total marks</string>
     <string name="log_message_cancel">Cancelled WhatsApp messages</string>
     <string name="log_message_retry">Tried failed WhatsApp messages again</string>
     <string name="log_month">Last 30 days</string>
@@ -54,7 +54,7 @@
     <string name="log_pass_mark">Changed the pass mark</string>
     <string name="log_reason">Reason: %1$s</string>
     <string name="log_results_publish">Locked marks</string>
-    <string name="log_results_send">Sent results to parents</string>
+    <string name="log_results_send">Sent result cards to parents</string>
     <string name="log_results_unpublish">Unlocked marks</string>
     <string name="log_safe">Nobody can edit or delete this log.</string>
     <string name="log_school_create">Set up the school</string>
@@ -78,7 +78,7 @@
     <string name="log_student_opt_in">Changed a WhatsApp permission</string>
     <string name="log_student_restore">Brought back a student</string>
     <string name="log_student_update">Changed a student\'s details</string>
-    <string name="log_students_import">Added students from Excel</string>
+    <string name="log_students_import">Added many students at once</string>
     <string name="log_subject_create">Added a subject</string>
     <string name="log_subject_delete">Deleted a subject</string>
     <string name="log_subject_update">Renamed a subject</string>
@@ -154,7 +154,6 @@
     <string name="subject_name">Subject name</string>
     <string name="subject_taken">There is already a subject with this name.</string>
     <string name="subjects_choose">Choose a class</string>
-    <string name="subjects_class">Class</string>
     <string name="subjects_hint">Tick what %1$s studies.</string>
     <string name="subjects_need_class">There are no classes yet. Add one first.</string>
     <string name="subjects_remove">Remove</string>
@@ -212,13 +211,12 @@
     <string name="times_value">Late after %1$s</string>
     <string name="urdu">اردو</string>
     <string name="yes">Yes</string>
-    <plurals name="section_count">
-        <item quantity="one">%1$d section</item>
-        <item quantity="other">%1$d sections</item>
-    </plurals>
     <plurals name="teacher_count">
         <item quantity="one">%1$d teacher</item>
         <item quantity="other">%1$d teachers</item>
     </plurals>
     <string name="log_term">Term %1$d</string>
+    <string name="classes_subjects">Subjects of each class</string>
+    <string name="classes_subjects_detail">Tick what each class studies</string>
+    <string name="teacher_give_short">Give class</string>
 </resources>

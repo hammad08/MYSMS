@@ -87,6 +87,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.performScrollTo
+import com.school.sms.core.ui.nav.Route
+import com.school.sms.feature.whatsapp.MessagesScreen
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -122,7 +124,7 @@ class SendingScreensTest {
     private val room = Section("5A", "5", "Class 5", "A", 9)
     private val session = Session("y", "2026-27", "2026-04-01", "2027-03-31", true)
 
-    private fun child(name: String, roll: Int) = StudentSummary(name, "2026-$roll", name, "Class 5", "A", "5A", roll, true, "********4567")
+    private fun child(name: String, roll: Int) = StudentSummary(name, "2026-$roll", name, null, "Class 5", "A", "5A", roll, true, "********4567")
     private fun recipient(name: String, roll: Int, percentage: String, vararg blockers: ResultRecipientBlocker, number: String = "********4567", last: MessageStatus? = null, urdu: Boolean = true) = ResultRecipient(
         child(name, roll), if (ResultRecipientBlocker.INCOMPLETE_MARKS in blockers) ResultRecipientResultStatus.INCOMPLETE else ResultRecipientResultStatus.COMPLETE,
         if (percentage < "40") ResultRecipientOutcome.FAIL else ResultRecipientOutcome.PASS, percentage, number, true, true, if (urdu) Language.UR else Language.EN,
@@ -163,7 +165,7 @@ class SendingScreensTest {
 
     @Test fun chooseReportsNothingChosen() {
         show("en") { SendReportsScreen(SendReportsState(listOf(session), session, listOf(room), loading = false), school, true, reportActions) {} }
-        compose.onNodeWithText("Choose a class and a term to see who gets a report.").assertIsDisplayed()
+        compose.onNodeWithText("Choose a class and a term to see who gets a result card.").assertIsDisplayed()
         picture("reports-start")
         compose.onNodeWithContentDescription("Class: Choose").performClick()
         compose.onNodeWithText("Choose a class").assertIsDisplayed()
@@ -181,12 +183,12 @@ class SendingScreensTest {
         compose.mainClock.autoAdvance = false
         show("en") { SendReportsScreen(reports().copy(checking = true, off = setOf("Bilal Ahmed")), school, true, reportActions) {} }
         compose.mainClock.advanceTimeBy(300)
-        compose.onNodeWithText("Send 3 reports").assertIsNotEnabled() // a second tap on "Next" does not send
+        compose.onNodeWithText("Send 3 result cards").assertIsNotEnabled() // a second tap on "Next" does not send
         compose.mainClock.advanceTimeBy(1000)
-        compose.onNodeWithText("Send 3 reports").assertIsEnabled()
+        compose.onNodeWithText("Send 3 result cards").assertIsEnabled()
         picture("reports-check")
         compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("5 get no message"))
-        for (reason in listOf("1: Parent has not agreed", "1: No WhatsApp number", "1: Not on WhatsApp", "1: already have this report", "1: not ticked")) compose.onNodeWithText(reason, substring = true).assertExists(reason)
+        for (reason in listOf("1: Parent has not agreed", "1: No WhatsApp number", "1: Not on WhatsApp", "1: already have this result card", "1: not ticked")) compose.onNodeWithText(reason, substring = true).assertExists(reason)
         compose.mainClock.advanceTimeBy(1000)
         picture("reports-check-below")
     }
@@ -253,6 +255,24 @@ class SendingScreensTest {
         assertEquals(listOf("send Winter holidays"), done)
         picture("notices")
     }
+    private fun batch(id: String, kind: MessageKind, label: String, sent: Int, failed: Int, ref: Map<String, JsonPrimitive> = emptyMap()) =
+        MessageBatchSummary(id, kind, label, JsonObject(ref), "Admin", AT, BatchStatus.COMPLETED, sent + failed, 0, 0, MessageBatchSummaryCounts(0, sent, 0, 0, failed, 0, 0), null)
+    private val messages = list.copy(batches = listOf(
+        batch("r", MessageKind.RESULT, "Class 5 A, Term 1", 24, 3, mapOf("term_no" to JsonPrimitive(1))), batch("n", MessageKind.NOTICE, "Winter holidays, All parents", 281, 0, mapOf("audience_type" to JsonPrimitive("all"))),
+        batch("d", MessageKind.DIARY, "Class 4 B, 18 December 2026", 1, 0),
+    ))
+
+    /** The Messages tab: result cards, notices and homework in one place. */
+    @Test fun messagesForAnAdmin() {
+        val opened = mutableListOf<Route>()
+        show("en") { MessagesScreen(PageState(messages, loading = false), noticesActions, opened::add) {} }
+        picture("messages-en")
+        for (text in listOf("Result cards", "Homework diary")) compose.onNodeWithText(text).performClick()
+        assertEquals(listOf(Route.SendReportsWizard, Route.DiaryPicker), opened)
+        for (text in listOf("Term 1 result cards, \u2066Class 5 A\u2069", "Sent to 24 parents, 3 did not arrive", "Fix", "Sent to 281 parents", "Homework diary, \u2066Class 4 B\u2069")) compose.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
+    }
+    @Test fun messagesUrdu() { show("ur") { MessagesScreen(PageState(messages, loading = false), noticesActions, {}) {} }; picture("messages-ur") }
+
     @Test fun noticesUrdu() { show("ur") { NoticesScreen(PageState(list, loading = false), true, noticesActions) {} }; picture("notices-ur") }
     @Test fun noticesOfATeacher() {
         show("en") { NoticesScreen(PageState(NoticeList(listOf(notice())), loading = false), false, noticesActions) {} }

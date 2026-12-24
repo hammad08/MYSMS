@@ -45,25 +45,15 @@ import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 import javax.inject.Inject
 
-data class Overview(
-    val school: School, val session: Session?, val classes: Int, val sections: Int, val subjects: Int, val teachers: Int,
-    val attendance: AttendanceSettings, val nextNumber: String?,
-)
+data class Overview(val school: School, val session: Session?, val attendance: AttendanceSettings, val nextNumber: String?)
 
 @HiltViewModel
-class OverviewViewModel @Inject constructor(
-    private val settings: SettingsApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi,
-    private val subjects: SubjectsApi, private val staff: StaffApi,
-) : PageViewModel<Overview>() {
+class OverviewViewModel @Inject constructor(private val settings: SettingsApi, private val sessions: SessionsApi) : PageViewModel<Overview>() {
     override suspend fun fetch() = coroutineScope {
         val school = async { settings.getSchoolSettings() }
         val attendance = async { settings.getAttendanceSettings() }
         val next = async { (apiCall { settings.previewAdmissionNumber() } as? ApiResult.Success)?.value?.next } // refused while there is no session
-        val subjectCount = async { subjects.listSubjects(1, 1).pagination.total }
-        val teacherCount = async { staff.listTeachers(1, 1).pagination.total }
-        val session = sessions.all().find { it.isCurrent }
-        val list = session?.let { classes.all(it.id) }.orEmpty()
-        Overview(school.await(), session, list.size, if (list.isEmpty()) 0 else sections.of(list).size, subjectCount.await(), teacherCount.await(), attendance.await(), next.await())
+        Overview(school.await(), sessions.all().find { it.isCurrent }, attendance.await(), next.await())
     }
 }
 

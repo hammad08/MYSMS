@@ -107,7 +107,7 @@ class StudentsTest {
     }
 
     private val api = mockk<StudentsApi>()
-    private fun summary(n: Int, roll: Int? = n) = StudentSummary("$n", "2026-%04d".format(n), "Child $n", "Class 5", "A", "5a", roll, n != 2, "+92•••$n")
+    private fun summary(n: Int, roll: Int? = n) = StudentSummary("$n", "2026-%04d".format(n), "Child $n", null, "Class 5", "A", "5a", roll, n != 2, "+92•••$n")
     private fun model(vararg rooms: String): StudentsViewModel {
         val one = Pagination(1, 200, 1, 1)
         val sessions = mockk<SessionsApi>().also { coEvery { it.listSessions(any(), any()) } returns SessionPage(listOf(Session("y", "2026-27", "2026-04-01", "2027-03-31", true)), one) }
@@ -130,31 +130,73 @@ class StudentsTest {
             model.search("child 12")
             advanceUntilIdle()
             assertEquals(listOf("12"), model.state.value.shown.map { it.id })
-            coVerify(exactly = 1) { api.listStudents(any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { api.listStudents(any(), any(), any(), any(), any(), any(), any()) }
         } finally {
             Dispatchers.resetMain()
         }
     }
 
-    @Test fun `without a class the server searches, once the typing stops, page by page`() = runTest {
+    /** Runs with 5a (12 students), 5b (2) and 5c (1), and 120 in the school. */
+    private fun threeClasses(test: suspend kotlinx.coroutines.test.TestScope.(StudentsViewModel) -> Unit) = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            coEvery { api.listStudents(any(), 50, any()) } answers { firstArg<Int>().let { p -> StudentSummaryPage((1..50).map { summary((p - 1) * 50 + it) }, Pagination(p, 50, 120, 3)) } }
-            coEvery { api.listStudents(1, 50, "sana") } returns StudentSummaryPage(listOf(summary(7)), Pagination(1, 50, 1, 1))
-            val model = model("5a", "5b")
+            coEvery { api.listStudents(1, 1) } returns StudentSummaryPage(listOf(summary(1)), Pagination(1, 1, 120, 120))
+            for ((room, ids) in mapOf("5a" to 1..12, "5b" to 21..22, "5c" to 31..31))
+                coEvery { api.listStudents(any(), any(), sectionId = room) } returns StudentSummaryPage(ids.map { summary(it).copy(sectionId = room) }, Pagination(1, 200, ids.count(), 1))
+            val model = model("5a", "5b", "5c")
             model.refresh()
             advanceUntilIdle()
-            assertNull(model.state.value.section)
-            model.next()
-            advanceUntilIdle()
-            assertEquals(100, model.state.value.rows.size)
-            assertTrue(model.state.value.more)
-            for (typed in listOf("s", "sa", "san", "sana")) model.search(typed)
-            advanceUntilIdle()
-            assertEquals(listOf("7"), model.state.value.rows.map { it.id })
-            coVerify(exactly = 0) { api.listStudents(any(), any(), "san") }
+            test(model)
         } finally {
             Dispatchers.resetMain()
         }
+    }
+
+    @Test fun `all classes come one after the other, the next ones when they are asked for`() = threeClasses { model ->
+        val first = model.state.value
+        assertNull(first.section)
+        assertEquals((1..12).map { "$it" }, first.rows.map { it.id })
+        assertTrue(first.more)
+        assertEquals(0, first.withoutClass) // not known before the last class is here
+        coVerify(exactly = 0) { api.listStudents(any(), any(), sectionId = "5b") }
+        model.next()
+        advanceUntilIdle()
+        val all = model.state.value
+        assertEquals(listOf("5a", "5b", "5c"), all.rows.map { it.sectionId }.distinct())
+        assertFalse(all.more)
+        assertEquals(120 to 105, all.total to all.withoutClass)
+
+        model.choose(all.sections[1])
+        advanceUntilIdle()
+        assertEquals(listOf("21", "22"), model.state.value.shown.map { it.id })
+        model.choose(null)
+        advanceUntilIdle()
+        assertEquals(12, model.state.value.rows.size)
+    }
+
+    @Test fun `without a class the server searches, once the typing stops, page by page`() = threeClasses { model ->
+        coEvery { api.listStudents(any(), 50, "child") } answers { firstArg<Int>().let { p -> StudentSummaryPage((1..50).map { summary((p - 1) * 50 + it) }, Pagination(p, 50, 120, 3)) } }
+        coEvery { api.listStudents(1, 50, "sana") } returns StudentSummaryPage(listOf(summary(7)), Pagination(1, 50, 1, 1))
+        model.search("child")
+        advanceUntilIdle()
+        model.next()
+        advanceUntilIdle()
+        assertEquals(100, model.state.value.rows.size)
+        assertTrue(model.state.value.more)
+        for (typed in listOf("s", "sa", "san", "sana")) model.search(typed)
+        advanceUntilIdle()
+        assertEquals(listOf("7"), model.state.value.rows.map { it.id })
+        coVerify(exactly = 0) { api.listStudents(any(), any(), "san") }
+        model.search("")
+        advanceUntilIdle()
+        assertEquals((1..12).map { "$it" }, model.state.value.rows.map { it.id }) // the classes again
+    }
+
+    @Test fun `parents who get no messages are asked of the server`() = threeClasses { model ->
+        coEvery { api.listStudents(1, 50, null, unreachable = true) } returns StudentSummaryPage(listOf(summary(2)), Pagination(1, 50, 1, 1))
+        model.refresh(unreachable = true)
+        advanceUntilIdle()
+        assertEquals(listOf("2"), model.state.value.shown.map { it.id })
+        assertFalse(model.state.value.more)
     }
 }

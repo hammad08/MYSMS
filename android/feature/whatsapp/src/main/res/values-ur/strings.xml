@@ -8,19 +8,19 @@
     <string name="wa_all_parents">تمام والدین</string>
     <string name="wa_all_urdu">سب اردو میں۔</string>
     <string name="wa_cancelled">بھیجنے سے پہلے روک دیا گیا</string>
-    <string name="wa_changed_since">پچھلی رپورٹ کے بعد تبدیلی ہوئی</string>
+    <string name="wa_changed_since">پچھلے رزلٹ کارڈ کے بعد تبدیلی ہوئی</string>
     <string name="wa_check">بھیجنے سے پہلے دیکھیں</string>
     <string name="wa_check_it">دیکھیں</string>
     <string name="wa_choose">منتخب کریں</string>
-    <string name="wa_choose_both">کلاس اور ٹرم منتخب کریں تاکہ معلوم ہو کس کو رپورٹ ملے گی۔</string>
+    <string name="wa_choose_both">کلاس اور ٹرم منتخب کریں تاکہ معلوم ہو کس کو رزلٹ کارڈ ملے گا۔</string>
     <string name="wa_choose_class">کلاس منتخب کریں</string>
     <string name="wa_choose_session">تعلیمی سال منتخب کریں</string>
     <string name="wa_choose_student">طالب علم منتخب کریں</string>
     <string name="wa_choose_term">ٹرم منتخب کریں</string>
     <string name="wa_choose_who">منتخب کریں کہ یہ نوٹس کس کو ملے۔</string>
     <string name="wa_class">کلاس</string>
-    <string name="wa_class_incomplete">رپورٹ تب بھیجی جا سکتی ہے جب کلاس کے ہر طالب علم کے ہر مضمون میں نمبر یا غیر حاضر درج ہو۔</string>
-    <string name="wa_class_incomplete_all">ٹرم 3 میں تینوں ٹرم کے نمبر جمع ہوتے ہیں۔ رپورٹ تب بھیجی جا سکتی ہے جب ٹرم 1، 2 اور 3 کے ہر مضمون میں ہر طالب علم کے نمبر یا غیر حاضر درج ہو۔</string>
+    <string name="wa_class_incomplete">رزلٹ کارڈ تب بھیجے جا سکتے ہیں جب کلاس کے ہر طالب علم کے ہر مضمون میں نمبر یا غیر حاضر درج ہو۔</string>
+    <string name="wa_class_incomplete_all">ٹرم 3 میں تینوں ٹرم کے نمبر جمع ہوتے ہیں۔ رزلٹ کارڈ تب بھیجے جا سکتے ہیں جب ٹرم 1، 2 اور 3 کے ہر مضمون میں ہر طالب علم کے نمبر یا غیر حاضر درج ہو۔</string>
     <string name="wa_clear_all">سب ہٹائیں</string>
     <string name="wa_continues">یہ سکرین چھوڑنے پر بھی پیغامات جاتے رہیں گے۔</string>
     <string name="wa_count_failed">%1$d ناکام</string>
@@ -79,18 +79,18 @@
     <string name="wa_one_language">اگر صرف ایک زبان میں لکھیں تو سب والدین کو وہی ملے گا۔</string>
     <string name="wa_one_section">ایک سیکشن</string>
     <string name="wa_one_student">ایک طالب علم</string>
-    <string name="wa_only_own">ہر والد کو صرف اپنے بچے کی رپورٹ ملتی ہے۔</string>
+    <string name="wa_only_own">ہر والد کو صرف اپنے بچے کا رزلٹ کارڈ ملتا ہے۔</string>
     <string name="wa_pair">%1$s، %2$s</string>
     <string name="wa_parent_gets">%1$s کے والدین کو یہ ملے گا</string>
     <string name="wa_parents_will_get">والدین کو یہ ملے گا</string>
     <string name="wa_read">پڑھ لیا</string>
     <string name="wa_ready">بھیجنے کے لیے تیار</string>
-    <string name="wa_reason_already">کے پاس یہ رپورٹ پہلے سے ہے</string>
+    <string name="wa_reason_already">کے پاس یہ رزلٹ کارڈ پہلے سے ہے</string>
     <string name="wa_reason_count">%1$d: %2$s</string>
     <string name="wa_reason_off">منتخب نہیں کیے گئے</string>
     <string name="wa_replaced">اس کی جگہ نئی رپورٹ بھیجی گئی</string>
-    <string name="wa_reports">رپورٹ بھیجیں</string>
-    <string name="wa_reports_done">رپورٹ بھیج دی گئی</string>
+    <string name="wa_reports">رزلٹ کارڈ بھیجیں</string>
+    <string name="wa_reports_done">رزلٹ کارڈ بھیج دیے گئے</string>
     <string name="wa_results_changed">نتائج یا کلاس میں تبدیلی ہوئی، اس لیے کچھ نہیں بھیجا گیا۔ فہرست دیکھ کر دوبارہ بھیجیں۔</string>
     <string name="wa_retry_all">سب دوبارہ بھیجیں</string>
     <string name="wa_retry_refused">یہ پیغام دوبارہ نہیں جا سکتا۔ دیکھیں کہ والدین نے اجازت دی ہے، یا شروع سے بھیجیں۔</string>
@@ -105,7 +105,7 @@
     <string name="wa_send_to_others">یہ نوٹس دوسروں کو بھیجیں</string>
     <string name="wa_sending_diary">ڈائری جا رہی ہے</string>
     <string name="wa_sending_notice">نوٹس جا رہا ہے</string>
-    <string name="wa_sending_reports">رپورٹس جا رہی ہیں</string>
+    <string name="wa_sending_reports">رزلٹ کارڈ جا رہے ہیں</string>
     <string name="wa_sent">بھیج دیا</string>
     <string name="wa_sent_of">%2$d میں سے %1$d بھیجے گئے</string>
     <string name="wa_session">تعلیمی سال</string>
@@ -117,7 +117,7 @@
     <string name="wa_term_n">ٹرم %1$d</string>
     <string name="wa_title">عنوان</string>
     <string name="wa_urdu">اردو</string>
-    <string name="wa_waiting">انتظار میں</string>
+    <string name="wa_waiting">آپ کے منتظر</string>
     <string name="wa_who">کس کو ملے؟</string>
     <string name="wa_with_admin">ایڈمن کے پاس</string>
     <string name="wa_withdrawn">بھیجنے سے پہلے نمبروں کا لاک کھول دیا گیا</string>
@@ -128,8 +128,8 @@
         <item quantity="other">%1$d والدین کے پاس یہ نوٹس پہلے سے ہے۔</item>
     </plurals>
     <plurals name="wa_already_report">
-        <item quantity="one">%1$d کو یہ رپورٹ بھیجی جا چکی ہے</item>
-        <item quantity="other">%1$d کو یہ رپورٹ بھیجی جا چکی ہے</item>
+        <item quantity="one">%1$d کو یہ رزلٹ کارڈ بھیجا جا چکا ہے</item>
+        <item quantity="other">%1$d کو یہ رزلٹ کارڈ بھیجا جا چکا ہے</item>
     </plurals>
     <plurals name="wa_cannot_yet">
         <item quantity="one">%1$d کو ابھی نہیں بھیجی جا سکتی</item>
@@ -164,8 +164,8 @@
         <item quantity="other">%1$d طلبہ کا نمبر بہن یا بھائی والا ہے۔ ہر نمبر پر ایک ہی بار جائے گا۔</item>
     </plurals>
     <plurals name="wa_send_reports">
-        <item quantity="one">%1$d رپورٹ بھیجیں</item>
-        <item quantity="other">%1$d رپورٹس بھیجیں</item>
+        <item quantity="one">%1$d رزلٹ کارڈ بھیجیں</item>
+        <item quantity="other">%1$d رزلٹ کارڈ بھیجیں</item>
     </plurals>
     <plurals name="wa_send_title">
         <item quantity="one">%1$d والد کو بھیجیں؟</item>
@@ -181,7 +181,28 @@
     </plurals>
     <string name="wa_ask_admin">نمبر درست کروانے یا والدین کی اجازت درج کروانے کے لیے ایڈمن سے کہیں۔</string>
     <string name="wa_no_answer_wait">واضح جواب نہیں ملا، ہو سکتا ہے پیغام چلا گیا ہو۔ سرور کا جواب آتے ہی فہرست دوبارہ دیکھی جائے گی۔ دوبارہ بھیجنے سے پہلے اس کا انتظار کریں۔</string>
-    <string name="wa_all_have_it">یہ رپورٹیں بھیجی جا چکی ہیں یا جا رہی ہیں۔ کچھ دو بار نہیں جائے گا۔</string>
+    <string name="wa_all_have_it">یہ رزلٹ کارڈ بھیجے جا چکے ہیں یا جا رہے ہیں۔ کچھ دو بار نہیں جائے گا۔</string>
     <string name="wa_all_have_notice">یہ نوٹس بھیجا جا چکا ہے یا جا رہا ہے۔ کچھ دو بار نہیں جائے گا۔</string>
     <string name="wa_show_all">سب %1$d دیکھیں</string>
+    <string name="wa_messages">والدین کو پیغامات</string>
+    <string name="wa_new">کچھ نیا بھیجیں</string>
+    <string name="wa_new_results">رزلٹ کارڈ</string>
+    <string name="wa_new_results_detail">ہر بچے کے ٹرم کے نمبر، پی ڈی ایف میں</string>
+    <string name="wa_new_notice">نوٹس</string>
+    <string name="wa_new_notice_detail">پورے اسکول، ایک کلاس یا ایک والد کو</string>
+    <string name="wa_new_diary">ہوم ورک ڈائری</string>
+    <string name="wa_new_diary_detail">ایک کلاس کا آج کا ہوم ورک</string>
+    <string name="wa_already_sent">بھیجے جا چکے</string>
+    <string name="wa_written_by">لکھنے والے: %1$s، %2$s</string>
+    <string name="wa_yours">آپ نے لکھا، %1$s</string>
+    <string name="wa_result_of">%1$s کے رزلٹ کارڈ، %2$s</string>
+    <string name="wa_diary_of">ہوم ورک ڈائری، %1$s</string>
+    <plurals name="wa_sent_to">
+        <item quantity="one">%2$s کو %1$d والد کو بھیجا</item>
+        <item quantity="other">%2$s کو %1$d والدین کو بھیجا</item>
+    </plurals>
+    <string name="wa_not_arrived">%1$d والدین کو بھیجا، %2$d کو نہیں پہنچا</string>
+    <string name="wa_on_way">اب تک %2$d میں سے %1$d بھیجے گئے</string>
+    <string name="wa_fix_now">ٹھیک کریں</string>
+    <string name="wa_nothing_sent">ابھی کچھ نہیں بھیجا گیا۔</string>
 </resources>

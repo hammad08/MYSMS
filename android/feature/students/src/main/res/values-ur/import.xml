@@ -30,14 +30,14 @@
     <string name="import_first_hint">دیکھ لیں کہ نام اور کلاس صحیح جگہ پر ہیں۔</string>
     <string name="import_left_out">جن قطاروں کو ٹھیک کرنا ہے وہ ابھی شامل نہیں ہوں گی۔</string>
     <string name="import_no_answer">سرور سے جواب نہیں آیا۔ بٹن دوبارہ دبائیں۔ کوئی طالب علم دو بار شامل نہیں ہو گا۔</string>
-    <string name="import_no_session">کوئی موجودہ سیشن نہیں ہے۔ پہلے سیٹنگز میں مقرر کریں۔</string>
+    <string name="import_no_session">ابھی کوئی تعلیمی سال نہیں ہے۔ پہلے سیٹنگز میں شامل کریں۔</string>
     <string name="import_nothing">اس فائل میں کوئی نیا طالب علم نہیں۔</string>
     <string name="import_problem_list">غلطیوں کی فہرست ڈاؤن لوڈ کریں</string>
     <string name="import_ready">شامل ہونے کو تیار</string>
     <string name="import_row_cell">اس خانے میں ایکسل غلطی دکھا رہا ہے۔</string>
-    <string name="import_row_class">اس سیشن میں %1$s نام کی کوئی کلاس نہیں جس میں سیکشن ہو۔</string>
+    <string name="import_row_class">اس تعلیمی سال میں %1$s نام کی کوئی کلاس نہیں جس میں سیکشن ہو۔</string>
     <string name="import_row_class_unclear">یہ ایک سے زیادہ کلاسیں ہو سکتی ہیں: %1$s۔ پورا نام لکھیں۔</string>
-    <string name="import_row_class_unnamed">اس سیشن میں اس نام کی کوئی کلاس نہیں جس میں سیکشن ہو۔</string>
+    <string name="import_row_class_unnamed">اس تعلیمی سال میں اس نام کی کوئی کلاس نہیں جس میں سیکشن ہو۔</string>
     <string name="import_row_cnic">شناختی کارڈ نمبر میں 13 ہندسے ہوتے ہیں، مثلاً ⁦35202-1234567-1⁩</string>
     <string name="import_row_date">پہلے دن لکھیں، مثلاً ⁦25/03/2015⁩</string>
     <string name="import_row_exists">یہ طالب علم پہلے سے سکول میں ہے، داخلہ نمبر %1$s۔</string>
@@ -60,7 +60,6 @@
     <string name="import_row_twice">یہی طالب علم قطار %1$s میں بھی ہے۔</string>
     <string name="import_row_twice_admission">یہی نمبر قطار %1$s میں بھی ہے۔</string>
     <string name="import_row_twice_roll">یہی رول نمبر اسی سیکشن میں قطار %1$s میں بھی ہے۔</string>
-    <string name="import_short">ایکسل سے</string>
     <string name="import_skip">رہنے دیں</string>
     <string name="import_step_fill">فائل بھریں</string>
     <string name="import_step_fill_text">ہر قطار میں ایک طالب علم۔ نئے طلبہ کا داخلہ نمبر خالی چھوڑ دیں۔</string>
@@ -72,7 +71,7 @@
     <string name="import_step_send_text">کسی کو شامل کرنے سے پہلے آپ کو دکھایا جائے گا کہ اس میں کیا ہے۔</string>
     <string name="import_students">طلبہ کی فہرست دیکھیں</string>
     <string name="import_subtitle">ایک فائل میں 3,000 طلبہ تک</string>
-    <string name="import_title">ایکسل سے طلبہ شامل کریں</string>
+    <string name="import_title">بہت سے طلبہ اکٹھے شامل کریں</string>
     <string name="import_to_fix">ٹھیک کرنے ہیں</string>
     <string name="import_update">تفصیلات بدلیں</string>
     <string name="import_update_hint">ان کی تفصیلات فائل کے مطابق بدل جائیں گی۔ خالی خانہ کچھ نہیں بدلتا۔</string>

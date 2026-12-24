@@ -2,11 +2,21 @@ package com.school.sms.nav
 
 import androidx.annotation.VisibleForTesting
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,7 +32,13 @@ import com.school.sms.core.ui.nav.Role
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.nav.RouteCatalog
 import com.school.sms.core.ui.nav.RouteGuard
+import com.school.sms.core.ui.components.LocalTabRoot
+import com.school.sms.core.ui.components.TabBar
+import com.school.sms.feature.attendance.AttendanceTabRoute
 import com.school.sms.feature.attendance.CardCamera
+import com.school.sms.feature.attendance.CardsActions
+import com.school.sms.feature.attendance.CardsScreen
+import com.school.sms.feature.attendance.CardsViewModel
 import com.school.sms.feature.attendance.GateScreen
 import com.school.sms.feature.attendance.GateViewModel
 import com.school.sms.feature.attendance.MarkScreen
@@ -91,81 +107,104 @@ fun AppNavHost(
         }
     }
 
-    NavHost(
-        navController = navController,
-        startDestination = RouteGuard.homeFor(role).pattern,
-        modifier = modifier,
-    ) {
-        RouteCatalog.all.forEach { route ->
-            composable(route.pattern) { entry ->
-                if (RouteGuard.decide(currentRole, route) != GuardDecision.Allow) {
-                    // Forbidden: draw nothing while the redirect effect runs.
-                    Box(Modifier)
-                } else {
-                    val canGoBack = navController.previousBackStackEntry != null
-                    val onBack: (() -> Unit)? = if (canGoBack) ({ navController.popBackStack() }) else null
-                    when (route) {
-                        Route.Login -> {
-                            val model = hiltViewModel<LoginViewModel>()
-                            val state by model.state.collectAsStateWithLifecycle()
-                            LoginScreen(state, model::setEmail, model::setPassword, model::signIn, onLanguage)
-                        }
-                        Route.Home -> currentMe?.let {
-                            val model = hiltViewModel<HomeViewModel>()
-                            val today by model.today.collectAsStateWithLifecycle()
-                            LifecycleResumeEffect(Unit) {
-                                model.refresh()
-                                onPauseOrDispose { }
+    val tabs = RouteCatalog.tabs(role)
+    /** To the first screen of a part of the app. The part that is left keeps what was on its screen. */
+    fun goTab(tab: Route) {
+        if (tab == Route.Home) navController.popBackStack(Route.Home.pattern, inclusive = false, saveState = true)
+        else navController.navigate(tab.pattern) {
+            popUpTo(Route.Home.pattern) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    /** From Home, a part of the app opens as if its tab was tapped. */
+    fun go(path: String) = tabs.find { it.pattern == path }?.let(::goTab) ?: navController.navigate(path)
+
+    val selected = RouteCatalog.tabOf(role, currentPattern?.let(RouteCatalog::fromPattern))
+    // While something is typed, the keyboard needs the room.
+    val showTabs = selected != null && WindowInsets.ime.getBottom(LocalDensity.current) == 0
+    Column(modifier) {
+        NavHost(
+            navController = navController,
+            startDestination = RouteGuard.homeFor(role).pattern,
+            modifier = Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier),
+        ) {
+            RouteCatalog.all.forEach { route ->
+                composable(route.pattern) { entry ->
+                    if (RouteGuard.decide(currentRole, route) != GuardDecision.Allow) {
+                        // Forbidden: draw nothing while the redirect effect runs.
+                        Box(Modifier)
+                    } else {
+                        val canGoBack = navController.previousBackStackEntry != null
+                        val onBack: (() -> Unit)? = if (canGoBack) ({ navController.popBackStack() }) else null
+                        // Remembered: while the screen slides away, something else lies under it.
+                        val isTabRoot = remember { route in tabs && navController.previousBackStackEntry?.destination?.route.let { it == null || it == Route.Home.pattern } }
+                        CompositionLocalProvider(LocalTabRoot provides isTabRoot) { when (route) {
+                            Route.Login -> {
+                                val model = hiltViewModel<LoginViewModel>()
+                                val state by model.state.collectAsStateWithLifecycle()
+                                LoginScreen(state, model::setEmail, model::setPassword, model::signIn, onLanguage)
                             }
-                            // The internet may come back while the screen is open.
-                            val failed = today is TodayState.Failed
-                            val owner = LocalLifecycleOwner.current
-                            LaunchedEffect(failed) {
-                                if (failed) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-                                    while (true) {
-                                        delay(TRY_AGAIN_MS)
-                                        model.refresh(quietly = true)
+                            Route.Home -> currentMe?.let {
+                                val model = hiltViewModel<HomeViewModel>()
+                                val today by model.today.collectAsStateWithLifecycle()
+                                LifecycleResumeEffect(Unit) {
+                                    model.refresh()
+                                    onPauseOrDispose { }
+                                }
+                                // The internet may come back while the screen is open.
+                                val failed = today is TodayState.Failed
+                                val owner = LocalLifecycleOwner.current
+                                LaunchedEffect(failed) {
+                                    if (failed) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                                        while (true) {
+                                            delay(TRY_AGAIN_MS)
+                                            model.refresh(quietly = true)
+                                        }
                                     }
                                 }
+                                val phone by model.phone.collectAsStateWithLifecycle()
+                                val work by model.work.collectAsStateWithLifecycle()
+                                HomeScreen(it, today, phone, work, ::go, { model.refresh() }, onSignOut, onLanguage)
                             }
-                            val phone by model.phone.collectAsStateWithLifecycle()
-                            HomeScreen(it, today, phone, { to -> navController.navigate(to.pattern) }, { model.refresh() }, onSignOut, onLanguage)
-                        }
-                        Route.AttendanceTake -> TakeAttendance(scanFirst = false) { navController.popBackStack(route.pattern, inclusive = true) }
-                        Route.Scanner -> if (role == Role.GATE) Gate(onSignOut, onLanguage) else TakeAttendance(scanFirst = true) { navController.popBackStack(route.pattern, inclusive = true) }
-                        Route.AttendanceWaiting -> {
-                            val model = hiltViewModel<WaitingViewModel>()
-                            val state by model.state.collectAsStateWithLifecycle()
-                            LifecycleResumeEffect(Unit) {
-                                model.refresh()
-                                onPauseOrDispose { }
+                            Route.AttendanceHome -> AttendanceTabRoute(::go) { navController.popBackStack(route.pattern, inclusive = true) }
+                            Route.AttendanceTake -> TakeAttendance(scanFirst = false) { navController.popBackStack(route.pattern, inclusive = true) }
+                            Route.Scanner -> if (role == Role.GATE) Gate(onSignOut, onLanguage) else ScanCards({ navController.navigate(Route.AttendanceTake.path(it)) }) { navController.popBackStack(route.pattern, inclusive = true) }
+                            Route.AttendanceWaiting -> {
+                                val model = hiltViewModel<WaitingViewModel>()
+                                val state by model.state.collectAsStateWithLifecycle()
+                                LifecycleResumeEffect(Unit) {
+                                    model.refresh()
+                                    onPauseOrDispose { }
+                                }
+                                WaitingScreen(state, model::settle, model::remove) { navController.popBackStack(route.pattern, inclusive = true) }
                             }
-                            WaitingScreen(state, model::settle, model::remove) { navController.popBackStack(route.pattern, inclusive = true) }
-                        }
-                        Route.AttendanceReports -> {
-                            val model = hiltViewModel<ReportsViewModel>()
-                            val state by model.state.collectAsStateWithLifecycle()
-                            LifecycleResumeEffect(Unit) {
-                                model.refresh()
-                                onPauseOrDispose { }
+                            Route.AttendanceReports -> {
+                                val model = hiltViewModel<ReportsViewModel>()
+                                val state by model.state.collectAsStateWithLifecycle()
+                                LifecycleResumeEffect(Unit) {
+                                    model.refresh()
+                                    onPauseOrDispose { }
+                                }
+                                ReportsRoute(model, state) { navController.popBackStack(route.pattern, inclusive = true) }
                             }
-                            ReportsRoute(model, state) { navController.popBackStack(route.pattern, inclusive = true) }
-                        }
-                        else -> {
-                            val back = { navController.popBackStack(route.pattern, inclusive = true); Unit }
-                            val shown = currentMe?.let {
-                                SettingsRoute(route, it, navController::navigate, back, onSignOut, onLanguage) ||
-                                    StudentsRoute(route, entry.arguments?.getString(STUDENT_ID), it, navController::navigate, { navController.popBackStack(Route.StudentList.pattern, inclusive = false) }, back) ||
-                                    WhatsappRoute(route, it, navController::navigate, { next -> navController.popBackStack(Route.Home.pattern, inclusive = false); next?.let(navController::navigate) }, back) ||
-                                    DiaryRoute(route, it, navController::navigate, back) ||
-                                    ExamsRoute(route, it, navController::navigate, { navController.navigate(Route.AttendanceTake.pattern) { popUpTo(Route.Home.pattern) } }, back)
-                            } == true
-                            if (!shown) PlaceholderScreen(route = route, onBack = onBack)
-                        }
+                            else -> {
+                                val back = { navController.popBackStack(route.pattern, inclusive = true); Unit }
+                                val shown = currentMe?.let {
+                                    SettingsRoute(route, it, navController::navigate, back, onSignOut, onLanguage) ||
+                                        StudentsRoute(route, entry.arguments?.getString(STUDENT_ID), it, navController::navigate, { navController.popBackStack(Route.StudentList.pattern, inclusive = false) }, back) ||
+                                        WhatsappRoute(route, it, navController::navigate, { next -> navController.popBackStack(Route.Home.pattern, inclusive = false); next?.let(navController::navigate) }, back) ||
+                                        DiaryRoute(route, it, navController::navigate, back) ||
+                                        ExamsRoute(route, it, navController::navigate, { goTab(Route.AttendanceHome) }, back)
+                                } == true
+                                if (!shown) PlaceholderScreen(route = route, onBack = onBack)
+                            }
+                        } }
                     }
                 }
             }
         }
+        if (showTabs) TabBar(tabs, selected!!, teacher = role == Role.TEACHER, ::goTab)
     }
 }
 
@@ -183,6 +222,19 @@ private fun TakeAttendance(scanFirst: Boolean, onBack: () -> Unit) {
         onPauseOrDispose { }
     }
     MarkScreen(state, model::mark, model::save, model::cancelReason, model::choose, model::open, onBack, camera, model::scan, model::card, model::present)
+}
+
+/** Nothing is asked first: the card says which class it is. With only one class, its list stands below the camera. */
+@Composable
+private fun ScanCards(onOpen: (String) -> Unit, onBack: () -> Unit) {
+    val model = hiltViewModel<CardsViewModel>()
+    val state by model.state.collectAsStateWithLifecycle()
+    if (state.sections?.size == 1) return TakeAttendance(scanFirst = true, onBack)
+    LifecycleResumeEffect(Unit) {
+        model.resumed()
+        onPauseOrDispose { }
+    }
+    CardsScreen(state, camera, CardsActions(model::card, model::check, model::scanMore, model::save, { onOpen(it.sectionId) }), onBack)
 }
 
 @Composable

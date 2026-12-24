@@ -1,6 +1,5 @@
 <resources>
     <string name="att_title">حاضری</string>
-    <string name="att_change">تبدیل کریں</string>
     <string name="att_hint">جب تک آپ نشان نہ لگائیں، سب حاضر ہیں۔</string>
     <string name="att_present">حاضر</string>
     <string name="att_absent">غیر حاضر</string>
@@ -32,7 +31,7 @@
     <string name="att_change_offline">جو اندراج اسکول کے پاس پہنچ چکا ہو اسے بدلنے کے لیے انٹرنیٹ چاہیے۔ یہ ابھی محفوظ نہیں ہوا۔</string>
     <string name="att_change_refused">یہ اندراج بدلا نہیں جا سکا۔ شاید ایڈمن نے اسے درست کیا ہے، یا کسی نے ابھی بدلا ہے۔</string>
     <string name="att_day_off">یہ ہفتہ وار چھٹی ہے، اس لیے حاضری نہیں لگتی۔</string>
-    <string name="att_no_list">یہ کلاس اس فون پر کبھی نہیں کھلی۔ ایک بار انٹرنیٹ کے ساتھ کھولیں، پھر یہ انٹرنیٹ کے بغیر بھی چلے گی۔</string>
+    <string name="att_no_list">یہ کلاس ابھی اس فون میں نہیں۔ ایک بار انٹرنیٹ کے ساتھ کھولیں، پھر یہ انٹرنیٹ کے بغیر بھی چلے گی۔</string>
     <string name="att_no_classes">آپ کے پاس کوئی کلاس نہیں۔ ایڈمن سے پوچھیں کہ آپ کی کلاسیں کون سی ہیں۔</string>
     <string name="att_empty">اس کلاس میں ابھی کوئی طالب علم نہیں۔</string>
     <string name="wait_title">اس فون میں محفوظ</string>
@@ -46,8 +45,8 @@
         <item quantity="other">%1$d اسکول نے قبول نہیں کیے</item>
     </plurals>
     <plurals name="wait_twice">
-        <item quantity="one">%1$d پر دو بار نشان لگا</item>
-        <item quantity="other">%1$d پر دو بار نشان لگا</item>
+        <item quantity="one">%1$d طالب علم کی حاضری دو بار لگی۔ درست والی چنیں۔</item>
+        <item quantity="other">%1$d طلبہ کی حاضری دو بار لگی۔ درست والی چنیں۔</item>
     </plurals>
     <string name="wait_nothing">سب کچھ اپ لوڈ ہو چکا ہے۔</string>
     <string name="wait_twice_offline">جن پر دو بار نشان لگا وہ انٹرنیٹ آنے پر نظر آئیں گے۔</string>
@@ -66,7 +65,7 @@
     <string name="att_hint_scanned">جس کا کارڈ سکین نہیں ہوا وہ غیر حاضر ہے۔ دیکھ کر محفوظ کریں۔</string>
     <string name="att_hint_taken">حاضری لگ چکی ہے۔ آپ اب بھی تبدیلی کر سکتے ہیں۔</string>
     <string name="att_scan">کارڈ سکین کریں</string>
-    <string name="scan_title">کارڈ سکین کریں</string>
+    <string name="scan_title">طلبہ کے کارڈ سکین کریں</string>
     <string name="scan_count">%2$d میں سے %1$d</string>
     <plurals name="scan_left">
         <item quantity="one">%1$d ابھی سکین نہیں ہوا</item>
@@ -110,7 +109,7 @@
     <string name="scan_hint">کارڈ کو فریم کے اندر رکھیں۔</string>
     <string name="att_day_passed">یہ نشان %1$s کے ہیں، آج کے نہیں۔ پہلے انہیں محفوظ کریں۔</string>
     <string name="att_joined_later">بعد میں کلاس میں آیا</string>
-    <string name="rep_title">حاضری کی رپورٹیں</string>
+    <string name="rep_title">پچھلی حاضری</string>
     <string name="rep_day">دن</string>
     <string name="rep_month">مہینہ</string>
     <string name="rep_student">طالب علم</string>
@@ -152,4 +151,31 @@
         <item quantity="one">%1$d طالب علم کا اس دن کا اندراج نہیں ہے۔</item>
         <item quantity="other">%1$d طلبہ کا اس دن کا اندراج نہیں ہے۔</item>
     </plurals>
+    <string name="scan_any_class">آج، کوئی بھی کلاس</string>
+    <plurals name="scan_scanned">
+        <item quantity="one">%1$d سکین ہوا</item>
+        <item quantity="other">%1$d سکین ہوئے</item>
+    </plurals>
+    <string name="scan_just">ابھی سکین ہوئے</string>
+    <string name="scan_done">ہو گیا: دیکھیں کون غیر حاضر ہے</string>
+    <string name="who_title">کون غیر حاضر ہے؟</string>
+    <string name="who_hint">جن کا کارڈ سکین نہیں ہوا وہ غیر حاضر لکھے ہیں۔ کسی کو بدلنے کے لیے کلاس کھولیں، پھر محفوظ کریں۔</string>
+    <string name="who_none">کوئی کلاس محفوظ ہونا باقی نہیں۔ کارڈ سکین کریں، یا ہاتھ سے حاضری لگائیں۔</string>
+    <string name="who_arriving">ابھی آ رہے ہیں</string>
+    <string name="who_here">%2$d میں سے %1$d آ چکے ہیں</string>
+    <string name="who_absent">غیر حاضر: %1$s</string>
+    <string name="who_everyone">کوئی غیر حاضر نہیں۔</string>
+    <string name="who_save">%1$s محفوظ کریں</string>
+    <string name="who_more">مزید کارڈ سکین کریں</string>
+    <string name="why_not_on_phone">اس طالب علم کی کلاس ابھی اس فون میں نہیں۔ انٹرنیٹ چلا کر دوبارہ سکین کریں، یا ہاتھ سے حاضری لگائیں۔</string>
+    <string name="tab_by_hand">کلاس کی حاضری ہاتھ سے لگائیں</string>
+    <string name="tab_not_marked">ابھی نہیں لگی</string>
+    <string name="tab_all_here">محفوظ: کوئی غیر حاضر نہیں</string>
+    <plurals name="tab_absent">
+        <item quantity="one">محفوظ: %1$d غیر حاضر</item>
+        <item quantity="other">محفوظ: %1$d غیر حاضر</item>
+    </plurals>
+    <string name="tab_earlier">پچھلے دن</string>
+    <string name="tab_history_detail">دن، مہینے یا ایک طالب علم کے حساب سے</string>
+    <string name="tab_offline">انٹرنیٹ نہیں ہے۔ حاضری پھر بھی لگ سکتی ہے، بعد میں اپ لوڈ ہو جائے گی۔</string>
 </resources>

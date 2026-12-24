@@ -2,6 +2,7 @@ package com.school.sms.core.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,13 +22,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -71,6 +78,27 @@ fun RegisterMenuRow(icon: Painter, title: String, detail: String?, onClick: () -
     }
 }
 
+/** One piece of work: what it is, how far it is, and a [button] when there is something to do. [tone] is the colour of the icon. */
+@Composable
+fun WorkRow(icon: Painter, title: String, detail: String?, tone: Color = RegisterColors.Blue, button: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 68.dp).drawBehind {
+            drawLine(RegisterColors.Rule, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+        }.clickable(role = Role.Button, onClick = onClick).marginLine(54.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(54.dp), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, Modifier.size(24.dp), tint = tone) }
+        Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = RegisterColors.Ink)
+            if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = RegisterColors.Quiet)
+        }
+        // The whole row is the button; a second one with the same meaning would only be read out twice.
+        if (button != null) Box(Modifier.padding(end = 14.dp).border(1.5.dp, RegisterColors.Blue, MaterialTheme.shapes.small).heightIn(min = 44.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+            Text(button, color = RegisterColors.Blue, style = MaterialTheme.typography.titleSmall)
+        } else Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, Modifier.padding(end = 14.dp).size(20.dp), tint = RegisterColors.Quiet)
+    }
+}
+
 /** A button on a blue or green header: white when [filled], else an outline. */
 @Composable
 fun HeaderButton(onClick: () -> Unit, modifier: Modifier = Modifier, filled: Boolean = false, content: @Composable () -> Unit) {
@@ -104,6 +132,16 @@ fun LanguageChoice(onChoose: (String) -> Unit, modifier: Modifier = Modifier) {
         listOf(AppLanguage.ENGLISH, AppLanguage.URDU).forEach { HeaderButton({ onChoose(it) }, filled = it == current) { LanguageName(it) } }
     }
 }
+
+/** What a screen is about, such as "Class 5 A"; a tap lets the person switch. [label] says so to a screen reader. */
+@Composable
+fun HeaderChoice(text: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    HeaderButton(onClick, modifier.widthIn(max = 190.dp).semantics { contentDescription = if (text == label) label else "$label: $text" }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(text, Modifier.weight(1f, fill = false), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleSmall)
+            Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, Modifier.size(16.dp).rotate(if (LocalLayoutDirection.current == LayoutDirection.Rtl) -90f else 90f))
+        }
+    }
 
 /** Only the other language. */
 @Composable

@@ -48,6 +48,25 @@ import com.school.sms.feature.exams.ResultsActions
 import com.school.sms.feature.exams.ResultsScreen
 import com.school.sms.feature.exams.StudentResultScreen
 import com.school.sms.feature.exams.R as MarksR
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
+import com.school.sms.core.network.api.HomeDiary
+import com.school.sms.core.network.api.HomeMarks
+import com.school.sms.core.network.api.HomeSchool
+import com.school.sms.core.network.api.HomeSummary
+import com.school.sms.core.ui.components.LocalTabRoot
+import com.school.sms.core.ui.components.TabBar
+import com.school.sms.core.ui.nav.Role as NavRole
+import com.school.sms.core.ui.nav.RouteCatalog
+import com.school.sms.feature.attendance.AttendanceTabScreen
+import com.school.sms.feature.attendance.AttendanceTabState
+import com.school.sms.feature.attendance.CardsActions
+import com.school.sms.feature.attendance.CardsScreen
+import com.school.sms.feature.attendance.CardsState
+import com.school.sms.feature.attendance.ScannedChild
+import com.school.sms.feature.attendance.ScannedClass
 import java.time.DayOfWeek
 import android.content.Context
 import androidx.activity.ComponentActivity
@@ -209,12 +228,24 @@ class ScreensTest {
         Me("u", "Ms. Nadia Hussain", null, role, "s", "Al-Noor Public School", Language.EN, permissions, sections.map { TeacherAssignment(it, "u", null, it, it, "m", "Mathematics") })
 
     private fun day(count: Int, vararg open: Int) = TodayState.Loaded(
-        AttendanceDayStatus("2026-12-21", false, (0 until count).map { SectionDayStatus("$it", "Class ${it / 2 + 1}", if (it % 2 == 0) "A" else "B", it !in open, null) }),
+        AttendanceDayStatus("2026-12-21", false, (0 until count).map { SectionDayStatus("$it", "Class ${it / 2 + 1}", if (it % 2 == 0) "A" else "B", it !in open, StatusCounts(27, 1, 1, 0).takeIf { _ -> it !in open }) }),
+    )
+    private val school = HomeSchool(true, 14, 14, 6, 412, 3, 1, "Sara Ahmed")
+    private val schoolWork = HomeSummary("2026-12-21", emptyList(), emptyList(), school)
+    private val teacherWork = HomeSummary(
+        "2026-12-21", listOf(HomeDiary("0", "Class 1", "A", 5, 2), HomeDiary("1", "Class 1", "B", 1, 1)), listOf(HomeMarks("0", "Class 1", "A", "m", "Mathematics", 1, 6, 28)), null,
     )
 
+    /** A screen as it stands in the app, with the tabs below it. */
     @Composable
-    private fun Home(me: Me, today: TodayState, onOpen: (Route) -> Unit = {}, phone: PhoneState = PhoneState(), onRetry: () -> Unit = {}) =
-        HomeScreen(me, today, phone, onOpen, onRetry, {}, {}, LocalDate.of(2026, 12, 21))
+    private fun WithTabs(role: NavRole, tab: Route, content: @Composable () -> Unit) = Column {
+        Box(Modifier.weight(1f)) { CompositionLocalProvider(LocalTabRoot provides true, content = content) }
+        TabBar(RouteCatalog.tabs(role), tab, role == NavRole.TEACHER) {}
+    }
+
+    @Composable
+    private fun Home(me: Me, today: TodayState, onOpen: (String) -> Unit = {}, phone: PhoneState = PhoneState(), work: HomeSummary? = null, onRetry: () -> Unit = {}) =
+        WithTabs(if (me.role == Role.ADMIN) NavRole.ADMIN else NavRole.TEACHER, Route.Home) { HomeScreen(me, today, phone, work, onOpen, onRetry, {}, {}, LocalDate.of(2026, 12, 21)) }
 
     @Test fun signIn() {
         show("en") { LoginScreen(LoginUiState(email = "sara@alnoor.example", message = AuthR.string.auth_wrong), {}, {}, {}, {}) }
@@ -229,77 +260,168 @@ class ScreensTest {
     }
 
     @Test fun adminHome() {
-        val opened = mutableListOf<Route>()
-        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), opened::add) }
-        compose.onNodeWithText("Monday, 21 December").assertIsDisplayed()
-        compose.onNodeWithText("10 of 14 classes marked. Left: ${sectionLabel("Class 5", "A")}, ${sectionLabel("Class 5", "B")}, ${sectionLabel("Class 6", "A")} and 1 more").assertIsDisplayed()
-        compose.onNodeWithText("Send reports").performClick()
-        compose.onNodeWithText("Send notice").performClick()
-        assertEquals(listOf(Route.SendReportsWizard, Route.SendNoticeCompose), opened)
+        val opened = mutableListOf<String>()
+        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11, 12), opened::add, work = schoolWork) }
         picture("home-admin-en")
+        compose.onNodeWithText("Monday, 21 December").assertIsDisplayed()
+        compose.onNodeWithText("9 of 14 classes have taken attendance today.").assertIsDisplayed()
+        compose.onNodeWithText("252").assertIsDisplayed() // who came late is here
+        for (text in listOf("Teachers", "Classes", "Diary", "Settings", "5 classes not marked yet", "1 notice to check", "3 students’ parents get no messages", "Send result cards", "Send a notice"))
+            compose.onNodeWithText(text).performScrollTo().performClick()
+        assertEquals(
+            listOf(
+                Route.SettingsTeachers, Route.SettingsStructure, Route.DiaryPicker, Route.SettingsHome, Route.AttendanceHome, Route.SendNoticeCompose, Route.StudentsUnreachable, Route.SendReportsWizard,
+            ).map { it.pattern } + "send-notice/write/new",
+            opened,
+        )
+        compose.onNodeWithText("${sectionLabel("Class 5", "A")}, ${sectionLabel("Class 5", "B")}, ${sectionLabel("Class 6", "A")}, ${sectionLabel("Class 6", "B")} and 1 more").assertExists()
     }
 
     @Test fun adminHomeUrdu() {
-        show("ur") { Home(me(Role.ADMIN), day(14, 8, 9)) }
-        compose.onNodeWithText("رپورٹ بھیجیں").assertIsDisplayed()
+        show("ur") { Home(me(Role.ADMIN), day(14, 8, 9), work = schoolWork) }
+        compose.onNodeWithText("طلبہ کے کارڈ سکین کریں").assertIsDisplayed()
         picture("home-admin-ur")
     }
 
-    /** 720 x 1280 with large letters: attendance can be started without scrolling. */
+    /** 720 x 1280 with large letters: scanning can be started without scrolling, and all tabs have their names. */
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
     @Test fun adminHomeSmallPhone() {
-        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), phone = PhoneState(waiting = 2, toCheck = 1)) }
-        for (text in listOf("Scan cards", "Mark by hand", "Send reports", "Send notice")) compose.onNodeWithText(text).assertIsDisplayed()
+        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), phone = PhoneState(waiting = 2, twice = 1), work = schoolWork) }
+        for (text in listOf("Scan student cards", "Teachers", "Home", "Students", "Attendance", "Exams", "Messages")) compose.onNodeWithText(text).assertIsDisplayed()
         picture("home-small-en")
+        compose.onNodeWithText("1 student was marked twice").performScrollTo().assertIsDisplayed()
     }
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
     @Test fun adminHomeSmallPhoneUrdu() {
-        show("ur") { Home(me(Role.ADMIN), day(2)) }
+        show("ur") { Home(me(Role.ADMIN), day(2), work = schoolWork) }
         picture("home-small-ur")
-        for (text in listOf("کارڈ سکین کریں", "رپورٹ بھیجیں")) compose.onNodeWithText(text).assertIsDisplayed()
+        compose.onNodeWithText("طلبہ کے کارڈ سکین کریں").assertIsDisplayed()
     }
 
-    /** On its side, the phone shows attendance on one half and the rest on the other. */
+    /** On its side, the phone shows today on one half and what is left to do on the other. */
     @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
     @Test fun adminHomeSideways() {
-        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), phone = PhoneState(toCheck = 1)) }
-        for (text in listOf("Scan cards", "Mark by hand", "Students", "Exams", "Daily diary", "Send reports")) compose.onNodeWithText(text).assertIsDisplayed()
+        show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), phone = PhoneState(refused = 1), work = schoolWork) }
         picture("home-side-en")
+        for (text in listOf("Scan student cards", "Needs your attention", "1 student’s attendance was not accepted", "Messages")) compose.onNodeWithText(text).assertIsDisplayed()
+    }
+
+    /** Nothing about today for a school without classes, but what to do next. */
+    @Test fun aNewSchoolIsSetUpStepByStep() {
+        val opened = mutableListOf<String>()
+        show("en") { Home(me(Role.ADMIN), day(0), opened::add, work = schoolWork.copy(school = HomeSchool(true, 3, 0, 0, 0, 0, 0, null))) }
+        picture("home-setup-en")
+        compose.onNodeWithText("2 of 5 steps done. Take them in order.").assertIsDisplayed()
+        compose.onNodeWithText("Scan student cards").assertDoesNotExist()
+        compose.onNodeWithText("3. Subjects").performClick()
+        assertEquals(listOf(Route.SettingsSubjects.pattern), opened)
+    }
+
+    @Test fun aNewSchoolUrdu() {
+        show("ur") { Home(me(Role.ADMIN), day(0), work = schoolWork.copy(school = HomeSchool(false, 0, 0, 0, 0, 0, 0, null))) }
+        picture("home-setup-ur")
+    }
+
+    /** An older server does not know what is left to do; the rest of Home stays. */
+    @Test fun adminHomeWithoutTheListOfWork() {
+        show("en") { Home(me(Role.ADMIN), day(3)) }
+        compose.onNodeWithText("All classes have taken attendance today.").assertIsDisplayed()
+        compose.onNodeWithText("Nothing is waiting for you.").assertDoesNotExist()
     }
 
     @Test fun teacherHome() {
-        show("en") { Home(me(Role.TEACHER, listOf("diary.send_scoped"), listOf("Class 5 A")), day(1, 0), phone = PhoneState(3, 1)) }
-        compose.onNodeWithText("${sectionLabel("Class 1", "A")} is not marked yet").assertIsDisplayed()
-        compose.onNodeWithText("Send today’s diary").assertIsDisplayed()
-        for (hidden in listOf("Send reports", "Send notice")) compose.onNodeWithText(hidden).assertDoesNotExist()
-        compose.onNodeWithText("Write a notice").performScrollTo().assertIsDisplayed()
+        val opened = mutableListOf<String>()
+        show("en") { Home(me(Role.TEACHER, listOf("diary.send_scoped"), listOf("Class 5 A")), day(2, 0), opened::add, PhoneState(3, twice = 1), teacherWork) }
         picture("home-teacher-en")
+        for (hidden in listOf("Send result cards", "Send a notice", "Manage school")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        for (text in listOf("Not marked yet", "2 of 5 subjects written", "Term 1: 6 of 28 students left", "Send today’s homework", "Write a notice")) compose.onNodeWithText(text).performScrollTo().performClick()
+        assertEquals(listOf("attendance/class/0", "diary/of/0", "exams/term/1/marks/0/m", "diary", "send-notice"), opened)
     }
 
     @Test fun teacherSeesAButtonForEverythingTheyMaySend() {
-        val opened = mutableListOf<Route>()
+        val opened = mutableListOf<String>()
         val all = listOf("results.send_scoped", "diary.send_scoped", "notices.send_scoped")
         show("en") { Home(me(Role.TEACHER, all, listOf("Class 5 A")), day(1, 0), opened::add) }
         picture("home-teacher-all-en")
-        for (button in listOf("Send reports", "Send notice", "Send today’s diary")) compose.onNodeWithText(button).assertIsDisplayed().performClick()
-        assertEquals(listOf(Route.SendReportsWizard, Route.SendNoticeCompose, Route.DiaryPicker), opened)
+        for (button in listOf("Send result cards", "Send a notice", "Send today’s homework")) compose.onNodeWithText(button).performScrollTo().performClick()
+        assertEquals(listOf(Route.SendReportsWizard, Route.SendNoticeCompose, Route.DiaryPicker).map { it.pattern }, opened)
         compose.onNodeWithText("Write a notice").assertDoesNotExist()
     }
 
     @Test fun teacherWhoMaySendOnlyResults() {
-        show("ur") { Home(me(Role.TEACHER, listOf("results.send_scoped"), listOf("Class 5 A")), day(1, 0)) }
-        compose.onNodeWithText("رپورٹ بھیجیں").assertIsDisplayed()
-        for (hidden in listOf("نوٹس بھیجیں", "آج کی ڈائری بھیجیں")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        show("ur") { Home(me(Role.TEACHER, listOf("results.send_scoped"), listOf("Class 5 A")), day(1, 0), work = teacherWork) }
+        for (hidden in listOf("نوٹس بھیجیں", "آج کا ہوم ورک بھیجیں")) compose.onNodeWithText(hidden).assertDoesNotExist()
         picture("home-teacher-results-ur")
+        compose.onNodeWithText("رزلٹ کارڈ بھیجیں").performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun teacherWhoMayNotSendHasNoSendPanelAndOfflineCanBeRetried() {
+    @Test fun offlineCanBeRetriedAndScanningStillWorks() {
         var retried = 0
-        show("en") { Home(me(Role.TEACHER, sections = listOf("Class 5 A")), TodayState.Failed(offline = true), onRetry = { retried++ }) }
-        compose.onNodeWithText("Send to parents on WhatsApp").assertDoesNotExist()
+        val opened = mutableListOf<String>()
+        show("en") { Home(me(Role.TEACHER, sections = listOf("Class 5 A")), TodayState.Failed(offline = true), opened::add, onRetry = { retried++ }) }
         compose.onNodeWithText("Try again").performClick()
         assertEquals(1, retried)
+        compose.onNodeWithText("Scan student cards").performClick()
+        assertEquals(listOf(Route.Scanner.pattern), opened)
+    }
+
+    // ---- the scanner for all classes
+    private fun room(n: Int, s: String) = SectionRow("u", "$n$s", n, "Class $n", s)
+    private fun line(names: List<String>, came: Int) = names.mapIndexed { i, n -> MarkRow(Child(n, i + 1, n, null, null), if (i < came) PRESENT else ABSENT) }
+    private val cards = CardsState(
+        listOf(room(4, "B"), room(5, "A"), room(6, "A")), LocalDate.of(2026, 12, 21), last = ScanAnswer.Marked("Ayesha Khan", 1, PRESENT, "2026-12-21T03:05:00Z", onPhone = false, room(5, "A")),
+        scanned = listOf(ScannedChild("1", "Ayesha Khan", room(5, "A"), PRESENT), ScannedChild("2", "Hamza Ali", room(4, "B"), PRESENT), ScannedChild("3", "Omar Farooq", room(6, "A"), LATE)),
+    )
+
+    @Composable
+    private fun Cards(state: CardsState, log: MutableList<Any?> = mutableListOf()) = CardsScreen(state, camera, CardsActions({}, { log += "done" }, { log += "more" }, { log += "save " + it.sectionId }, { log += "open " + it.sectionId })) { log += "back" }
+
+    @Test fun scanAnyClass() {
+        val log = tapped { Cards(cards, it) }
+        picture("scan-any-en")
+        compose.onNodeWithText("3 scanned").assertIsDisplayed()
+        compose.onNodeWithText("Omar Farooq").assertIsDisplayed()
+        compose.onNodeWithText("Done: see who is absent").performClick()
+        assertEquals(listOf<Any?>("done"), log)
+    }
+
+    @Test fun scanAnyClassUrdu() { show("ur") { Cards(cards) }; picture("scan-any-ur") }
+
+    @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
+    @Test fun scanAnyClassSideways() { show("en") { Cards(cards) }; picture("scan-any-side-en"); compose.onNodeWithText("Done: see who is absent").assertIsDisplayed() }
+
+    private fun afterScanning() = cards.copy(checking = true, classes = listOf(
+        ScannedClass(room(4, "B"), line(children.take(5), 5), arriving = false, saved = true), ScannedClass(room(5, "A"), line(children, 7), arriving = false), ScannedClass(room(6, "A"), line(children, 2), arriving = true),
+    ))
+
+    /** Nobody of a class that is still arriving is made absent with one tap. */
+    @Test fun whoIsAbsent() {
+        val log = tapped { Cards(afterScanning(), it) }
+        picture("scan-absent-en")
+        compose.onNodeWithText("Absent: Ali Hassan, Muhammad Abdullah Siddiqui").assertIsDisplayed()
+        compose.onNodeWithText("Save ${sectionLabel("Class 5", "A")}").performClick()
+        for (n in listOf("4" to "B", "6" to "A")) compose.onNodeWithText("Save ${sectionLabel("Class ${n.first}", n.second)}").assertDoesNotExist()
+        compose.onNodeWithText("Open ${sectionLabel("Class 6", "A")}").performClick()
+        compose.onNodeWithText("Scan more cards").performClick()
+        assertEquals(listOf<Any?>("save 5A", "open 6A", "more"), log)
+    }
+
+    @Test fun whoIsAbsentUrdu() { show("ur") { Cards(afterScanning()) }; picture("scan-absent-ur") }
+
+    @Test fun attendanceTab() {
+        val opened = mutableListOf<String>()
+        show("en") { WithTabs(NavRole.ADMIN, Route.AttendanceHome) { AttendanceTabScreen(AttendanceTabState(rooms(), known = true), opened::add, {}, LocalDate.of(2026, 12, 21)) } }
+        picture("attendance-tab-en")
+        compose.onNodeWithText("Scan student cards").performClick()
+        compose.onNodeWithText(sectionLabel("Class 1", "B")).performClick()
+        compose.onNodeWithText("Attendance history").performScrollTo().performClick()
+        assertEquals(listOf("scanner", "attendance/class/1", "attendance/reports"), opened)
+    }
+
+    @Test fun attendanceTabUrduOffline() {
+        show("ur") { WithTabs(NavRole.TEACHER, Route.AttendanceHome) { AttendanceTabScreen(AttendanceTabState(rooms().take(3), message = com.school.sms.feature.attendance.R.string.tab_offline), {}, {}, LocalDate.of(2026, 12, 21)) } }
+        picture("attendance-tab-offline-ur")
     }
 
     private val children = listOf("Ayesha Khan", "Bilal Raza", "Fatima Noor", "Hamza Ali", "Zainab Ali", "Usman Tariq", "Sana Malik", "Ali Hassan", "Muhammad Abdullah Siddiqui")
@@ -513,7 +635,7 @@ class ScreensTest {
         compose.onNodeWithText("94%", substring = true).assertIsDisplayed()
         compose.onNodeWithContentDescription("Fri 4 Dec Absent").assertIsDisplayed()
         picture("report-student-en")
-        tap("See the whole session")
+        tap("See the whole school year")
         assertEquals(listOf<Any?>("session"), log)
     }
 
@@ -575,7 +697,7 @@ class ScreensTest {
     private val sara = StaffUser("t", "Sara Ahmed", "sara@alnoor.example", null, StaffUserRole.TEACHER, Language.EN, true, "2026-04-01T04:00:00Z", false, true, true)
     private fun given(section: String, subject: String?) = TeacherAssignment(section, "t", "Sara Ahmed", section, section, subject?.let { "m" }, subject)
     private val teacher = TeacherData(sara, listOf(given("Class 5 A", null), given("Class 4 B", "Mathematics")), listOf(section(classFour, "A"), section(classFour, "B"), section(classFive, "A")), mapOf("4" to listOf(ClassSubject("cs", "4", "m", "Mathematics", 1))))
-    private val overview = Overview(School("s", "Al-Noor Public School", Language.EN, true, "GHS", true, 4, null, "08:30", 40, "2026-04-01T04:00:00Z"), year, 2, 3, 4, 0, AttendanceSettings("08:30", listOf(0)), "GHS-2026-0042")
+    private val overview = Overview(School("s", "Al-Noor Public School", Language.EN, true, "GHS", true, 4, null, "08:30", 40, "2026-04-01T04:00:00Z"), year, AttendanceSettings("08:30", listOf(0)), "GHS-2026-0042")
 
     /** Draws a screen in English and hands back what was tapped. */
     private fun tapped(content: @Composable (MutableList<Any?>) -> Unit): List<Any?> = mutableListOf<Any?>().also { log -> show("en") { content(log) } }
@@ -583,12 +705,11 @@ class ScreensTest {
 
     @Test fun settingsHome() {
         val opened = tapped { log -> SettingsScreen(PageState(overview), me(Role.ADMIN), log::add, {}, {}, { log += "out" }, {}) }
-        compose.onNodeWithText("3 sections").assertIsDisplayed()
-        compose.onNodeWithText("Not set up yet").assertIsDisplayed() // the teachers
         picture("settings-en")
-        tap("Subjects")
+        for (moved in listOf("Subjects", "Teachers", "Classes and sections")) compose.onNodeWithText(moved).assertDoesNotExist() // they open from Home
+        tap("School years")
         compose.onNodeWithText("Sign out").performScrollTo().performClick()
-        assertEquals(listOf(Route.SettingsSubjects, "out"), opened)
+        assertEquals(listOf(Route.SettingsSessions, "out"), opened)
     }
 
     @Test fun settingsHomeUrdu() {
@@ -621,28 +742,29 @@ class ScreensTest {
     private val classList = ClassList(year, listOf(classFour to listOf(section(classFour, "A"), section(classFour, "B")), classFive to listOf(section(classFive, "A"))))
 
     @Test fun classesAndSections() {
-        val log = tapped { log -> ClassesScreen(PageState(classList), classes(log), {}, {}, {}) }
+        val log = tapped { log -> ClassesScreen(PageState(classList), classes(log), {}, { log += "subjects" }, {}, {}) }
         picture("setup-classes-en")
+        tap("Subjects of each class")
         compose.onNodeWithContentDescription("Add a section to Class 4").performClick()
         screen("setup-section-en")
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Cancel").performClick()
         tap("Class 5")
         tap("Delete this class")
-        assertEquals(listOf<Any?>("4C"), log) // it asks first
+        assertEquals(listOf<Any?>("subjects", "4C"), log) // it asks first
         compose.onNodeWithText("Delete Class 5?").assertIsDisplayed()
         screen("setup-class-delete-en")
         tap("Delete this class")
-        assertEquals(listOf<Any?>("4C", "5"), log)
+        assertEquals(listOf<Any?>("subjects", "4C", "5"), log)
     }
 
     @Test fun classesUrdu() {
-        show("ur") { ClassesScreen(PageState(classList), classes(mutableListOf()), {}, {}, {}) }
+        show("ur") { ClassesScreen(PageState(classList), classes(mutableListOf()), {}, {}, {}, {}) }
         picture("setup-classes-ur")
     }
 
     @Test fun classesNeedASchoolYear() {
-        val log = tapped { log -> ClassesScreen(PageState(ClassList(null)), classes(mutableListOf()), { log += "years" }, {}, {}) }
+        val log = tapped { log -> ClassesScreen(PageState(ClassList(null)), classes(mutableListOf()), { log += "years" }, {}, {}, {}) }
         tap("Add a school year")
         assertEquals(listOf<Any?>("years"), log)
     }
@@ -764,9 +886,9 @@ class ScreensTest {
 
     private val names = listOf("Ayesha Khan", "Bilal Raza", "Fatima Noor", "Hamza Ali", "Zainab Ali", "Usman Tariq", "Sana Malik", "Ali Hassan")
     private val room = section(classFive, "A")
-    private fun summary(n: Int, agreed: Boolean = true) = StudentSummary("s$n", "2026-%04d".format(100 + n), names[n - 1], "Class 5", "A", "5A", n, agreed, "+92 *** ***$n")
+    private fun summary(n: Int, agreed: Boolean = true) = StudentSummary("s$n", "2026-%04d".format(100 + n), names[n - 1], "Imran ${names[(n + 2) % 8].substringAfter(" ")}", "Class 5", "A", "5A", n, agreed, "+92 *** ***$n")
     private val fiveA = StudentsState(teacher.sections, room, "", (1..8).map { summary(it, it != 3 && it != 7) }, 8, loading = false)
-    private fun actions(log: MutableList<Any?>) = StudentsActions(log::add, { log.add(it) }, { log += "more" }, log::add, { log += "add" }, { log += "again" })
+    private fun actions(log: MutableList<Any?>) = StudentsActions(log::add, { log.add(it) }, { log += "more" }, log::add, { log += "add" }, { log += "again" }, { log += "excel" })
 
     @Test fun studentsOfAClass() {
         val log = tapped { log -> StudentsScreen(fiveA, true, actions(log)) {} }
@@ -777,11 +899,36 @@ class ScreensTest {
         compose.onNodeWithText("Fatima Noor").performClick()
         compose.onNodeWithText("Show all").performClick()
         compose.onNodeWithText("Ayesha Khan").assertIsDisplayed()
-        tap("Class")
+        compose.onNodeWithContentDescription("Class: ${sectionLabel("Class 5", "A")}").performClick()
         screen("students-class-en")
         compose.onNodeWithText("All classes").performClick()
-        compose.onNodeWithText("Add student").performClick()
-        assertEquals(listOf("s3", null, "add"), log)
+        compose.onNodeWithText("Add students").performClick()
+        screen("students-add-en")
+        compose.onNodeWithText("Add one student").performClick()
+        compose.onNodeWithText("Add students").performClick()
+        compose.onNodeWithText("Add many students at once").performClick()
+        assertEquals(listOf("s3", null, "add", "excel"), log)
+    }
+
+    private fun allClasses() = fiveA.copy(section = null, total = 41, opened = 2, rows = (1..3).map { summary(it).copy(id = "a$it", className = "Class 4", sectionId = "4A") } + (4..8).map { summary(it, it != 6) })
+
+    /** By default all classes stand one after the other, and the next ones come while scrolling. */
+    @Test fun studentsOfAllClasses() {
+        val log = tapped { log -> WithTabs(NavRole.ADMIN, Route.StudentList) { StudentsScreen(allClasses(), true, actions(log)) {} } }
+        picture("students-all-en")
+        for (text in listOf("41 students", sectionLabel("Class 4", "A"), "3 students", "All classes", "Father: Imran Ali")) compose.onAllNodesWithText(text)[0].assertExists()
+        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(10)
+        compose.waitForIdle()
+        assertEquals(listOf<Any?>("more"), log.distinct())
+    }
+
+    @Test fun studentsOfAllClassesUrdu() { show("ur") { WithTabs(NavRole.ADMIN, Route.StudentList) { StudentsScreen(allClasses(), true, actions(mutableListOf())) {} } }; picture("students-all-ur") }
+
+    @Test fun parentsWhoGetNoMessages() {
+        show("en") { StudentsScreen(fiveA.copy(section = null, unreachable = true, total = 2, rows = listOf(summary(3, false), summary(7).copy(whatsappNumberMasked = ""))), true, actions(mutableListOf())) {} }
+        picture("students-unreachable-en")
+        compose.onNodeWithText("No WhatsApp number").assertIsDisplayed()
+        compose.onNodeWithText("Add students").assertDoesNotExist()
     }
 
     @Test fun studentsUrdu() {
@@ -791,7 +938,7 @@ class ScreensTest {
 
     @Test fun studentsForATeacherAndNoMatch() {
         val log = tapped { log -> StudentsScreen(fiveA.copy(query = "xyz"), false, actions(log)) {} }
-        compose.onNodeWithText("Add student").assertDoesNotExist()
+        compose.onNodeWithText("Add students").assertDoesNotExist()
         compose.onNodeWithText("Search all classes").performClick()
         assertEquals(listOf<Any?>(null), log)
     }
@@ -1016,7 +1163,7 @@ class ScreensTest {
 
     @Test fun unlockNeedsAReason() {
         val log = tapped { log -> ResultsScreen(results(locked = true), true, resultsActions(log)) {} }
-        compose.onNodeWithText("Send reports on WhatsApp").performClick()
+        compose.onNodeWithText("Send result cards on WhatsApp").performClick()
         compose.onNodeWithText("Unlock marks").performClick()
         compose.onAllNodesWithText("Unlock marks").onLast().assertIsNotEnabled()
         compose.onNode(hasText("Reason") and hasSetTextAction()).performTextInput("Wrong mark in Urdu")
@@ -1026,13 +1173,13 @@ class ScreensTest {
     }
     @Test fun classResultsForATeacher() {
         show("en") { ResultsScreen(results(locked = true), false, resultsActions(send = false)) {} }
-        for (hidden in listOf("Unlock marks", "Get PDF", "Send reports on WhatsApp")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        for (hidden in listOf("Unlock marks", "Get PDF", "Send result cards on WhatsApp")) compose.onNodeWithText(hidden).assertDoesNotExist()
         picture("results-teacher-en")
     }
     @Test fun aTeacherWhoMaySendResultsCannotUnlockThem() {
         val log = tapped { log -> ResultsScreen(results(locked = true), false, resultsActions(log)) {} }
         for (hidden in listOf("Unlock marks", "Get PDF")) compose.onNodeWithText(hidden).assertDoesNotExist()
-        compose.onNodeWithText("Send reports on WhatsApp").performClick()
+        compose.onNodeWithText("Send result cards on WhatsApp").performClick()
         assertEquals(listOf<Any?>("send"), log)
         picture("results-teacher-send-en")
     }
@@ -1069,7 +1216,7 @@ class ScreensTest {
         val saved = tapped { log -> MaxMarksScreen(PageState(maxMarks), null, log::add, {}, {}) }
         compose.onAllNodes(hasSetTextAction())[2].performTextInput("100")
         picture("max-marks-en")
-        compose.onNodeWithText("Save maximum marks").performClick()
+        compose.onNodeWithText("Save total marks").performClick()
         assertEquals(listOf<Any?>(listOf(Cell("m1", 3) to "100")), saved)
     }
     @Test fun maximumMarksUrdu() { show("ur") { MaxMarksScreen(PageState(maxMarks), Cell("m2", 1), {}, {}, {}) }; picture("max-marks-ur") }

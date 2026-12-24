@@ -54,7 +54,7 @@
     <string name="log_pass_mark">پاس نمبر بدلے</string>
     <string name="log_reason">وجہ: %1$s</string>
     <string name="log_results_publish">نمبر بند کیے</string>
-    <string name="log_results_send">والدین کو نتائج بھیجے</string>
+    <string name="log_results_send">والدین کو رزلٹ کارڈ بھیجے</string>
     <string name="log_results_unpublish">نمبر کھولے</string>
     <string name="log_safe">اس ریکارڈ کو کوئی بدل یا حذف نہیں کر سکتا۔</string>
     <string name="log_school_create">سکول بنایا</string>
@@ -78,7 +78,7 @@
     <string name="log_student_opt_in">واٹس ایپ کی اجازت بدلی</string>
     <string name="log_student_restore">طالب علم کو بحال کیا</string>
     <string name="log_student_update">طالب علم کی تفصیلات بدلیں</string>
-    <string name="log_students_import">ایکسل سے طلبہ شامل کیے</string>
+    <string name="log_students_import">بہت سے طلبہ اکٹھے شامل کیے</string>
     <string name="log_subject_create">مضمون شامل کیا</string>
     <string name="log_subject_delete">مضمون حذف کیا</string>
     <string name="log_subject_update">مضمون کا نام بدلا</string>
@@ -154,7 +154,6 @@
     <string name="subject_name">مضمون کا نام</string>
     <string name="subject_taken">اس نام کا مضمون پہلے سے موجود ہے۔</string>
     <string name="subjects_choose">کلاس چنیں</string>
-    <string name="subjects_class">کلاس</string>
     <string name="subjects_hint">%1$s جو مضامین پڑھتی ہے ان پر نشان لگائیں۔</string>
     <string name="subjects_need_class">ابھی کوئی کلاس نہیں۔ پہلے ایک شامل کریں۔</string>
     <string name="subjects_remove">ہٹائیں</string>
@@ -212,13 +211,12 @@
     <string name="times_value">%1$s کے بعد دیر</string>
     <string name="urdu">اردو</string>
     <string name="yes">ہاں</string>
-    <plurals name="section_count">
-        <item quantity="one">%1$d سیکشن</item>
-        <item quantity="other">%1$d سیکشن</item>
-    </plurals>
     <plurals name="teacher_count">
         <item quantity="one">%1$d استاد</item>
         <item quantity="other">%1$d اساتذہ</item>
     </plurals>
     <string name="log_term">ٹرم %1$d</string>
+    <string name="classes_subjects">ہر کلاس کے مضامین</string>
+    <string name="classes_subjects_detail">ہر کلاس کے مضامین چنیں</string>
+    <string name="teacher_give_short">کلاس دیں</string>
 </resources>

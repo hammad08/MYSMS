@@ -1,6 +1,5 @@
 <resources>
     <string name="results_keep">Keep locked</string>
-    <string name="exams_change">Change</string>
     <string name="exams_choose_class">Choose a class</string>
     <string name="max_class">%1$s, all sections</string>
     <string name="exams_all_in">All marks are in. The results are ready.</string>
@@ -8,17 +7,17 @@
     <string name="exams_done">Done</string>
     <string name="exams_loading">One moment…</string>
     <string name="exams_locked">These marks are locked. You can read them.</string>
-    <string name="exams_max">Maximum marks</string>
-    <string name="exams_max_detail">Set the total for each subject and term</string>
+    <string name="exams_max">Total marks for each subject</string>
+    <string name="exams_max_detail">What each paper is out of, in each term</string>
     <string name="exams_no_classes">You have no classes yet. Ask the admin which classes are yours.</string>
-    <string name="exams_no_classes_admin">This school year has no classes yet. Add them in Settings.</string>
+    <string name="exams_no_classes_admin">There are no classes in this school year yet. Add them under Classes on the Home screen.</string>
     <string name="exams_no_students">This class has no students yet.</string>
     <string name="exams_no_subjects">This class has no subjects yet.</string>
     <string name="exams_of">%1$d of %2$d</string>
     <string name="exams_out_of">Out of %1$s</string>
     <string name="exams_results">See class results</string>
     <string name="exams_title">Exams</string>
-    <string name="exams_unset">The maximum marks are not set yet</string>
+    <string name="exams_unset">The total marks are not set yet</string>
     <string name="grade_one">Grade</string>
     <string name="grade_absent">Absent counts as 0 and fails.</string>
     <string name="grade_below" formatted="false">Below %1$d%%, fail</string>
@@ -41,7 +40,7 @@
     <string name="grade_to" formatted="false">To %</string>
     <string name="grade_limit_of">%1$s from</string>
     <string name="marks_absent">Absent</string>
-    <string name="marks_admin_sets">The admin has to set the maximum marks first.</string>
+    <string name="marks_admin_sets">The admin has to set the total marks first.</string>
     <string name="marks_all_done">All marks are entered. Touch a name to correct one.</string>
     <string name="marks_attendance">Mark attendance instead</string>
     <string name="marks_attendance_detail">Attendance works without internet.</string>
@@ -68,8 +67,8 @@
     <string name="marks_stale">Someone else changed the mark of %1$s. Their mark is shown now.</string>
     <string name="marks_title">%1$s, out of %2$s</string>
     <string name="max_below">A student already has more marks than the red number. Enter a higher one, or correct that mark first.</string>
-    <string name="max_locked">The results of the red term are locked. Unlock them before you change its maximum marks.</string>
-    <string name="max_save">Save maximum marks</string>
+    <string name="max_locked">The results of the red term are locked. Unlock them before you change its total marks.</string>
+    <string name="max_save">Save total marks</string>
     <string name="max_wrong">Enter a number above 0 in the red boxes.</string>
     <string name="result_all">All</string>
     <string name="result_all_terms">%1$s of %2$s marks in all three terms</string>
@@ -97,9 +96,9 @@
     <string name="results_locked">Marks are locked.</string>
     <string name="results_locked_on">Marks are locked since %1$s.</string>
     <string name="results_name">Name</string>
-    <string name="results_open">Marks are open. They lock when reports are sent.</string>
+    <string name="results_open">Marks are open. They lock when result cards are sent.</string>
     <string name="results_pdf">Get PDF</string>
-    <string name="results_send">Send reports on WhatsApp</string>
+    <string name="results_send">Send result cards on WhatsApp</string>
     <string name="results_reason">Reason</string>
     <string name="results_result">Result</string>
     <string name="results_term3">Term 3</string>
@@ -107,13 +106,13 @@
     <string name="results_unlock">Unlock marks</string>
     <string name="results_unlock_later">Unlock Term 3 first. Its result adds up all three terms.</string>
     <string name="results_unlock_log">Your name, the time and the reason are kept in the activity log.</string>
-    <string name="results_unlock_text">If you correct a mark after a report was sent, send that student’s report again.</string>
+    <string name="results_unlock_text">If you correct a mark after a result card was sent, send that student’s card again.</string>
     <string name="results_unlock_title">Unlock the %1$s marks of %2$s?</string>
     <string name="exams_separator">", "</string>
     <string name="exams_term">Term %1$d</string>
     <string name="result_abs">ABS</string>
     <string name="result_abs_note">ABS means absent and counts as 0.</string>
-    <string name="results_unlock_text_3">Terms 1 and 2 stay locked; unlock each of them if you need to. If you correct a mark after a report was sent, send that student’s report again.</string>
+    <string name="results_unlock_text_3">Terms 1 and 2 stay locked; unlock each of them if you need to. If you correct a mark after a result card was sent, send that student’s card again.</string>
     <plurals name="exams_left">
         <item quantity="one">%1$d mark left before results are ready.</item>
         <item quantity="other">%1$d marks left before results are ready.</item>
@@ -126,4 +125,5 @@
     <string name="grade_replace_title">Replace your own grade limits?</string>
     <string name="grade_replace_text">Your school’s own limits belong to the pass mark of %1$d%%. With another pass mark the standard limits take their place, and yours are not kept.</string>
     <string name="grade_replace_do">Use the standard limits</string>
+    <string name="exams_title_teacher">Marks</string>
 </resources>

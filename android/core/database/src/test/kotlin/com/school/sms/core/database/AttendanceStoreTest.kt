@@ -358,6 +358,18 @@ class AttendanceStoreTest {
         assertTrue(waiting().isEmpty())
     }
 
+    @Test fun `without a class the card says which one it is, with and without internet`() = runBlocking {
+        roster(ALI)
+        db.attendance().putSections(listOf(SectionRow("nadia", SECTION, 0, "Class 5", "A"), SectionRow("nadia", "4a", 1, "Class 4", "A")))
+        db.attendance().putRoster(listOf(RosterRow("nadia", "4a", SANA, 0, 1, "Sana")))
+        assertEquals("5", (scan(card(ALI), null) as ScanAnswer.Marked).section!!.className.takeLast(1))
+        assertEquals("entry-$ALI", store.day(SECTION, DAY)!!.children.single().known!!.entryId)
+        before = { throw IOException() }
+        assertEquals("4a", (scan(card(SANA), null) as ScanAnswer.Marked).section!!.sectionId)
+        assertEquals("4a", waiting().single().sectionId)
+        assertEquals(ScanAnswer.Refused("not_on_phone"), scan(card(SCHOOL), null))
+    }
+
     @Test fun `the gate phone keeps scans without a name or a class`() = runBlocking {
         signIn(session, "gate")
         before = { throw IOException() }

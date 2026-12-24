@@ -53,7 +53,7 @@
     <string name="student_name">Student name</string>
     <string name="student_needed">This is needed.</string>
     <string name="student_next_number">Admission no. %1$s</string>
-    <string name="student_no_classes">There are no classes yet. Add them in Settings first.</string>
+    <string name="student_no_classes">There are no classes yet. Add them under Classes on the Home screen first.</string>
     <string name="student_no_number">No WhatsApp number</string>
     <string name="student_not_agreed">Parent has not agreed</string>
     <string name="student_number">Number</string>
@@ -76,7 +76,6 @@
     <string name="student_whatsapp">WhatsApp number</string>
     <string name="students_all_classes">All classes</string>
     <string name="students_choose_class">Choose a class</string>
-    <string name="students_class">Class</string>
     <string name="students_in">%1$s, %2$s</string>
     <string name="students_more">Show more</string>
     <string name="students_no_class">You have not been given a class yet. Ask the admin.</string>
@@ -97,4 +96,17 @@
         <item quantity="other">%1$d parents can\'t get messages</item>
     </plurals>
     <string name="student_agrees_again">This is a new number. Ask this parent, then tick. Until then nothing is sent.</string>
+    <string name="students_show_of">Show students of</string>
+    <string name="students_add">Add students</string>
+    <string name="student_add_one">Add one student</string>
+    <string name="student_add_one_detail">Fill in a short form</string>
+    <string name="student_add_many">Add many students at once</string>
+    <string name="student_add_many_detail">Fill in our ready-made Excel list on a computer or phone, then upload it here. Best for a new school or class.</string>
+    <string name="student_father_is">Father: %1$s</string>
+    <string name="students_no_messages">Parents who get no messages</string>
+    <plurals name="students_without_class">
+        <item quantity="one">%1$d student has no class this year. Search the name to find them.</item>
+        <item quantity="other">%1$d students have no class this year. Search a name to find them.</item>
+    </plurals>
+    <string name="students_class">Class</string>
 </resources>

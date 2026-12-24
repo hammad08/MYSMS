@@ -15,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.network.api.Language
@@ -48,14 +47,10 @@ fun SettingsScreen(state: PageState<Overview>, me: Me, onOpen: (Route) -> Unit, 
     FormPage(stringResource(R.string.settings_title), PageState(data = Unit), onBack, onRetry, subtitle = state.data?.school?.name ?: me.schoolName) {
         val o = state.data
         val missing = stringResource(R.string.settings_missing)
-        fun count(n: Int?, text: String) = if (n == 0) missing else text.takeIf { n != null }
         if (o == null && state.failure != null) Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) { Problem(state.failure) }
         Heading(stringResource(R.string.settings_school))
         PageRow(stringResource(R.string.school_title), onClick = { onOpen(Route.SettingsSchool) })
         PageRow(stringResource(R.string.sessions_title), value = if (o != null) o.session?.name ?: missing else null, alert = o != null && o.session == null, onClick = { onOpen(Route.SettingsSessions) })
-        PageRow(stringResource(R.string.classes_title), value = count(o?.sections, pluralStringResource(R.plurals.section_count, o?.sections ?: 0, o?.sections ?: 0)), alert = o?.sections == 0, onClick = { onOpen(Route.SettingsStructure) })
-        PageRow(stringResource(R.string.subjects_title), value = count(o?.subjects, "${o?.subjects}"), alert = o?.subjects == 0, onClick = { onOpen(Route.SettingsSubjects) })
-        PageRow(stringResource(R.string.teachers_title), value = count(o?.teachers, "${o?.teachers}"), alert = o?.teachers == 0, onClick = { onOpen(Route.SettingsTeachers) })
         Heading(stringResource(R.string.settings_rules))
         PageRow(stringResource(R.string.settings_grading), onClick = { onOpen(Route.ExamsGrading) })
         PageRow(stringResource(R.string.times_title), value = o?.attendance?.let { stringResource(R.string.times_value, clock(it.lateCutoff, locale)) }, onClick = { onOpen(Route.SettingsLateCutoff) })

@@ -67,7 +67,7 @@ import java.time.Instant
 import com.school.sms.core.ui.R as UiR
 
 @Composable
-private fun day(at: String) = SchoolTime.shortDate(SchoolTime.today(Instant.parse(at)), LocalConfiguration.current.locales[0])
+internal fun day(at: String) = SchoolTime.shortDate(SchoolTime.today(Instant.parse(at)), LocalConfiguration.current.locales[0])
 
 class NoticesActions(val write: (String?) -> Unit, val send: (String) -> Unit, val status: (String) -> Unit, val more: () -> Unit, val refresh: () -> Unit)
 

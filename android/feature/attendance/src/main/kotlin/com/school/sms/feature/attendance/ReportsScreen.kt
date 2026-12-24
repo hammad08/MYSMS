@@ -77,7 +77,7 @@ import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.ChoiceButton
 import com.school.sms.core.ui.components.ChoiceGrid
 import com.school.sms.core.ui.components.ErrorState
-import com.school.sms.core.ui.components.HeaderButton
+import com.school.sms.core.ui.components.HeaderChoice
 import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PageBody
 import com.school.sms.core.ui.components.PanelTitle
@@ -156,13 +156,16 @@ fun ReportsScreen(state: ReportsState, act: ReportsActions, onBack: () -> Unit) 
             stringResource(R.string.rep_title), onNavigateBack = onBack,
             subtitle = when (state.kind) {
                 ReportKind.DAY -> SchoolTime.shortDate(state.date, locale) + " " + state.date.year
-                ReportKind.MONTH -> room ?: " "
+                ReportKind.MONTH -> monthName(state.yearMonth, locale)
                 ReportKind.STUDENT -> state.pupil?.name ?: " "
             },
             actions = {
-                HeaderButton({ if (state.kind == ReportKind.DAY) picking = true else act.choose(true) }, Modifier.padding(end = 12.dp)) {
-                    Text(stringResource(if (state.kind == ReportKind.DAY) R.string.att_date else R.string.att_change), style = MaterialTheme.typography.titleSmall)
-                }
+                val choose = stringResource(when (state.kind) {
+                    ReportKind.DAY -> R.string.att_date
+                    ReportKind.MONTH -> R.string.att_choose
+                    ReportKind.STUDENT -> R.string.rep_choose
+                })
+                HeaderChoice(room.takeIf { state.kind == ReportKind.MONTH } ?: choose, choose, Modifier.padding(end = 12.dp)) { if (state.kind == ReportKind.DAY) picking = true else act.choose(true) }
             },
         )
         PageBody {

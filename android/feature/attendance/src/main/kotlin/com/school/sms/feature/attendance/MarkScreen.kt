@@ -50,7 +50,7 @@ import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.EmptyState
-import com.school.sms.core.ui.components.HeaderButton
+import com.school.sms.core.ui.components.HeaderChoice
 import com.school.sms.core.ui.components.PickDate
 import com.school.sms.core.ui.components.PanelTitle
 import com.school.sms.core.ui.components.ChoiceButton
@@ -107,9 +107,9 @@ fun MarkScreen(
         SchoolTopAppBar(
             title = stringResource(R.string.att_title),
             onNavigateBack = { leave(onBack) },
-            subtitle = state.section?.let { "${it.label}, ${SchoolTime.shortDate(state.date, locale)}" },
+            subtitle = state.section?.let { SchoolTime.shortDate(state.date, locale) },
             actions = {
-                if (state.sections.isNotEmpty()) HeaderButton({ leave { onChoose(true) } }, Modifier.padding(end = 12.dp)) { Text(stringResource(R.string.att_change), style = MaterialTheme.typography.titleSmall) }
+                if (state.sections.isNotEmpty()) HeaderChoice(state.section?.label ?: stringResource(R.string.att_choose), stringResource(R.string.att_choose), Modifier.padding(end = 12.dp)) { leave { onChoose(true) } }
             },
         )
         when {

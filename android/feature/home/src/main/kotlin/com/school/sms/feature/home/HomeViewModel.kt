@@ -8,6 +8,8 @@ import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.SessionStore
 import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.AuthApi
+import com.school.sms.core.network.api.HomeApi
+import com.school.sms.core.network.api.HomeSummary
 import com.school.sms.core.network.apiCall
 import com.school.sms.core.ui.SchoolTime
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -27,18 +29,21 @@ sealed interface TodayState {
     data class Loaded(val status: AttendanceDayStatus) : TodayState
 }
 
-/** What the strip under the header is about: entries on this phone, and entries that staff have to look at. */
-data class PhoneState(val waiting: Int = 0, val toCheck: Int = 0)
+/** Attendance entries that wait on this phone, that the school did not accept, and that were marked twice. */
+data class PhoneState(val waiting: Int = 0, val refused: Int = 0, val twice: Int = 0)
 
 @HiltViewModel
-class HomeViewModel @Inject constructor(private val store: AttendanceStore, private val auth: AuthApi, private val session: SessionStore) : ViewModel() {
+class HomeViewModel @Inject constructor(private val store: AttendanceStore, private val auth: AuthApi, private val home: HomeApi, private val session: SessionStore) : ViewModel() {
     private val _today = MutableStateFlow<TodayState>(TodayState.Loading)
     val today: StateFlow<TodayState> = _today.asStateFlow()
     private val twice = MutableStateFlow(0)
     val phone: StateFlow<PhoneState> = combine(store.waiting, twice) { rows, twice ->
         val refused = rows.count { it.problem != null }
-        PhoneState(waiting = rows.size - refused, toCheck = refused + twice)
+        PhoneState(waiting = rows.size - refused, refused = refused, twice = twice)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhoneState())
+    private val _work = MutableStateFlow<HomeSummary?>(null)
+    /** What is left to do. Null until the server has said it; the screen then shows the rest. */
+    val work: StateFlow<HomeSummary?> = _work.asStateFlow()
     private var job: Job? = null
 
     /** Called whenever the screen comes back. What is shown stays until there is an answer. [quietly]: also a failure stays until then. */
@@ -55,13 +60,10 @@ class HomeViewModel @Inject constructor(private val store: AttendanceStore, priv
             }
             if (r !is ApiResult.Success) return@launch
             (apiCall { auth.getMe() } as? ApiResult.Success)?.let { session.update(it.value) }
+            (apiCall { home.getHome() } as? ApiResult.Success)?.let { _work.value = it.value }
             (store.markedTwice() as? ApiResult.Success)?.let { twice.value = it.value.pagination.total }
-            // A teacher's few classes are fetched ahead, so that they open without internet. An admin of a large school opens them as needed.
-            if (r.value.sections.size <= FETCH_AHEAD) r.value.sections.forEach { store.refreshDay(it.sectionId, SchoolTime.today().toString()) }
+            // So that cards can be scanned and classes opened without internet.
+            store.fetchAhead(r.value.sections.map { it.sectionId }, SchoolTime.today().toString())
         }
-    }
-
-    private companion object {
-        const val FETCH_AHEAD = 8
     }
 }
