@@ -30,6 +30,8 @@ keyAlias=upload
 keyPassword=...
 ```
 
+The test versions from 3 on are signed with one lasting key, which the owner keeps outside this repository. A version signed with another key cannot be installed over them: Android asks to remove the app first. So never share a debug or demo build with testers, because its key belongs to the computer that built it.
+
 Without this file a release is built unsigned, and neither a phone nor the store takes it.
 With Play App Signing, Google holds the key that phones check, and yours only signs uploads; a lost upload key can then be replaced. If you also hand out the app outside the store with your own key, phones cannot switch from one to the other without removing the app.
 
