@@ -467,3 +467,67 @@ describe('listing recipients for other tasks', () => {
     expect(rows[0].whatsappE164).toBe('+923001119991'); expect(rows[0].whatsappMasked).toBe('********9991'); expect(rows[0].studentId).toBe(on.id);
   });
 });
+
+describe('sent later by a phone', () => {
+  it('adds a student once, however often it is sent, also at the same moment', async () => {
+    const b: any = body(A, { id: randomUUID() });
+    const both = await Promise.all([api.post(A, 'admin', '/students', b), api.post(A, 'admin', '/students', b)]);
+    const again = await api.post(A, 'admin', '/students', b);
+    expect([...both, again].map((r) => [r.status, r.body.id, r.body.admission_no])).toEqual(Array(3).fill([201, b.id, again.body.admission_no]));
+    await api.del(A, 'admin', `/students/${b.id}`);
+    expect((await api.post(A, 'admin', '/students', b)).status).toBe(409);
+    expect((await api.post(B, 'admin', '/students', body(B, { id: b.id }))).status).toBeGreaterThanOrEqual(400); // another school learns nothing and gets nothing
+  });
+
+  it('combines changes to different fields, and refuses one to a field that changed meanwhile', async () => {
+    const s = await create(A, { monthly_fee: 3000 });
+    const url = `/students/${s.id}`;
+    expect((await api.patch(A, 'admin', url, { address: 'New street' })).status).toBe(200);
+    const name = await api.patch(A, 'admin', url, { name: 'Right Name', base: { name: s.name } });
+    expect(name.body).toMatchObject({ name: 'Right Name', address: 'New street' });
+    expect((await api.patch(A, 'admin', url, { name: 'Right Name', base: { name: s.name } })).status).toBe(200); // the answer to the first got lost
+    const clash = await api.patch(A, 'admin', url, { address: 'Other street', name: 'Right Name', base: { address: s.address, name: s.name } });
+    expect(clash.status).toBe(409);
+    expect(clash.body.error.details.map((d: any) => [d.field, d.code])).toEqual([['address', 'changed']]);
+    expect((await api.get(A, 'admin', url)).body.address).toBe('New street');
+  });
+
+  it('takes a fee and its discount as one, and tells a changed CNIC by the family', async () => {
+    const s = await create(A, { monthly_fee: 3000 });
+    const url = `/students/${s.id}`;
+    await api.patch(A, 'admin', url, { monthly_fee: 2000 });
+    const r = await api.patch(A, 'admin', url, { fee_discount: 500, base: { monthly_fee: 3000, fee_discount: 0 } });
+    expect(r.body.error.details.map((d: any) => d.field)).toEqual(['monthly_fee']);
+    await api.patch(A, 'admin', url, { father_cnic: '35202-7777777-1' });
+    const base = { family_id: s.family_id };
+    expect((await api.patch(A, 'admin', url, { father_cnic: '35202-7777777-1', base })).status).toBe(200);
+    const other = await api.patch(A, 'admin', url, { father_cnic: '35202-8888888-1', base });
+    expect([other.status, other.body.error.details[0].field]).toEqual([409, 'father_cnic']);
+  });
+
+  it('hands out numbers and cards that work once their student is added', async () => {
+    const [x, y] = await Promise.all([1, 2].map(() => api.post(A, 'admin', '/students/reserve', { numbers: 20, cards: 2 })));
+    expect(x.status).toBe(200);
+    expect(new Set([...x.body.numbers, ...y.body.numbers]).size).toBe(40);
+    const card = x.body.cards[0];
+    const check = async () => (await api.post(A, 'admin', '/qr/verify', { token: card.token })).body;
+    expect(await check()).toMatchObject({ valid: false, reason: 'unknown_student' });
+    const s = await create(A, { id: card.student_id, admission_no: x.body.numbers[3] });
+    expect(s.admission_no).toBe(x.body.numbers[3]);
+    expect(await check()).toMatchObject({ valid: true, student: { id: s.id } });
+    expect((await create(A)).admission_no > y.body.numbers[19]).toBe(true); // nobody else gets a reserved number
+    for (const url of ['/students/reserve']) expect((await api.post(A, 'teacher', url, { numbers: 1, cards: 1 })).status).toBe(403);
+  });
+
+  it('replaces a card once, with the one the phone has printed', async () => {
+    const s = await create(A);
+    const mine = async () => (await api.get(A, 'admin', `/sections/${A.sectionA}/qr-tokens`)).body.data.find((c: any) => c.student_id === s.id);
+    const before = await mine();
+    for (let i = 0; i < 2; i++) expect((await api.post(A, 'admin', `/students/${s.id}/qr/regenerate`, { version: 2 })).body).toMatchObject({ qr_version: 2, token: before.next_token });
+    expect((await api.post(A, 'admin', '/qr/verify', { token: before.token })).body.reason).toBe('old_version');
+    expect((await api.post(A, 'admin', `/students/${s.id}/qr/regenerate`, { version: 4 })).status).toBe(409);
+    expect((await api.post(A, 'admin', `/students/${s.id}/qr/regenerate`)).body.qr_version).toBe(3); // as older apps ask
+    expect((await api.get(A, 'teacher', `/sections/${A.sectionA}/qr-tokens`)).status).toBe(403);
+    expect((await api.get(B, 'admin', `/sections/${A.sectionA}/qr-tokens`)).status).toBe(404);
+  });
+});

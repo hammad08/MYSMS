@@ -16,7 +16,10 @@ interface QRApi {
 
     /** Reissue a lost card (old one stops working). Roles: admin. */
     @POST("students/{id}/qr/regenerate")
-    suspend fun regenerateStudentQr(@Path("id") id: String): QrCard
+    suspend fun regenerateStudentQr(
+        @Path("id") id: String,
+        @Body body: QrRegenerateRequest,
+    ): QrCard
 
     /** Printable QR cards for a section. Roles: admin. */
     @Streaming
@@ -25,6 +28,10 @@ interface QRApi {
         @Path("id") id: String,
         @Query("studentId") studentId: String? = null,
     ): ResponseBody
+
+    /** The card of every student in a section as text, to print without internet. Roles: admin. */
+    @GET("sections/{id}/qr-tokens")
+    suspend fun getSectionQrTokens(@Path("id") id: String): QrTokenList
 
     /** Verify a QR token on the server. Roles: admin, teacher. */
     @POST("qr/verify")

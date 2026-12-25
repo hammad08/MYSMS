@@ -3073,6 +3073,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /students/reserve:
+    post:
+      operationId: reserveForStudents
+      summary: Admission numbers and signed cards for students added without internet
+      tags:
+      - Students
+      description: Nobody else gets these numbers or ids. Numbers that are not used leave a gap. A card is accepted only once a student with its id has been added.
+      x-roles:
+      - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentReserveRequest'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentReserve'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (duplicate, locked or state)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /students/import-template:
     get:
       operationId: downloadImportTemplate
@@ -3373,6 +3425,12 @@ paths:
           type: string
           format: uuid
         description: Resource id
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QrRegenerateRequest'
       responses:
         '200':
           description: Success
@@ -3394,6 +3452,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Conflict (duplicate, locked or state)
           content:
             application/json:
               schema:
@@ -3435,6 +3499,53 @@ paths:
               schema:
                 type: string
                 format: binary
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /sections/{id}/qr-tokens:
+    get:
+      operationId: getSectionQrTokens
+      summary: The card of every student in a section as text, to print without internet
+      tags:
+      - QR
+      x-roles:
+      - admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Resource id
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrTokenList'
         '401':
           description: Missing or invalid credentials
           content:
@@ -8084,6 +8195,10 @@ components:
     StudentCreate:
       type: object
       properties:
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that added the student without internet. Sending the same student again changes nothing and answers with the student.
         admission_no:
           type: string
           description: 'Blank/omitted: generated atomically in the school format. Duplicate within school: 409.'
@@ -8197,6 +8312,151 @@ components:
           minimum: 0
           maximum: 9999999
           description: At most the monthly fee.
+        base:
+          $ref: '#/components/schemas/StudentBase'
+      additionalProperties: false
+    StudentBase:
+      type: object
+      properties:
+        admission_no:
+          type: string
+        name:
+          type: string
+        gender:
+          type: string
+          enum:
+          - M
+          - F
+        date_of_birth:
+          type: string
+          format: date
+        section_id:
+          type:
+          - string
+          - 'null'
+          format: uuid
+        roll_no:
+          type:
+          - integer
+          - 'null'
+        father_name:
+          type: string
+        family_id:
+          type:
+          - string
+          - 'null'
+          description: Stands for father_cnic, which is never shown.
+        guardian_name:
+          type:
+          - string
+          - 'null'
+        whatsapp_number:
+          type:
+          - string
+          - 'null'
+        whatsapp_opt_in:
+          type: boolean
+        preferred_language:
+          oneOf:
+          - $ref: '#/components/schemas/Language'
+          - type: 'null'
+        address:
+          type: string
+        monthly_fee:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          maximum: 9999999
+        fee_discount:
+          type: integer
+          minimum: 0
+          maximum: 9999999
+      additionalProperties: false
+      description: What the person saw before the change. The change is refused with 409 and a detail with code changed for each field that holds something else by now. Changes to other fields are combined.
+    StudentReserveRequest:
+      type: object
+      properties:
+        numbers:
+          type: integer
+          minimum: 0
+          maximum: 50
+        cards:
+          type: integer
+          minimum: 0
+          maximum: 500
+      additionalProperties: false
+      required:
+      - numbers
+      - cards
+    StudentReserve:
+      type: object
+      properties:
+        session_id:
+          type: string
+          format: uuid
+          description: The session these numbers belong to.
+        numbers:
+          type: array
+          items:
+            type: string
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReservedCard'
+      additionalProperties: false
+      required:
+      - session_id
+      - numbers
+      - cards
+    ReservedCard:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        token:
+          type: string
+      additionalProperties: false
+      required:
+      - student_id
+      - token
+    QrToken:
+      type: object
+      properties:
+        student_id:
+          type: string
+          format: uuid
+        qr_version:
+          type: integer
+        token:
+          type: string
+        next_token:
+          type: string
+          description: The card with the next version. It is accepted only after the card has been regenerated.
+      additionalProperties: false
+      required:
+      - student_id
+      - qr_version
+      - token
+      - next_token
+    QrTokenList:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/QrToken'
+      additionalProperties: false
+      required:
+      - data
+    QrRegenerateRequest:
+      type: object
+      properties:
+        version:
+          type: integer
+          minimum: 2
+          description: The version of the card that a phone has printed. Asking twice for the same version changes nothing.
       additionalProperties: false
     Guardian:
       type: object
