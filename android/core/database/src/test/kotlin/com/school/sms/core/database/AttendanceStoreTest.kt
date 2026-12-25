@@ -20,6 +20,7 @@ import com.school.sms.core.network.api.ScanRequest
 import com.school.sms.core.network.api.ScanResult
 import com.school.sms.core.network.api.ScanResultResult
 import com.school.sms.core.network.api.SyncItem
+import com.school.sms.core.network.api.Student
 import com.school.sms.core.network.api.SyncRequest
 import com.school.sms.core.network.api.SyncResult
 import com.school.sms.core.network.api.SyncResultAccepted
@@ -111,7 +112,8 @@ class AttendanceStoreTest {
     }
     private var store = newStore()
 
-    private fun newStore() = AttendanceStore(db.attendance(), api, session, { scheduled++ }, DeviceId("phone"))
+    private var newcomers = emptyList<Student>()
+    private fun newStore() = AttendanceStore(db.attendance(), api, session, { scheduled++ }, DeviceId("phone"), { newcomers })
     private fun signIn(to: SessionStore, user: String) =
         to.signIn(TokenPair("a", "r", TokenPairTokenType.BEARER, 1, Me(user, user, null, if (user == "gate") Role.GATE else Role.TEACHER, SCHOOL, "S", Language.EN, emptyList(), emptyList(), lateCutoff = "08:00")))
     private fun entry(student: String, status: AttendanceStatus) =
@@ -351,7 +353,6 @@ class AttendanceStoreTest {
         assertEquals(ScanAnswer.Refused("wrong_school"), scan(card(ALI, school = SANA)))
         assertEquals(ScanAnswer.Refused("not_a_card"), scan("hello"))
         before = { throw IOException() }
-        assertEquals(ScanAnswer.Refused("not_in_list"), scan(card(SANA)))
         db.attendance().putRoster(listOf(RosterRow("nadia", "4a", SANA, 0, 1, "Sana")))
         db.attendance().putSections(listOf(SectionRow("nadia", "4a", 0, "Class 4", "A")))
         assertEquals(ScanAnswer.Refused("other_section", "Sana", "Class 4", "A"), scan(card(SANA)))
@@ -367,7 +368,9 @@ class AttendanceStoreTest {
         before = { throw IOException() }
         assertEquals("4a", (scan(card(SANA), null) as ScanAnswer.Marked).section!!.sectionId)
         assertEquals("4a", waiting().single().sectionId)
-        assertEquals(ScanAnswer.Refused("not_on_phone"), scan(card(SCHOOL), null))
+        // Somebody added this child on another phone: the server will know.
+        assertNull((scan(card(SCHOOL), null) as ScanAnswer.Marked).name)
+        assertEquals("", waiting().single { it.studentId == SCHOOL }.sectionId)
     }
 
     @Test fun `the gate phone keeps scans without a name or a class`() = runBlocking {

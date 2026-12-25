@@ -313,7 +313,6 @@ class DemoAppTest {
     @Test fun `the admin adds a student, changes the number, replaces the card and removes the student`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         cable = Cable(3001, 3000)
-        fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
         fun back() = compose.onNodeWithContentDescription("Back").performClick()
         signIn("admin", "Manage school")
         tab("Students")
@@ -327,17 +326,7 @@ class DemoAppTest {
         compose.onNodeWithText("Add students").performClick()
         compose.onNodeWithText("Add one student").performClick()
         see(hasText("Student name"))
-        type("Student name", "Hiba Khan")
-        compose.onNodeWithText("Girl").performClick()
-        type("Date of birth", "12042015")
-        compose.onNodeWithText("Choose a class").performScrollTo().performClick()
-        compose.onNodeWithText("Class\u00A05\u00A0A", substring = true).performClick()
-        type("Father's name", "Imran Khan")
-        type("Father's CNIC", "3520299999991")
-        type("Address", "Multan")
-        type("WhatsApp number", "0300 7654321")
-        compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
-        compose.onNodeWithText("Save student").performClick()
+        addStudent("Hiba Khan", "3520299999991")
         compose.waitUntilDoesNotExist(hasText("Save student"), WAIT)
         see(hasText("Hiba Khan", substring = true))
         compose.onNodeWithText("Hiba Khan", substring = true).performClick()
@@ -370,6 +359,67 @@ class DemoAppTest {
         see(hasText("Ali Raza")) // the list again
         compose.waitUntilDoesNotExist(hasText("Hiba Khan"), WAIT)
         assertTrue("\"total\":0" in call("/students?q=Hiba", adminToken))
+    }
+
+    /** Fills in the form for a girl in Class 5 A and saves it. */
+    private fun addStudent(name: String, cnic: String) {
+        fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
+        type("Student name", name)
+        compose.onNodeWithText("Girl").performClick()
+        type("Date of birth", "12042015")
+        compose.onNodeWithText("Choose a class").performScrollTo().performClick()
+        compose.onNodeWithText("Class\u00A05\u00A0A", substring = true).performClick()
+        type("Father's name", "Imran Khan")
+        type("Father's CNIC", cnic)
+        type("Address", "Multan")
+        type("WhatsApp number", "0300 7654321")
+        compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
+        compose.onNodeWithText("Save student").performClick()
+    }
+
+    @Test fun `a student added without internet has a number and a card at once, and is at the school later`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        signIn("admin", "Manage school")
+        tab("Students")
+        see(hasText("Ali Raza"))
+        fun form() {
+            compose.onNodeWithText("Add students").performClick()
+            compose.onNodeWithText("Add one student").performClick()
+            see(hasText("Student name"))
+        }
+        // Soon after signing in, the phone has numbers and cards for new students.
+        form()
+        for (i in 1..10) if (compose.onAllNodes(NUMBER).fetchSemanticsNodes().isEmpty()) {
+            compose.onNodeWithContentDescription("Back").performClick()
+            see(hasText("Ali Raza"))
+            Thread.sleep(500)
+            form()
+        }
+        val number = compose.onNode(NUMBER).fetchSemanticsNode().config[SemanticsProperties.Text].single().text.filter { it.isLetterOrDigit() || it == '-' }.removePrefix("Admissionno")
+        cable!!.cut()
+        addStudent("Mina Shah", "3520288888881")
+        compose.waitUntilDoesNotExist(hasText("Save student"), WAIT)
+        see(hasText("8 students"))
+        compose.onNode(hasText("Name or admission number") and hasSetTextAction()).performTextInput("mina")
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS) // the search waits until the typing stops
+        see(hasText("Mina Shah", substring = true))
+        compose.onNodeWithText("Mina Shah", substring = true).performClick()
+        see(hasText("Not uploaded yet", substring = true))
+        compose.onNodeWithText("QR card").performClick()
+        see(hasText("Print this card"))
+        assertTrue("\"total\":0" in call("/students?q=Mina", adminToken))
+
+        cable = Cable(3001, 3000)
+        compose.onNodeWithContentDescription("Back").performClick()
+        see(hasText("Edit student"))
+        compose.onNodeWithContentDescription("Back").performClick()
+        tab("Home")
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED) // as when coming back to the app
+        compose.waitUntilDoesNotExist(hasText("only on this phone", substring = true), WAIT)
+        see(hasText("Manage school"))
+        assertTrue("\"total\":1" in call("/students?q=Mina", adminToken))
+        assertTrue(number, "\"admission_no\":\"$number\"" in call("/students?q=Mina", adminToken))
     }
 
     /** The demo server has weeks of attendance; the numbers on the screen are its own. */
@@ -514,6 +564,7 @@ class DemoAppTest {
 
     companion object {
         private const val WAIT = 15_000L
+        private val NUMBER = hasText("Admission no. ", substring = true)
 
         /** [jobs], and a network: Robolectric's own one says that it does not lead to the internet. */
         fun phone() {

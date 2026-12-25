@@ -31,6 +31,8 @@ export class StudentListQuery extends PaginationQuery {
 }
 
 export class StudentCreateDto {
+  /** Chosen by a phone that added the student without internet. Sending the same student again then changes nothing. */
+  @IsOptional() @IsUUID() id?: string;
   /** Blank or omitted: generated atomically in the school's format. */
   @IsOptional() @IsString() @MaxLength(50) @trim() admission_no?: string;
   @IsString() @IsNotEmpty() @MaxLength(120) @trim() name!: string;
@@ -52,7 +54,37 @@ export class StudentCreateDto {
   @IsOptional() @IsInt() @Min(0) @Max(MAX_FEE) fee_discount?: number;
 }
 
+/**
+ * What the person saw before the change, for a phone that sends it later. A field is refused only when the school has something else by
+ * then, and not already the new value. Compared as text, never stored.
+ */
+export class StudentBaseDto {
+  @IsOptional() @IsString() @MaxLength(50) admission_no?: string;
+  @IsOptional() @IsString() @MaxLength(120) name?: string;
+  @IsOptional() @IsIn(['M', 'F']) gender?: string;
+  @IsOptional() @IsString() @MaxLength(10) date_of_birth?: string;
+  @IsOptional() @IsUUID() section_id?: string | null;
+  @IsOptional() @IsInt() roll_no?: number | null;
+  @IsOptional() @IsString() @MaxLength(120) father_name?: string;
+  /** Stands for father_cnic, which is never shown: it changes with it. */
+  @IsOptional() @IsString() @MaxLength(64) family_id?: string | null;
+  @IsOptional() @IsString() @MaxLength(120) guardian_name?: string | null;
+  @IsOptional() @IsString() @MaxLength(20) whatsapp_number?: string | null;
+  @IsOptional() @IsBoolean() whatsapp_opt_in?: boolean;
+  @IsOptional() @IsIn(['en', 'ur']) preferred_language?: string | null;
+  @IsOptional() @IsString() @MaxLength(500) address?: string;
+  @IsOptional() @IsInt() monthly_fee?: number | null;
+  @IsOptional() @IsInt() fee_discount?: number;
+}
+
+export class StudentReserveDto {
+  /** Admission numbers of the current session. Those that are not used leave a gap. */
+  @IsInt() @Min(0) @Max(50) numbers!: number;
+  @IsInt() @Min(0) @Max(500) cards!: number;
+}
+
 export class StudentPatchDto {
+  @IsOptional() @ValidateNested() @Type(() => StudentBaseDto) base?: StudentBaseDto;
   @patchOnly() @IsString() @IsNotEmpty() @MaxLength(50) @trim() admission_no?: string;
   @patchOnly() @IsString() @IsNotEmpty() @MaxLength(120) @trim() name?: string;
   @patchOnly() @IsIn(['M', 'F']) gender?: 'M' | 'F';

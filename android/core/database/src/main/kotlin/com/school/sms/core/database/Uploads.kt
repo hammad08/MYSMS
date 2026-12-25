@@ -28,7 +28,7 @@ fun interface UploadScheduler {
 data class Pending(val waiting: Int = 0, val problems: Int = 0, val oldest: Instant? = null)
 
 /** No answer, or one that says nothing about what was sent: it is kept and sent again. */
-internal val ApiFailure.isPassing get() = this !is ApiFailure.Refused || status >= 500 || status == 429 || status == 408
+val ApiFailure.isPassing get() = this !is ApiFailure.Refused || status >= 500 || status == 429 || status == 408
 internal val ApiFailure.isSignedOut get() = this is ApiFailure.Refused && status == 401
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -37,22 +37,23 @@ internal fun <T> SessionStore.forUser(rows: (String) -> Flow<List<T>>): Flow<Lis
 
 /** Everything that was entered on this phone and that the school does not have yet. */
 @Singleton
-class Uploads @Inject constructor(private val attendance: AttendanceStore, private val marks: MarksStore, private val diary: DiaryStore, private val answers: AnswerDao, private val changes: ChangeDao, private val lists: AttendanceDao) {
-    val pending: Flow<Pending> = combine(attendance.waiting, attendance.corrections, marks.changes, diary.changes) { entries, corrections, marks, homework ->
+class Uploads @Inject constructor(private val students: StudentsStore, private val attendance: AttendanceStore, private val marks: MarksStore, private val diary: DiaryStore, private val answers: AnswerDao, private val changes: ChangeDao, private val lists: AttendanceDao) {
+    val pending: Flow<Pending> = combine(students.steps, attendance.waiting, attendance.corrections, marks.changes, diary.changes) { steps, entries, corrections, marks, homework ->
         val waiting = entries.filter { it.problem == null }.map { it.recordedAt } + corrections.filter { it.problem == null }.map { it.at } +
-            marks.filter { it.state == ChangeState.WAITING }.map { it.at } + homework.filter { it.state == ChangeState.WAITING }.map { it.at }
-        val problems = entries.count { it.problem != null } + corrections.count { it.problem != null } + marks.count { it.needsPerson } + homework.count { it.needsPerson }
+            marks.filter { it.state == ChangeState.WAITING }.map { it.at } + homework.filter { it.state == ChangeState.WAITING }.map { it.at } + steps.filter { it.state == ChangeState.WAITING }.map { it.at }
+        val problems = entries.count { it.problem != null } + corrections.count { it.problem != null } + marks.count { it.needsPerson } + homework.count { it.needsPerson } + steps.count { it.needsPerson }
         Pending(waiting.size, problems, waiting.minOfOrNull(Instant::parse))
     }.distinctUntilChanged()
 
-    /** Sends all there is. Safe to call at any time and from anywhere. One kind that cannot be sent now does not hold up the others. */
+    /** Sends all there is. Safe to call at any time and from anywhere. One kind that cannot be sent now does not hold up the others. Students go first: marks and attendance may be about a new one. */
     suspend fun upload(readBack: Boolean = true): UploadOutcome {
-        val outcomes = listOf(attendance.upload(), marks.upload(readBack), diary.upload())
+        val outcomes = listOf(students.upload(readBack), attendance.upload(), marks.upload(readBack), diary.upload())
         return outcomes.find { it == UploadOutcome.SIGNED_OUT } ?: outcomes.find { it == UploadOutcome.OFFLINE } ?: UploadOutcome.DONE
     }
 
     /** Something may be waiting from last time. */
     suspend fun resume() {
+        students.resume()
         attendance.resume()
         marks.resume()
         diary.resume()
@@ -62,6 +63,7 @@ class Uploads @Inject constructor(private val attendance: AttendanceStore, priva
     suspend fun forget() {
         answers.forgetAll()
         changes.forgetSentMarks()
+        students.forgetSent()
         changes.forgetSentDiary()
         lists.peopleWithLists().forEach { attendance.forgetLists(it) }
     }

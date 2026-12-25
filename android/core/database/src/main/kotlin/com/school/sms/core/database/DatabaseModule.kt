@@ -26,6 +26,12 @@ internal object DatabaseModule {
     fun changeDao(db: SchoolDatabase): ChangeDao = db.changes()
 
     @Provides
+    fun studentDao(db: SchoolDatabase): StudentDao = db.students()
+
+    @Provides
+    fun newcomers(store: StudentsStore): Newcomers = store
+
+    @Provides
     fun answerDao(db: SchoolDatabase): AnswerDao = db.answers()
 
     @Provides

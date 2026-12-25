@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { createHash, KeyObject } from 'crypto';
+import { createHash, KeyObject, randomUUID } from 'crypto';
 import * as QRCode from 'qrcode';
+import { AdmissionNumberService } from '../admissions/admission-number.service';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/errors/api-error';
 import { FieldEncryptionService } from '../common/crypto';
 import { StudentAccessService } from '../students/student-access.service';
 import { EnrollmentView, summaryView } from '../students/student.view';
+import { StudentsService } from '../students/students.service';
 import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
 import { TeacherScopeService } from '../tenancy/teacher-scope.service';
@@ -28,7 +30,8 @@ export async function currentEnrollment(db: Tx, studentId: string): Promise<Enro
 export class QrService {
   constructor(
     private readonly tx: TenantTx, private readonly ctx: RequestContext, private readonly enc: FieldEncryptionService, private readonly audit: AuditService,
-    private readonly access: StudentAccessService, private readonly scope: TeacherScopeService,
+    private readonly access: StudentAccessService, private readonly scope: TeacherScopeService, private readonly numbers: AdmissionNumberService,
+    private readonly students: StudentsService,
   ) {}
 
   private get schoolId() { return this.ctx.auth!.schoolId!; }
@@ -90,10 +93,47 @@ export class QrService {
 
   card(studentId: string) { return this.tx.run(async (db) => this.view(db, await this.access.load(db, studentId))); }
 
-  /** Lost card: the version goes up, so every card printed before stops working at once. */
-  regenerate(studentId: string) {
+  /**
+   * What an admin's phone needs to add students and print their cards without internet: admission numbers that nobody else gets, and ids
+   * with a card already signed for each. The phone never has a key. A card works only once its student has been added.
+   */
+  reserve(numbers: number, cards: number) {
     return this.tx.run(async (db) => {
+      const year = await db.academicYear.findFirst({ where: { isCurrent: true, deletedAt: null } });
+      if (!year) throw ApiError.conflict('There is no current session');
+      const sign = await this.signer(db);
+      return {
+        session_id: year.id,
+        numbers: numbers ? await this.numbers.reserveMany(db, this.schoolId, year.startDate.getUTCFullYear(), [], numbers) : [],
+        cards: Array.from({ length: cards }, () => { const id = randomUUID(); return { student_id: id, token: sign({ id, qrVersion: 1 }) }; }),
+      };
+    });
+  }
+
+  /**
+   * A whole section for a phone that has to work without internet. An admin also gets each student's card as text, and the one that
+   * takes its place when it is lost, so that both can be printed.
+   */
+  sectionStudents(sectionId: string) {
+    return this.tx.run(async (db) => {
+      const students = await this.students.ofSection(db, sectionId) as { id: string; qr_version: number }[];
+      const sign = this.access.role() === 'admin' ? await this.signer(db) : () => null;
+      return { data: students.map((s) => ({ student: s, token: sign({ id: s.id, qrVersion: s.qr_version }), next_token: sign({ id: s.id, qrVersion: s.qr_version + 1 }) })) };
+    });
+  }
+
+  /**
+   * Lost card: the version goes up, so every card printed before stops working at once. A phone that printed the new card without
+   * internet names its version, so that sending this twice does not make that card useless.
+   */
+  regenerate(studentId: string, version?: number) {
+    return this.tx.run(async (db) => {
+      await db.$queryRaw`SELECT id FROM students WHERE id = ${studentId}::uuid FOR UPDATE`;
       const cur = await this.access.load(db, studentId);
+      if (version !== undefined) {
+        if (cur.qrVersion === version) return this.view(db, cur);
+        if (cur.qrVersion !== version - 1) throw ApiError.conflict('The card was replaced by somebody else meanwhile. Print it again');
+      }
       const next = await db.student.update({ where: { id: studentId }, data: { qrVersion: { increment: 1 } } });
       await this.audit.log('student.qr_regenerate', 'student', studentId, { before: { qr_version: cur.qrVersion }, after: { qr_version: next.qrVersion } });
       return this.view(db, next);

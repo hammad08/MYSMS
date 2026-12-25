@@ -16,7 +16,10 @@ interface QRApi {
 
     /** Reissue a lost card (old one stops working). Roles: admin. */
     @POST("students/{id}/qr/regenerate")
-    suspend fun regenerateStudentQr(@Path("id") id: String): QrCard
+    suspend fun regenerateStudentQr(
+        @Path("id") id: String,
+        @Body body: QrRegenerateRequest,
+    ): QrCard
 
     /** Printable QR cards for a section. Roles: admin. */
     @Streaming

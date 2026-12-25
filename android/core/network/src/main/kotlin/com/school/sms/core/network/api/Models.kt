@@ -1208,6 +1208,12 @@ data class QrCard(
 )
 
 @Serializable
+data class QrRegenerateRequest(
+    /** The version of the card that a phone has printed. Asking twice for the same version changes nothing. */
+    val version: Int? = null,
+)
+
+@Serializable
 data class QrVerifyRequest(
     val token: String,
 )
@@ -1253,6 +1259,12 @@ enum class Relation(val value: String) {
     /** The value as the server writes it, so Retrofit can use it in a query. */
     override fun toString(): String = value
 }
+
+@Serializable
+data class ReservedCard(
+    @SerialName("student_id") val studentId: String,
+    val token: String,
+)
 
 @Serializable
 data class ResultRecipient(
@@ -1581,6 +1593,20 @@ data class SectionResultGrading(
 )
 
 @Serializable
+data class SectionStudent(
+    val student: Student,
+    /** The card as text. Admin only. */
+    val token: String?,
+    /** The card with the next version. It is accepted only after the card has been regenerated. Admin only. */
+    @SerialName("next_token") val nextToken: String?,
+)
+
+@Serializable
+data class SectionStudents(
+    val data: List<SectionStudent>,
+)
+
+@Serializable
 data class SectionWrite(
     @SerialName("class_id") val classId: String,
     val name: String,
@@ -1715,8 +1741,31 @@ data class StudentAttendanceReport(
     val entries: List<AttendanceEntry>,
 )
 
+/** What the person saw before the change. The change is refused with 409 and a detail with code changed for each field that holds something else by now. Changes to other fields are combined. */
+@Serializable
+data class StudentBase(
+    @SerialName("admission_no") val admissionNo: String? = null,
+    val name: String? = null,
+    val gender: Gender? = null,
+    @SerialName("date_of_birth") val dateOfBirth: String? = null,
+    @SerialName("section_id") val sectionId: Clearable<String>? = null,
+    @SerialName("roll_no") val rollNo: Clearable<Int>? = null,
+    @SerialName("father_name") val fatherName: String? = null,
+    /** Stands for father_cnic, which is never shown. */
+    @SerialName("family_id") val familyId: Clearable<String>? = null,
+    @SerialName("guardian_name") val guardianName: Clearable<String>? = null,
+    @SerialName("whatsapp_number") val whatsappNumber: Clearable<String>? = null,
+    @SerialName("whatsapp_opt_in") val whatsappOptIn: Boolean? = null,
+    @SerialName("preferred_language") val preferredLanguage: Clearable<Language>? = null,
+    val address: String? = null,
+    @SerialName("monthly_fee") val monthlyFee: Clearable<Int>? = null,
+    @SerialName("fee_discount") val feeDiscount: Int? = null,
+)
+
 @Serializable
 data class StudentCreate(
+    /** Chosen by a phone that added the student without internet. Sending the same student again changes nothing and answers with the student. */
+    val id: String? = null,
     /** Blank/omitted: generated atomically in the school format. Duplicate within school: 409. */
     @SerialName("admission_no") val admissionNo: String? = null,
     val name: String,
@@ -1759,6 +1808,21 @@ data class StudentPatch(
     @SerialName("monthly_fee") val monthlyFee: Clearable<Int>? = null,
     /** At most the monthly fee. */
     @SerialName("fee_discount") val feeDiscount: Int? = null,
+    val base: StudentBase? = null,
+)
+
+@Serializable
+data class StudentReserve(
+    /** The session these numbers belong to. */
+    @SerialName("session_id") val sessionId: String,
+    val numbers: List<String>,
+    val cards: List<ReservedCard>,
+)
+
+@Serializable
+data class StudentReserveRequest(
+    val numbers: Int,
+    val cards: Int,
 )
 
 @Serializable

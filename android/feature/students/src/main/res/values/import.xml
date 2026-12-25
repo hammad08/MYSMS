@@ -32,6 +32,8 @@
     <string name="import_no_answer">No answer from the server. Press the button again. Nobody is added twice.</string>
     <string name="import_no_session">There is no school year yet. Add it in Settings first.</string>
     <string name="import_nothing">There is nobody new to add in this file.</string>
+    <string name="import_on_phone">Checked on this phone. The school checks it again when it is uploaded.</string>
+    <string name="import_done_on_phone">They are on this phone and go to the school when there is internet. If the school can\'t take one of them, it is shown on the home screen.</string>
     <string name="import_problem_list">Download the list of problems</string>
     <string name="import_ready">Ready to add</string>
     <string name="import_row_cell">Excel shows an error in this cell.</string>

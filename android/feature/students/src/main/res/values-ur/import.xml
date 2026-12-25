@@ -32,6 +32,8 @@
     <string name="import_no_answer">سرور سے جواب نہیں آیا۔ بٹن دوبارہ دبائیں۔ کوئی طالب علم دو بار شامل نہیں ہو گا۔</string>
     <string name="import_no_session">ابھی کوئی تعلیمی سال نہیں ہے۔ پہلے سیٹنگز میں شامل کریں۔</string>
     <string name="import_nothing">اس فائل میں کوئی نیا طالب علم نہیں۔</string>
+    <string name="import_on_phone">یہ فائل اس فون میں دیکھی گئی ہے۔ اپ لوڈ ہونے پر سکول اسے دوبارہ دیکھے گا۔</string>
+    <string name="import_done_on_phone">یہ اس فون میں محفوظ ہیں اور انٹرنیٹ آنے پر سکول کو بھیجے جائیں گے۔ اگر سکول کسی کو شامل نہ کر سکے تو ہوم سکرین پر بتایا جائے گا۔</string>
     <string name="import_problem_list">غلطیوں کی فہرست ڈاؤن لوڈ کریں</string>
     <string name="import_ready">شامل ہونے کو تیار</string>
     <string name="import_row_cell">اس خانے میں ایکسل غلطی دکھا رہا ہے۔</string>

@@ -90,6 +90,8 @@ const CASES: Record<string, Case> = {
   'GET /students/import/jobs/:id': { roles: ['admin'], path: byId('/students/import/jobs', () => x.import) }, 'GET /students/import/jobs/:id/errors.csv': { roles: ['admin'], path: byId('/students/import/jobs', () => x.import, '/errors.csv') },
   'GET /students/:id/family': { roles: ['admin'], path: byId('/students', kid, '/family') },
   'GET /students/:id/qr': { roles: ['admin'], path: byId('/students', kid, '/qr') },
+  'GET /sections/:id/students': { roles: AT, path: byId('/sections', () => A.sectionA, '/students') },
+  'POST /students/reserve': { roles: ['admin'], own: true, body: () => ({ numbers: 2, cards: 2 }) },
   'GET /sections/:id/qr-cards.pdf': { roles: ['admin'], path: byId('/sections', () => A.sectionA, '/qr-cards.pdf') },
   'GET /qr/public-key': { roles: AT }, 'POST /qr/verify': { roles: AT, body: () => ({ token: x.card }) },
 

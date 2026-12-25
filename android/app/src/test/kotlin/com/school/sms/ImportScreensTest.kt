@@ -157,6 +157,17 @@ class ImportScreensTest {
         assertEquals(listOf<Any?>("problems", "back"), log)
     }
 
+    @Test fun checkedOnThePhone() {
+        import("en", ImportState(preview = preview, onPhone = true))
+        compose.onNodeWithText("Checked on this phone. The school checks it again when it is uploaded.").assertIsDisplayed()
+        picture("import-check-phone-en")
+    }
+
+    @Test fun keptOnThePhoneUrdu() {
+        import("ur", ImportState(preview = preview, done = job, onPhone = true))
+        picture("import-done-phone-ur")
+    }
+
     @Test fun doneUrdu() {
         import("ur", ImportState(preview = preview, done = job))
         picture("import-done-ur")

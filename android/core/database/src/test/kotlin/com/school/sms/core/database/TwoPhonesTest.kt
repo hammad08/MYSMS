@@ -135,7 +135,7 @@ class TwoPhonesTest {
         }
         val marks = MarksStore(db.changes(), exams, session) { }
         val diary = DiaryStore(db.changes(), diaryApi, session) { }
-        val attendance = AttendanceStore(db.attendance(), attendanceApi, session, { }, DeviceId(user))
+        val attendance = AttendanceStore(db.attendance(), attendanceApi, session, { }, DeviceId(user)) { emptyList() }
 
         suspend fun online(net: Net = Net.ON) = run { this.net = net; listOf(marks.upload(), diary.upload(), attendance.upload()).also { this.net = Net.OFF } }
         suspend fun enter(child: String, value: String, shown: String = "") = marks.save(MarkBox("5a", 1, "ma", child, child, child, 1, "Maths", "5-A"), value, shown)

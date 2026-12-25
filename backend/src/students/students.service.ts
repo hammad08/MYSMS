@@ -16,12 +16,12 @@ import { UNREACHABLE } from '../home/home.service';
 import { StudentAccessService } from './student-access.service';
 import { auditRow, writeAudit } from './student-audit';
 import { EnrollmentView, studentView, summaryView } from './student.view';
-import { StudentCreateDto, StudentListQuery, StudentPatchDto } from './students.dto';
+import { StudentBaseDto, StudentCreateDto, StudentListQuery, StudentPatchDto } from './students.dto';
 
 export const CNIC_AAD = 'students.father_cnic';
 
 const fieldErr = (field: string, code: string, message: string) => ApiError.validation([{ field, code, message }]);
-const dupAdmission = () => new ApiError(409, 'duplicate', 'This admission number is already in use (numbers of deleted students stay reserved)');
+const dupAdmission = () => new ApiError(409, 'duplicate', 'This admission number is already in use (numbers of deleted students stay reserved)', [{ field: 'admission_no', code: 'number_taken', message: 'Already in use' }]);
 
 @Injectable()
 export class StudentsService {
@@ -109,6 +109,13 @@ export class StudentsService {
   create(dto: StudentCreateDto) {
     return this.tx.run(async (db) => {
       const schoolId = this.ctx.auth!.schoolId!;
+      if (dto.id) {
+        // Two sendings of the same student at once wait for each other.
+        await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.id}, 0))`;
+        const sent = await db.student.findFirst({ where: { id: dto.id } });
+        if (sent?.deletedAt) throw ApiError.conflict('This student was added and has been removed since');
+        if (sent) return this.detail(db, sent, 'admin');
+      }
       const dob = this.parseDob(dto.date_of_birth);
       const { section, year } = await this.resolveSection(db, dto.section_id, dto.session_id);
       const hash = this.hash.cnicHash(dto.father_cnic);
@@ -126,8 +133,11 @@ export class StudentsService {
       }
 
       const consent = nextConsent(await this.guardians.consentForNumber(db, null, dto.whatsapp_number), dto.whatsapp_opt_in ?? false, 'admin');
-      const student = await db.student.create({ data: this.newStudent(schoolId, admissionNo, dto, consent) });
-      await db.enrollment.create({ data: { schoolId, studentId: student.id, academicYearId: year.id, sectionId: section.id, rollNo: dto.roll_no ?? null } });
+      const student = await db.student.create({ data: { ...(dto.id ? { id: dto.id } : {}), ...this.newStudent(schoolId, admissionNo, dto, consent) } });
+      await db.enrollment.create({ data: {
+        ...(dto.id ? { id: dto.id } : {}), // the phone knows it then too, and can enter marks before the student has arrived here
+        schoolId, studentId: student.id, academicYearId: year.id, sectionId: section.id, rollNo: dto.roll_no ?? null,
+      } });
       await this.guardians.createPrimary(db, schoolId, student.id, {
         relation: student.guardianName ? 'guardian' : 'father', name: student.guardianName ?? student.fatherName, number: dto.whatsapp_number, consent,
       });
@@ -171,9 +181,10 @@ export class StudentsService {
   update(id: string, dto: StudentPatchDto) {
     return this.tx.run(async (db) => {
       const schoolId = this.ctx.auth!.schoolId!;
-      const before = await this.access.load(db, id);
       await db.$queryRaw`SELECT id FROM students WHERE id = ${id}::uuid FOR UPDATE`;
+      const before = await this.access.load(db, id); // after the lock, so that a change made meanwhile is seen
       const beforeEnr = (await this.enrollmentsFor(db, [id], await this.access.currentYearId(db))).get(id) ?? null;
+      if (dto.base) this.assertUnchanged(dto, dto.base, before, beforeEnr);
       const data: Record<string, unknown> = {};
 
       if (dto.admission_no !== undefined && dto.admission_no !== before.admissionNo) {
@@ -234,6 +245,28 @@ export class StudentsService {
     });
   }
 
+  /**
+   * Changes to different fields are combined; for the same field a person has to look. A fee and its discount are one thing, and so are
+   * a section and the roll number in it.
+   */
+  private assertUnchanged(dto: StudentPatchDto, base: StudentBaseDto, s: any, e: EnrollmentView | null) {
+    const cnicHash = dto.father_cnic === undefined ? null : this.hash.cnicHash(dto.father_cnic);
+    const now: Record<keyof StudentBaseDto, unknown> = {
+      admission_no: s.admissionNo, name: s.name, gender: s.gender, date_of_birth: s.dateOfBirth.toISOString().slice(0, 10), section_id: e?.section_id ?? null, roll_no: e?.roll_no ?? null,
+      father_name: s.fatherName, family_id: this.familyId(s), guardian_name: s.guardianName ?? null, whatsapp_number: s.whatsappNumber ?? null, whatsapp_opt_in: s.whatsappOptIn,
+      preferred_language: s.preferredLanguage ?? null, address: s.address, monthly_fee: s.monthlyFee ?? null, fee_discount: s.feeDiscount,
+    };
+    const wanted: Record<string, unknown> = { ...dto, guardian_name: dto.guardian_name || null, family_id: cnicHash && this.familyId({ fatherCnicHash: cnicHash, whatsappNumber: null }) };
+    const changed = (Object.keys(now) as (keyof StudentBaseDto)[]).filter((f) => base[f] !== undefined && base[f] !== now[f] && !(f in dto || f === 'family_id' ? wanted[f] === now[f] : false));
+    const about = (fields: string[], sent: string[]) => (sent.some((f) => (dto as Record<string, unknown>)[f] !== undefined) ? fields.filter((f) => (changed as string[]).includes(f)) : []);
+    const alone = ['admission_no', 'name', 'gender', 'date_of_birth', 'father_name', 'guardian_name', 'whatsapp_number', 'whatsapp_opt_in', 'preferred_language', 'address'];
+    const clash = [
+      ...alone.flatMap((f) => about([f], [f])), ...about(['family_id'], ['father_cnic']),
+      ...about(['section_id', 'roll_no'], ['section_id', 'roll_no']), ...about(['monthly_fee', 'fee_discount'], ['monthly_fee', 'fee_discount']),
+    ];
+    if (clash.length) throw new ApiError(409, 'conflict', 'Somebody else changed the same details', clash.map((f) => ({ field: f === 'family_id' ? 'father_cnic' : f, code: 'changed', message: 'Changed meanwhile' })));
+  }
+
   // ------------------------------------------------------------------ delete / restore
 
   async remove(id: string): Promise<void> {
@@ -262,14 +295,27 @@ export class StudentsService {
     return null;
   }
 
-  private async detail(db: Tx, s: any, role: 'admin' | 'teacher') {
-    const yearId = await this.access.currentYearId(db);
-    const enr = (await this.enrollmentsFor(db, [s.id], yearId)).get(s.id) ?? null;
-    let cnicPlain: string | null = null;
-    if (role === 'admin' && s.fatherCnicEnc) {
-      try { cnicPlain = this.enc.decrypt(s.fatherCnicEnc, CNIC_AAD); } catch { cnicPlain = null; } // an unreadable value shows as no CNIC, never as an error with details
-    }
-    return studentView(s, enr, role, { cnicPlain, familyId: role === 'admin' ? this.familyId(s) : null });
+  private async detail(db: Tx, s: any, role: 'admin' | 'teacher') { return (await this.details(db, [s], role))[0]; }
+
+  /** Whole records, with two reads for all of them. */
+  private async details(db: Tx, students: any[], role: 'admin' | 'teacher') {
+    const enr = await this.enrollmentsFor(db, students.map((s) => s.id), await this.access.currentYearId(db));
+    return students.map((s) => {
+      let cnicPlain: string | null = null;
+      if (role === 'admin' && s.fatherCnicEnc) {
+        try { cnicPlain = this.enc.decrypt(s.fatherCnicEnc, CNIC_AAD); } catch { cnicPlain = null; } // an unreadable value shows as no CNIC, never as an error with details
+      }
+      return studentView(s, enr.get(s.id) ?? null, role, { cnicPlain, familyId: role === 'admin' ? this.familyId(s) : null });
+    });
+  }
+
+  /** Every student of a section, as one may see them on their own page: for a phone that keeps the class for when there is no internet. */
+  async ofSection(db: Tx, sectionId: string) {
+    if (!(await db.section.findFirst({ where: { id: sectionId, deletedAt: null }, select: { id: true } }))) throw ApiError.notFound('Section not found');
+    const role = this.access.role();
+    if (role === 'teacher' && !(await this.scope.sectionIds())?.includes(sectionId)) throw ApiError.forbidden('You are not assigned to this section');
+    const rows = await db.enrollment.findMany({ where: { sectionId, deletedAt: null, student: { deletedAt: null } }, include: { student: true }, orderBy: [{ rollNo: 'asc' }, { studentId: 'asc' }] });
+    return this.details(db, rows.map((r) => r.student), role);
   }
 
   /** The enrollment to show per student: the one in `yearId` when given and present, else the most recent. */
@@ -319,7 +365,7 @@ export class StudentsService {
   private async assertRollFree(db: Tx, sectionId: string, rollNo: number | undefined | null, ownEnrollmentId: string | null) {
     if (rollNo == null) return;
     const clash = await db.enrollment.findFirst({ where: { sectionId, rollNo, deletedAt: null, ...(ownEnrollmentId ? { id: { not: ownEnrollmentId } } : {}) }, select: { id: true } });
-    if (clash) throw new ApiError(409, 'duplicate', `Roll number ${rollNo} is already used in this section`);
+    if (clash) throw new ApiError(409, 'duplicate', `Roll number ${rollNo} is already used in this section`, [{ field: 'roll_no', code: 'roll_no_taken', message: 'Already in use' }]);
   }
 
   private assertDiscount(fee: number | null | undefined, discount: number | undefined) {

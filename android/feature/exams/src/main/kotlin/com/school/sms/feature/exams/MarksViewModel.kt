@@ -9,7 +9,9 @@ import com.school.sms.core.database.MarkBox
 import com.school.sms.core.database.MarkChange
 import com.school.sms.core.database.MarkText
 import com.school.sms.core.database.MarksStore
+import com.school.sms.core.database.Newcomers
 import com.school.sms.core.database.needsPerson
+import com.school.sms.core.database.with
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.api.ExamsApi
 import com.school.sms.core.network.api.MarksSheet
@@ -76,7 +78,7 @@ data class MarksState(
  * button. [MarksStore] brings it to the school.
  */
 @HiltViewModel
-class MarksViewModel @Inject constructor(private val exams: ExamsApi, private val sections: SectionsApi, private val store: MarksStore, handle: SavedStateHandle) : ViewModel() {
+class MarksViewModel @Inject constructor(private val exams: ExamsApi, private val sections: SectionsApi, private val store: MarksStore, private val newcomers: Newcomers, handle: SavedStateHandle) : ViewModel() {
     private val section: String = handle["sectionId"]!!
     private val term: Int = handle.get<String>("term")!!.toInt()
     private val subject: String = handle["classSubjectId"]!!
@@ -114,7 +116,7 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
 
     private suspend fun load() {
         _state.update { it.copy(failure = null) }
-        when (val r = apiCall { (_state.value.room ?: sections.getSection(section).let { sectionLabel(it.className, it.name) }) to exams.getMarks(section, term) }) {
+        when (val r = apiCall { (_state.value.room ?: sections.getSection(section).let { sectionLabel(it.className, it.name) }) to exams.getMarks(section, term).with(newcomers.of(section)) }) {
             is ApiResult.Success -> {
                 _state.update { it.copy(room = r.value.first) }
                 sheet = r.value.second

@@ -42,6 +42,7 @@ class Keeper @Inject constructor(
     private val session: SessionStore, private val connection: Connection, private val answers: AnswerDao, private val attendance: AttendanceStore,
     private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, private val classSubjects: ClassSubjectsApi, private val students: StudentsApi,
     private val settings: SettingsApi, private val exams: ExamsApi, private val results: ResultsApi, private val reports: AttendanceReportsApi, private val diary: DiaryApi,
+    private val store: StudentsStore,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -58,6 +59,8 @@ class Keeper @Inject constructor(
         answers.forgetOlder(connection.now().minus(OLD).toEpochMilli())
         val list = currentClasses(sessions, classes, sections)
         settings.getAttendanceSettings()
+        settings.getSchoolSettings()
+        store.stock()
         val rooms = list.flatMap { it.second }
         val often = if (rooms.size > FEW) Duration.ofDays(1) else Duration.ofHours(1)
         suspend fun <T> ask(work: suspend () -> T): T {
@@ -75,6 +78,7 @@ class Keeper @Inject constructor(
                     val done = apiCall {
                         ask { sections.getSection(room.id) }
                         ask { all({ students.listStudents(it, PAGE, sectionId = room.id) }, { it.data }, { it.pagination }) }
+                        ask { students.getSectionStudents(room.id) }
                         ask { exams.listTermStatus(room.id) }
                         for (term in 1..3) {
                             ask { exams.getMarks(room.id, term) }
@@ -111,11 +115,11 @@ class Keeper @Inject constructor(
         answers.write(AnswerRow(me.id, ASSIGNED, now, null, Long.MAX_VALUE))
     }
 
-    private companion object {
+    internal companion object {
         const val KEPT = "#kept "
-        const val ASSIGNED = "#assigned"
-        const val FEW = 8
-        const val PAUSE_MS = 900L
-        val OLD: Duration = Duration.ofDays(120)
+        private const val ASSIGNED = "#assigned"
+        private const val FEW = 8
+        private const val PAUSE_MS = 900L
+        private val OLD: Duration = Duration.ofDays(120)
     }
 }

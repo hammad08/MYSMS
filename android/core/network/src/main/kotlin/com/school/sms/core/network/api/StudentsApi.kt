@@ -58,6 +58,14 @@ interface StudentsApi {
     @GET("students/{id}/family")
     suspend fun getStudentFamily(@Path("id") id: String): FamilyView
 
+    /** Admission numbers and signed cards for students added without internet. Roles: admin. */
+    @POST("students/reserve")
+    suspend fun reserveForStudents(@Body body: StudentReserveRequest): StudentReserve
+
+    /** Every student of a section with their whole record, for a phone to keep. Roles: admin, teacher. */
+    @GET("sections/{id}/students")
+    suspend fun getSectionStudents(@Path("id") id: String): SectionStudents
+
     /** Undo the deletion of a student. Roles: admin. */
     @POST("students/{id}/restore")
     suspend fun restoreStudent(@Path("id") id: String): Student

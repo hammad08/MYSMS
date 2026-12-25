@@ -5,6 +5,8 @@ import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFact
 import com.school.sms.core.network.api.AttendanceApi
 import com.school.sms.core.network.api.DiaryApi
 import com.school.sms.core.network.api.ExamsApi
+import com.school.sms.core.network.api.QRApi
+import com.school.sms.core.network.api.StudentsApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -35,6 +37,8 @@ internal object NetworkModule {
     fun freshRetrofit(tokens: TokenStore, answers: AnswerStore, connection: Connection): Retrofit = createRetrofit(BuildConfig.API_URL.toHttpUrl(), tokens, SavedAnswersInterceptor(answers, tokens, connection, fallback = false))
 
     @Provides @Fresh fun freshAttendance(@Fresh retrofit: Retrofit): AttendanceApi = retrofit.create()
+    @Provides @Fresh fun freshStudents(@Fresh retrofit: Retrofit): StudentsApi = retrofit.create()
+    @Provides @Fresh fun freshQr(@Fresh retrofit: Retrofit): QRApi = retrofit.create()
     @Provides @Fresh fun freshExams(@Fresh retrofit: Retrofit): ExamsApi = retrofit.create()
     @Provides @Fresh fun freshDiary(@Fresh retrofit: Retrofit): DiaryApi = retrofit.create()
 

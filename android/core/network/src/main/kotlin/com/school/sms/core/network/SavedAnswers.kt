@@ -149,11 +149,11 @@ internal class SavedAnswersInterceptor(private val answers: AnswerStore, private
         private const val MOST = 900_000
 
         /**
-         * The lists that a teacher or an admin works with. Never a whole student record (it holds the CNIC), a file, or anything about
-         * messages: those are not for keeping.
+         * The lists that a teacher or an admin works with, and the records of whole classes: the server puts in them only what this person
+         * may see, and never a whole CNIC. Never a file, or anything about messages: those are not for keeping.
          */
         private val KEPT = Regex(
-            "(home|sessions|classes|sections|sections/[^/]+|subjects|class-subjects|settings/attendance|exams/terms|exams/max-marks|exams/marks|" +
+            "(home|sessions|classes|sections|sections/[^/]+|sections/[^/]+/students|settings/school|subjects|class-subjects|settings/attendance|exams/terms|exams/max-marks|exams/marks|" +
                 "results/section/[^/]+|results/student/[^/]+|attendance/status|attendance/daily|attendance/monthly|attendance/student/[^/.]+|diary|students)",
         )
 

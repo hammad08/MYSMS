@@ -42,4 +42,27 @@
     <string name="ui_why_outside_session">Not saved at the school: the date is outside the school year.</string>
     <string name="ui_why_other">Not saved at the school. Enter it again, or ask the admin.</string>
     <string name="ui_saved_copy">No internet. Showing what this phone saved: %1$s.</string>
+    <string name="ui_correct">Correct</string>
+    <string name="ui_student_differs">%1$s: the school has %2$s, you entered %3$s.</string>
+    <string name="ui_student_differs_field">%1$s: someone else changed this too.</string>
+    <string name="ui_field_name">Name</string>
+    <string name="ui_field_admission">Admission number</string>
+    <string name="ui_field_gender">Gender</string>
+    <string name="ui_field_born">Date of birth</string>
+    <string name="ui_field_class">Class</string>
+    <string name="ui_field_roll">Roll number</string>
+    <string name="ui_field_father">Father’s name</string>
+    <string name="ui_field_cnic">Father’s CNIC</string>
+    <string name="ui_field_guardian">Guardian’s name</string>
+    <string name="ui_field_whatsapp">WhatsApp number</string>
+    <string name="ui_field_permission">Permission for messages</string>
+    <string name="ui_field_language">Language of messages</string>
+    <string name="ui_field_fee">Monthly fee</string>
+    <string name="ui_field_discount">Discount</string>
+    <string name="ui_field_address">Address</string>
+    <string name="ui_why_number_taken">Not saved at the school: this admission number belongs to another student.</string>
+    <string name="ui_why_roll_taken">Not saved at the school: this roll number belongs to another student of the class.</string>
+    <string name="ui_why_student_exists">Not saved at the school: this student is already there, with the same name, date of birth and father’s CNIC.</string>
+    <string name="ui_why_said_stop">Not saved at the school: this parent replied STOP. Only they can turn messages on again.</string>
+    <string name="ui_why_card_replaced">Someone else made a new card in the meantime. The card you printed does not work. Print it again.</string>
 </resources>

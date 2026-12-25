@@ -63,6 +63,41 @@ fun HomeworkProblem(title: String, mine: String?, theirs: String?, problem: Stri
     ) else ProblemCard(title, own + "\n" + stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { mayWork(problem) }, onInsist)
 }
 
+/** [differences]: field, what the school has and what was entered here, when somebody else changed the same. [onCorrect] opens the form of a new student. */
+@Composable
+fun StudentProblem(name: String, problem: String?, differences: List<Triple<String, String?, String?>>, onDrop: () -> Unit, onInsist: () -> Unit, onCorrect: (() -> Unit)? = null) {
+    if (problem == "stale") {
+        val lines = differences.map { (field, theirs, mine) ->
+            val label = stringResource(fieldName(field))
+            if (field in SHOWN) stringResource(R.string.ui_student_differs, label, "\u2068${theirs ?: "–"}\u2069", "\u2068${mine ?: "–"}\u2069") else stringResource(R.string.ui_student_differs_field, label)
+        }
+        ProblemCard(name, lines.joinToString("\n"), stringResource(R.string.ui_keep_theirs), onDrop, stringResource(R.string.ui_use_mine), onInsist)
+    } else if (onCorrect != null) ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_correct), onCorrect)
+    else ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { problem == "roll_no_taken" }, onInsist)
+}
+
+/** Those whose value means something to a person as it is. */
+private val SHOWN = setOf("name", "father_name", "guardian_name", "address", "admission_no", "roll_no", "whatsapp_number", "monthly_fee", "fee_discount", "date_of_birth")
+
+@StringRes
+private fun fieldName(field: String): Int = when (field) {
+    "name" -> R.string.ui_field_name
+    "admission_no" -> R.string.ui_field_admission
+    "gender" -> R.string.ui_field_gender
+    "date_of_birth" -> R.string.ui_field_born
+    "section_id" -> R.string.ui_field_class
+    "roll_no" -> R.string.ui_field_roll
+    "father_name" -> R.string.ui_field_father
+    "family_id" -> R.string.ui_field_cnic
+    "guardian_name" -> R.string.ui_field_guardian
+    "whatsapp_number" -> R.string.ui_field_whatsapp
+    "whatsapp_opt_in" -> R.string.ui_field_permission
+    "preferred_language" -> R.string.ui_field_language
+    "monthly_fee" -> R.string.ui_field_fee
+    "fee_discount" -> R.string.ui_field_discount
+    else -> R.string.ui_field_address
+}
+
 private fun mayWork(problem: String?) = problem == "locked" || problem == "above_max" || problem == "max_not_set" || problem == "not_yours"
 
 /** Why the school did not take it, in words for the person who entered it. */
@@ -75,6 +110,11 @@ fun whyNot(problem: String?): Int = when (problem) {
     "not_in_section", "gone", "entry_gone", "unknown_subject", "not_in_class" -> R.string.ui_why_gone
     "changed_meanwhile" -> R.string.ui_why_changed
     "only_line_sent" -> R.string.ui_why_only_line_sent
+    "number_taken" -> R.string.ui_why_number_taken
+    "roll_no_taken" -> R.string.ui_why_roll_taken
+    "student_exists" -> R.string.ui_why_student_exists
+    "said_stop" -> R.string.ui_why_said_stop
+    "card_replaced" -> R.string.ui_why_card_replaced
     "outside_session" -> R.string.ui_why_outside_session
     else -> R.string.ui_why_other
 }

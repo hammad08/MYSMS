@@ -31,7 +31,9 @@ import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.Correction
 import com.school.sms.core.database.DiaryChange
 import com.school.sms.core.database.MarkChange
+import com.school.sms.core.database.StudentStep
 import com.school.sms.core.database.WaitingEntry
+import com.school.sms.core.database.differences
 import com.school.sms.core.database.mine
 import com.school.sms.core.database.needsPerson
 import com.school.sms.core.database.theirHomework
@@ -40,6 +42,7 @@ import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.HomeworkProblem
 import com.school.sms.core.ui.components.MarkProblem
+import com.school.sms.core.ui.components.StudentProblem
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.components.markText
 import com.school.sms.core.ui.components.whyNot
@@ -61,15 +64,16 @@ internal fun why(reason: String) = when (reason) {
     "wrong_school" -> R.string.why_wrong_school
     "old_version" -> R.string.why_old_card
     "bad_signature" -> R.string.why_false_card
-    "not_on_phone" -> R.string.why_not_on_phone
-    "not_in_list" -> R.string.why_not_in_list
     "signed_out" -> R.string.why_signed_out
     else -> R.string.why_other
 }
 
+private fun stepText(kind: String) = when (kind) { StudentStep.ADD -> R.string.wait_student_add; StudentStep.EDIT -> R.string.wait_student_edit; StudentStep.CARD -> R.string.wait_student_card; else -> R.string.wait_student_remove }
+
 class WaitingActions(
     val remove: (Correction) -> Unit = {}, val dropMark: (MarkChange) -> Unit = {}, val insistMark: (MarkChange) -> Unit = {},
     val dropHomework: (DiaryChange) -> Unit = {}, val insistHomework: (DiaryChange) -> Unit = {},
+    val dropStudent: (StudentStep) -> Unit = {}, val insistStudent: (StudentStep) -> Unit = {}, val correctStudent: (String) -> Unit = {},
 )
 
 @Composable
@@ -88,6 +92,9 @@ fun WaitingScreen(
             // What a person has to decide comes first; the rest goes by itself.
             if (state.problemCount > 0) {
                 item { Section(pluralStringResource(R.plurals.wait_problems, state.problemCount, state.problemCount), RegisterColors.Red, RegisterColors.LightRed) }
+                items(state.students.filter { it.needsPerson }, key = { it.changeId }) {
+                    StudentProblem("${it.name}, ${it.room}", it.problem, it.differences, { more.dropStudent(it) }, { more.insistStudent(it) }, if (it.kind == StudentStep.ADD) ({ more.correctStudent(it.studentId) }) else null)
+                }
                 items(state.marks.filter { it.needsPerson }, key = { it.changeId }) {
                     MarkProblem(stringResource(R.string.wait_mark_of, it.studentName, it.subject, it.room, it.termNo), it.value, it.theirs, it.theirName, it.problem, { more.dropMark(it) }, { more.insistMark(it) })
                 }
@@ -99,6 +106,7 @@ fun WaitingScreen(
             }
             if (state.waitingCount > 0) {
                 item { Section(pluralStringResource(R.plurals.wait_count, state.waitingCount, state.waitingCount), RegisterColors.Ink, RegisterColors.Ground) }
+                items(state.students.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, it.name, stringResource(stepText(it.kind), it.room)) }
                 items(state.waiting, key = { it.clientUuid }) { EntryRow(it) }
                 items(state.corrections.filter { it.problem == null }, key = { it.entryId }) { Line(it.rollNo, it.studentName, "${stringResource(look(it.status).label)}, ${day(it.date)}") }
                 items(state.marks.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) {
@@ -132,7 +140,7 @@ private fun day(date: String) = SchoolTime.shortDate(LocalDate.parse(date), Loca
 @Composable
 private fun EntryRow(entry: WaitingEntry, onRemove: (() -> Unit)? = null) {
     val at = SchoolTime.clock(entry.recordedAt, LocalConfiguration.current.locales[0])
-    Line(entry.rollNo, entry.studentName, "${stringResource(look(entry.status).label)}, ${day(entry.date)}, $at", entry.problem?.let { stringResource(why(it)) }, onRemove)
+    Line(entry.rollNo, entry.studentName.ifEmpty { stringResource(R.string.wait_unknown_child) }, "${stringResource(look(entry.status).label)}, ${day(entry.date)}, $at", entry.problem?.let { stringResource(why(it)) }, onRemove)
 }
 
 @Composable
