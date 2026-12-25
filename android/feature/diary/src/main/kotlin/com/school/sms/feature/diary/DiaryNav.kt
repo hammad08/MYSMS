@@ -19,6 +19,6 @@ fun DiaryRoute(route: Route, me: Me, onOpen: (String) -> Unit, onBack: () -> Uni
         onPauseOrDispose { }
     }
     val status: ((String) -> Unit)? = if (me.maySendDiary) ({ onOpen(Route.SendReportsStatus.path(it)) }) else null
-    DiaryScreen(state, DiaryActions(model::choose, model::open, model::write, model::save, model::remove, model::send, status, model::refresh), onBack)
+    DiaryScreen(state, DiaryActions(model::choose, model::open, model::write, model::save, model::remove, model::send, status, model::refresh, model::drop, model::insist), onBack)
     return true
 }

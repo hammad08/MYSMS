@@ -4,22 +4,29 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.school.sms.core.database.ChangeState
+import com.school.sms.core.database.DiaryChange
+import com.school.sms.core.database.DiaryStore
+import com.school.sms.core.database.Homework
+import com.school.sms.core.database.homework
+import com.school.sms.core.database.month
+import com.school.sms.core.database.needsPerson
+import com.school.sms.core.database.subjectsIn
+import com.school.sms.core.database.with
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.PAGE
+import com.school.sms.core.network.SessionState
+import com.school.sms.core.network.SessionStore
 import com.school.sms.core.network.all
 import com.school.sms.core.network.api.AuthApi
 import com.school.sms.core.network.api.ClassSubject
 import com.school.sms.core.network.api.ClassSubjectsApi
 import com.school.sms.core.network.api.ClassesApi
 import com.school.sms.core.network.api.DiaryApi
-import com.school.sms.core.network.api.DiaryCreate
 import com.school.sms.core.network.api.DiaryEntry
 import com.school.sms.core.network.api.DiaryLine
-import com.school.sms.core.network.api.DiaryLineWrite
-import com.school.sms.core.network.api.DiaryPatch
 import com.school.sms.core.network.api.DiarySendRequest
-import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.Section
 import com.school.sms.core.network.api.SectionsApi
 import com.school.sms.core.network.api.SendAccepted
@@ -29,17 +36,21 @@ import com.school.sms.core.network.api.StudentsApi
 import com.school.sms.core.network.apiCall
 import com.school.sms.core.network.currentClasses
 import com.school.sms.core.ui.SchoolTime
+import com.school.sms.core.ui.components.sectionLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.YearMonth
 import javax.inject.Inject
 import com.school.sms.core.ui.R as UiR
 
@@ -59,7 +70,11 @@ data class DiaryState(
     val maySend: Boolean = false,
     /** How many children's parents can get a message. */
     val parents: Int = 0,
+    /** With what was changed on this phone and has not reached the school yet. */
     val entry: DiaryEntry? = null,
+    /** What waits for this day, and what the school did not take. */
+    val waiting: Int = 0,
+    val problems: List<DiaryChange> = emptyList(),
     val ready: Boolean = false,
     val loading: Boolean = true,
     @StringRes val failure: Int? = null,
@@ -86,27 +101,65 @@ internal fun DiaryEntry?.line(subjectId: String) = this?.lines?.find { it.subjec
 @HiltViewModel
 class DiaryViewModel @Inject constructor(
     private val saved: SavedStateHandle, private val diary: DiaryApi, private val auth: AuthApi, private val settings: SettingsApi, private val sessions: SessionsApi, private val classes: ClassesApi,
-    private val sections: SectionsApi, private val classSubjects: ClassSubjectsApi, private val students: StudentsApi,
+    private val sections: SectionsApi, private val classSubjects: ClassSubjectsApi, private val students: StudentsApi, private val store: DiaryStore, private val session: SessionStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DiaryState())
     val state: StateFlow<DiaryState> = _state.asStateFlow()
     private var loading: Job? = null
 
-    /** Asked again each time the screen comes back: an admin may have changed the classes or the permission to send. */
-    private var me: Me? = null
+    private val me get() = (session.state.value as? SessionState.SignedIn)?.me
+
+    /** The school's diary of this day as the phone last read it, and what was changed here since. */
+    private var school: DiaryEntry? = null
+    private var changes = emptyList<DiaryChange>()
+
+    init {
+        viewModelScope.launch {
+            store.changes.collect { all ->
+                // Homework that has arrived is taken off this phone's list when the school's diary has it: read that before it is needed.
+                val gone = changes.filter(::isHere).any { c -> all.none { it.subjectId == c.subjectId && it.sectionId == c.sectionId && it.date == c.date } }
+                if (gone && _state.value.ready) read()
+                changes = all
+                render()
+            }
+        }
+        viewModelScope.launch { session.state.collect { render() } }
+    }
+
+    private fun isHere(c: DiaryChange) = _state.value.let { c.sectionId == it.section?.id && c.date == "${it.date}" }
+
+    private fun render() = _state.update { s ->
+        val section = s.section
+        if (!s.ready || section == null) return@update s
+        val here = changes.filter(::isHere)
+        val who = me
+        val entry = school.with(here, section.id, "${s.date}")
+        s.copy(
+            entry = entry, waiting = here.count { it.state == ChangeState.WAITING }, problems = here.filter { it.needsPerson },
+            mine = if (who == null) emptySet() else who.subjectsIn(section.id), maySend = who?.maySendDiary == true, sent = s.sent.takeIf { _ -> entry?.version == s.entry?.version },
+        )
+    }
+
+    /** Reads the day again; without an answer what is known stays. */
+    private suspend fun read() {
+        val s = _state.value
+        val section = s.section ?: return
+        val r = apiCall { find(section, s.date) }
+        if (r is ApiResult.Success && _state.value.let { it.section?.id == section.id && it.date == s.date }) school = r.value
+    }
 
     /** When the screen comes back. What is shown stays until there is an answer, and what is being written stays anyway. */
     fun refresh() {
         if (_state.value.busy) return
+        // An admin may have changed the classes or the permission to send. Nobody waits for that.
+        viewModelScope.launch { (apiCall { auth.getMe() } as? ApiResult.Success)?.let { session.update(it.value) } }
         load {
             coroutineScope {
-                val who = async { auth.getMe() }
                 val times = async { settings.getAttendanceSettings() }
                 val year = async { sessions.all().find { it.isCurrent } }
                 val rooms = currentClasses(sessions, classes, sections).flatMap { it.second }
                 val session = year.await()?.let { LocalDate.parse(it.startDate)..LocalDate.parse(it.endDate) }
                 val off = daysOff(times.await().weeklyOff)
-                me = who.await()
                 _state.update { s ->
                     val today = SchoolTime.today()
                     val section = rooms.find { it.id == (s.section?.id ?: saved.get<String>("sectionId")) } ?: rooms.singleOrNull()
@@ -131,7 +184,7 @@ class DiaryViewModel @Inject constructor(
         load { day() }
     }
 
-    private fun DiaryState.emptied(section: Section?, date: LocalDate) = copy(section = section, date = date, subjects = emptyList(), entry = null, ready = false, draft = null, message = null, sent = null)
+    private fun DiaryState.emptied(section: Section?, date: LocalDate) = copy(section = section, date = date, subjects = emptyList(), entry = null, waiting = 0, problems = emptyList(), ready = false, draft = null, message = null, sent = null)
 
     private suspend fun day() = coroutineScope {
         val s = _state.value
@@ -139,18 +192,14 @@ class DiaryViewModel @Inject constructor(
         val studies = async { all({ classSubjects.listClassSubjects(it, PAGE, section.classId) }, { it.data }, { it.pagination }) }
         val children = async { all({ students.listStudents(it, PAGE, sectionId = section.id) }, { it.data }, { it.pagination }) }
         val entry = find(section, s.date)
-        val who = me
         val subjects = studies.await()
         val parents = children.await().count { it.reachable }
-        _state.update {
-            it.copy(
-                subjects = subjects, mine = if (who == null) emptySet() else who.subjectsIn(section.id), maySend = who?.maySendDiary == true, parents = parents, entry = entry, ready = true,
-                sent = it.sent.takeIf { _ -> entry?.version == it.entry?.version },
-            )
-        }
+        school = entry
+        _state.update { it.copy(subjects = subjects, parents = parents, ready = true) }
+        render()
     }
 
-    private suspend fun find(section: Section, date: LocalDate) = diary.listDiary(sectionId = section.id, date = "$date").data.firstOrNull()
+    private suspend fun find(section: Section, date: LocalDate) = diary.month(section.id, YearMonth.from(date)).find { it.date == "$date" }
 
     private fun load(work: suspend () -> Unit) {
         loading?.cancel()
@@ -163,102 +212,81 @@ class DiaryViewModel @Inject constructor(
 
     fun write(draft: Draft?) = _state.update { if (it.busy) it else it.copy(draft = draft, message = null, sent = null) }
 
-    /** Saves what is being written. Nothing goes to parents. */
+    /** Keeps what is being written on this phone; the store brings it to the school. Nothing goes to parents. */
     fun save() {
-        val s = _state.value
-        val d = s.draft ?: return
+        val d = _state.value.draft ?: return
         if (d.homework.isBlank() || !d.changed) return
-        change { put(d.subjectId, d.from, d.line()) }
+        keep(d, d.line())
     }
 
     /** Takes the homework that is being edited out of the diary. */
     fun remove() {
-        val d = _state.value.draft ?: return
-        if (d.from != null) change { put(d.subjectId, d.from, null) }
+        val s = _state.value
+        val d = s.draft ?: return
+        if (d.from == null) return
+        if (school?.lastSentVersion != null && s.entry?.lines?.size == 1) return _state.update { it.copy(message = R.string.diary_only_line_sent) }
+        keep(d, null)
     }
 
-    /** Runs [work], which returns why it did not happen or null. The draft is closed only when it is saved. */
-    private fun change(work: suspend () -> Int?) = act {
-        val problem = work()
-        _state.update { if (problem == null) it.copy(draft = null) else it.copy(message = problem) }
+    private fun keep(d: Draft, line: Homework?) {
+        val s = _state.value
+        val section = s.section ?: return
+        act {
+            // What the screen shows now is what the person has seen, also when somebody else changed it while they were writing.
+            store.save(section.id, sectionLabel(section.className, section.name), "${s.date}", d.subjectId, d.subject, line, s.entry.line(d.subjectId)?.homework())
+            changes = store.changes.first()
+            _state.update { it.copy(draft = null) }
+            render()
+        }
     }
+
+    /** The school's homework stays, or the person has read why theirs was not taken. */
+    fun drop(change: DiaryChange) { viewModelScope.launch { store.drop(change) } }
+
+    fun insist(change: DiaryChange) { viewModelScope.launch { store.insist(change) } }
 
     private fun act(work: suspend () -> Unit) {
         val s = _state.value
         if (s.busy || !s.ready) return
         loading?.cancel() // an older answer must not replace the one that comes now
         _state.update { it.copy(busy = true, loading = false, message = null, sent = null) }
-        viewModelScope.launch {
+        viewModelScope.launch(NonCancellable) {
             work()
             _state.update { it.copy(busy = false) }
         }
     }
 
-    /**
-     * Puts [line] in the diary, or takes the subject out when it is null. Several teachers write in one diary: when another subject was
-     * saved in between, this goes on from there. Only when someone changed this same subject since [before], the person has to look first.
-     */
-    private suspend fun put(subjectId: String, before: DiaryLine?, line: DiaryLineWrite?): Int? {
-        var look = line == null // the last subject takes the whole diary with it, so what others added meanwhile is read first
-        repeat(TRIES) {
-            if (look) {
-                val s = _state.value
-                val now = when (val r = apiCall { find(s.section!!, s.date) }) {
-                    is ApiResult.Success -> r.value
-                    is ApiResult.Failure -> return textFor(r.error)
-                }
-                _state.update { it.copy(entry = now) }
-                val theirs = now.line(subjectId)
-                if (theirs?.write() == line) return null // an earlier try arrived, although its answer did not
-                if (theirs != before) return R.string.diary_changed_same
-                if (line == null && now?.lastSentVersion != null && now.lines.size == 1) return R.string.diary_only_line_sent
-            }
-            when (val r = apiCall { request(_state.value, subjectId, line) }) {
-                is ApiResult.Success -> {
-                    _state.update { it.copy(entry = r.value) }
-                    return null
-                }
-                is ApiResult.Failure -> r.error.let { if (it !is ApiFailure.Refused || it.status != 409 && it.status != 404) return whyNotSaved(it) }
-            }
-            look = true
-        }
-        return R.string.diary_changed
-    }
-
-    private suspend fun request(s: DiaryState, subjectId: String, line: DiaryLineWrite?): DiaryEntry? {
-        val e = s.entry ?: return if (line == null) null else diary.createDiary(DiaryCreate(s.section!!.id, "${s.date}", listOf(line)))
-        if (line == null && e.lines.all { it.subjectId == subjectId }) {
-            diary.deleteDiary(e.id)
-            return null
-        }
-        // The server keeps the subjects of other teachers; the rest of what this person may write has to be repeated.
-        val rest = e.lines.filter { it.subjectId != subjectId && s.mayWrite(it.subjectId) }.map { it.write() }
-        return diary.updateDiary(e.id, DiaryPatch(rest + listOfNotNull(line), e.version))
-    }
-
     /** Sends the diary that is on the screen, never a newer one that nobody here has read. */
     fun send() {
-        val shown = _state.value.entry ?: return
+        val seen = _state.value.entry ?: return
         if (_state.value.draft != null) return
         act {
+            // Parents get what the school has, so what waits here goes there first.
+            if (_state.value.waiting > 0) {
+                store.upload()
+                read()
+                changes = store.changes.first()
+                render()
+                val now = _state.value
+                if (now.waiting + now.problems.size > 0) return@act _state.update { it.copy(message = R.string.diary_send_waits) }
+                if (now.entry?.lines != seen.lines) return@act _state.update { it.copy(message = R.string.diary_changed_before_send) }
+            }
+            val shown = school ?: return@act
             when (val r = apiCall { diary.sendDiary(shown.id, DiarySendRequest(version = shown.version)) }) {
-                is ApiResult.Success -> _state.update { it.copy(entry = if (r.value.queued + r.value.duplicates > 0) shown.copy(lastSentVersion = shown.version) else shown, sent = r.value) }
+                is ApiResult.Success -> {
+                    school = if (r.value.queued + r.value.duplicates > 0) shown.copy(lastSentVersion = shown.version) else shown
+                    render()
+                    _state.update { it.copy(sent = r.value) }
+                }
                 is ApiResult.Failure -> {
                     val e = r.error
                     // Changed or deleted by someone else: show what is there now.
-                    val now = if (e is ApiFailure.Refused && (e.status == 409 || e.status == 404)) apiCall { find(_state.value.section!!, _state.value.date) } else null
-                    _state.update { it.copy(entry = if (now is ApiResult.Success) now.value else it.entry, message = whyNotSent(e)) }
+                    if (e is ApiFailure.Refused && (e.status == 409 || e.status == 404)) read()
+                    render()
+                    _state.update { it.copy(message = whyNotSent(e)) }
                 }
             }
         }
-    }
-
-    private fun whyNotSaved(e: ApiFailure) = when {
-        e !is ApiFailure.Refused -> textFor(e)
-        e.status == 403 -> R.string.diary_not_yours
-        e.fields.any { it.code == "outside_session" } -> R.string.diary_outside_session
-        e.fields.any { it.code == "before_date" } -> R.string.diary_deadline_wrong
-        else -> UiR.string.ui_unexpected
     }
 
     private fun whyNotSent(e: ApiFailure) = when {
@@ -270,6 +298,4 @@ class DiaryViewModel @Inject constructor(
     }
 
     private fun textFor(e: ApiFailure) = if (e == ApiFailure.Offline) UiR.string.ui_offline else UiR.string.ui_unexpected
-
-    private companion object { const val TRIES = 3 }
 }

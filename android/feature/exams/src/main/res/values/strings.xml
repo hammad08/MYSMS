@@ -42,29 +42,18 @@
     <string name="marks_absent">Absent</string>
     <string name="marks_admin_sets">The admin has to set the total marks first.</string>
     <string name="marks_all_done">All marks are entered. Touch a name to correct one.</string>
-    <string name="marks_attendance">Mark attendance instead</string>
-    <string name="marks_attendance_detail">Attendance works without internet.</string>
     <string name="marks_delete">Delete last digit</string>
     <string name="marks_done">%1$d of %2$d done</string>
     <string name="marks_fail">%1$s Fail</string>
     <string name="marks_for">Marks for %1$s</string>
     <string name="marks_leave">Leave without these marks</string>
     <string name="marks_locked">These marks are locked. An admin can unlock them under class results.</string>
-    <string name="marks_locked_meanwhile">The marks were locked just now. Not saved: %1$s.</string>
     <string name="marks_lost_title">Leave without saving?</string>
-    <string name="marks_lost">Not saved yet: %1$s. Write it down, or stay and try again.</string>
+    <string name="marks_lost">Not saved: %1$s. It is more than the total marks.</string>
     <string name="marks_most">The most is %1$s</string>
     <string name="marks_save">Save</string>
-    <string name="marks_not_there">Not saved yet: %1$s. Keep the app open, and try again when you are online.</string>
-    <string name="marks_offline">You need internet to enter marks</string>
-    <string name="marks_offline_do">Connect to Wi-Fi or mobile data, then carry on.</string>
     <string name="marks_point">Decimal point</string>
-    <string name="marks_refused">The mark of %1$s was not saved. Enter it again.</string>
     <string name="marks_saved">Saved</string>
-    <string name="marks_saving">Saving…</string>
-    <string name="marks_server">The school’s server does not answer</string>
-    <string name="marks_server_do">Try again in a few minutes.</string>
-    <string name="marks_stale">Someone else changed the mark of %1$s. Their mark is shown now.</string>
     <string name="marks_title">%1$s, out of %2$s</string>
     <string name="max_below">A student already has more marks than the red number. Enter a higher one, or correct that mark first.</string>
     <string name="max_locked">The results of the red term are locked. Unlock them before you change its total marks.</string>
@@ -117,13 +106,10 @@
         <item quantity="one">%1$d mark left before results are ready.</item>
         <item quantity="other">%1$d marks left before results are ready.</item>
     </plurals>
-    <plurals name="marks_kept">
-        <item quantity="one">The other mark you entered is saved.</item>
-        <item quantity="other">The other %1$d marks you entered are saved.</item>
-    </plurals>
     <string name="grade_limits_above">No grade can start above 100.</string>
     <string name="grade_replace_title">Replace your own grade limits?</string>
     <string name="grade_replace_text">Your school’s own limits belong to the pass mark of %1$d%%. With another pass mark the standard limits take their place, and yours are not kept.</string>
     <string name="grade_replace_do">Use the standard limits</string>
     <string name="exams_title_teacher">Marks</string>
+    <plurals name="marks_waiting"><item quantity="one">%1$d kept on this phone</item><item quantity="other">%1$d kept on this phone</item></plurals>
 </resources>

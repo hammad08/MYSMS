@@ -68,7 +68,8 @@ class Keeper @Inject constructor(
         }
         try {
             for ((c, own) in list) {
-                val due = own.filter { !isKept(me, it.id, often) }.ifEmpty { continue }
+                val due = own.filter { !isKept(me, it.id, often) }
+                if (due.isEmpty()) continue
                 ask { all({ classSubjects.listClassSubjects(it, PAGE, c.id) }, { it.data }, { it.pagination }) }
                 for (room in due) {
                     val done = apiCall {

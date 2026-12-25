@@ -43,8 +43,8 @@ class MarksStore @Inject constructor(private val dao: ChangeDao, @Fresh private 
                 null -> shown
                 ChangeState.WAITING -> before.base
                 ChangeState.SENT -> before.value
-                // The person has seen the school's mark next to their own.
-                else -> before.theirs ?: before.base
+                // The screen shows the school's mark again, next to the one that was not taken.
+                else -> shown
             }
             val tried = before?.tried.orEmpty()
             // Back to what the school has, and nothing was sent on the way: there is nothing to tell.

@@ -37,7 +37,7 @@ fun ExamsRoute(route: Route, me: Me, onOpen: (String) -> Unit, onAttendance: () 
                 model.refresh()
                 onPauseOrDispose { model.commit() }
             }
-            MarksScreen(state, MarksActions(model::select, model::digit, model::point, model::delete, model::absent, model::next, model::retry, { model.leave(onBack) }, onAttendance))
+            MarksScreen(state, MarksActions(model::select, model::digit, model::point, model::delete, model::absent, model::next, model::refresh, { model.commit(); onBack() }, model::drop, model::insist))
         }
         Route.ExamsConfig -> {
             val model = hiltViewModel<MaxMarksViewModel>()

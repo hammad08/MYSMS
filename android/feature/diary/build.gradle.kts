@@ -33,6 +33,7 @@ dependencies {
     implementation(libs.hilt.navigation.compose)
     implementation(project(":core:ui"))
     implementation(project(":core:network"))
+    implementation(project(":core:database"))
     implementation(project(":core:common"))
     implementation("androidx.compose.material:material-icons-core")
     implementation(libs.androidx.activity.compose)

@@ -83,8 +83,7 @@ class DiaryStore @Inject constructor(private val dao: ChangeDao, @Fresh private 
                 null -> shown?.text()
                 ChangeState.WAITING -> before.base
                 ChangeState.SENT -> before.line
-                ChangeState.DIFFERS -> before.theirs
-                else -> before.base
+                else -> shown?.text()
             }
             val text = line?.text()
             if (text == base && before?.tried == null) before?.let { dao.removeDiary(it.changeId) }

@@ -1,0 +1,80 @@
+package com.school.sms.core.ui.components
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.school.sms.core.ui.R
+import com.school.sms.core.ui.theme.RegisterColors
+
+/** Something that was entered on this phone and that the school did not take. The person chooses; nothing is thrown away by itself. */
+@Composable
+fun ProblemCard(title: String, text: String, no: String, onNo: () -> Unit, yes: String?, onYes: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(RegisterColors.LightAmber).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp)) {
+        Column {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(no, onNo, Modifier.weight(1f))
+            if (yes != null) SecondaryButton(yes, onYes, Modifier.weight(1f))
+        }
+    }
+    HorizontalDivider(color = RegisterColors.Rule)
+}
+
+/** Digits run from left to right in Urdu too. */
+@Composable
+private fun mark(text: String) = when (text) {
+    "" -> stringResource(R.string.ui_mark_none)
+    "a" -> stringResource(R.string.ui_mark_absent)
+    else -> "\u2066$text\u2069"
+}
+
+/** Marks as the phone keeps them: empty for none, "a" for absent. [theirs] is null when the school only said no, for the reason [problem]. */
+@Composable
+fun MarkProblem(name: String, mine: String, theirs: String?, by: String?, problem: String?, onDrop: () -> Unit, onInsist: () -> Unit) =
+    if (theirs != null) ProblemCard(
+        name,
+        if (by == null) stringResource(R.string.ui_mark_differs, mark(theirs), mark(mine)) else stringResource(R.string.ui_mark_differs_by, mark(theirs), by, mark(mine)),
+        stringResource(R.string.ui_keep, mark(theirs)), onDrop, stringResource(R.string.ui_use, mark(mine)), onInsist,
+    ) else ProblemCard("$name: ${mark(mine)}", stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { mayWork(problem) }, onInsist)
+
+/** [theirs] is null when the school only said no, or, with the reason "stale", when somebody took the homework out. */
+@Composable
+fun HomeworkProblem(title: String, mine: String?, theirs: String?, problem: String?, onDrop: () -> Unit, onInsist: () -> Unit) {
+    val own = mine ?: stringResource(R.string.ui_homework_removed)
+    if (problem == "stale") ProblemCard(
+        title, stringResource(R.string.ui_homework_differs, theirs ?: stringResource(R.string.ui_homework_removed), own),
+        stringResource(R.string.ui_keep_theirs), onDrop, stringResource(R.string.ui_use_mine), onInsist,
+    ) else ProblemCard(title, own + "\n" + stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { mayWork(problem) }, onInsist)
+}
+
+private fun mayWork(problem: String?) = problem == "locked" || problem == "above_max" || problem == "max_not_set" || problem == "not_yours"
+
+/** Why the school did not take it, in words for the person who entered it. */
+@StringRes
+fun whyNot(problem: String?): Int = when (problem) {
+    "locked" -> R.string.ui_why_locked
+    "above_max" -> R.string.ui_why_above_max
+    "max_not_set" -> R.string.ui_why_max_not_set
+    "not_yours", "not_allowed" -> R.string.ui_why_not_yours
+    "not_in_section", "gone", "entry_gone", "unknown_subject", "not_in_class" -> R.string.ui_why_gone
+    "changed_meanwhile" -> R.string.ui_why_changed
+    "only_line_sent" -> R.string.ui_why_only_line_sent
+    "outside_session" -> R.string.ui_why_outside_session
+    else -> R.string.ui_why_other
+}

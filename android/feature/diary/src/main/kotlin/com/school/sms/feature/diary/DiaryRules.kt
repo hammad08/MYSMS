@@ -1,8 +1,7 @@
 package com.school.sms.feature.diary
 
-import com.school.sms.core.network.Clearable
+import com.school.sms.core.database.Homework
 import com.school.sms.core.network.api.DiaryLine
-import com.school.sms.core.network.api.DiaryLineWrite
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.StudentSummary
@@ -13,18 +12,10 @@ import java.time.LocalDate
 data class Draft(val subjectId: String, val subject: String, val homework: String = "", val note: String = "", val deadline: LocalDate? = null, val from: DiaryLine? = null) {
     val changed get() = homework.trim() != from?.homework.orEmpty() || note.trim() != from?.notes.orEmpty() || deadline?.toString() != from?.deadline
 
-    fun line() = DiaryLineWrite(subjectId, homework.trim(), note.trim().ifEmpty { null }?.let(::Clearable), deadline?.let { Clearable("$it") })
+    fun line() = Homework(homework.trim(), note.trim().ifEmpty { null }, deadline?.toString())
 }
 
 internal fun DiaryLine.draft() = Draft(subjectId, subjectName.orEmpty(), homework, notes.orEmpty(), deadline?.let(LocalDate::parse), this)
-internal fun DiaryLine.write() = DiaryLineWrite(subjectId, homework, notes?.let(::Clearable), deadline?.let(::Clearable))
-
-/** The subjects this person may write in a section; null means all of them. */
-internal fun Me.subjectsIn(sectionId: String): Set<String>? {
-    if (role == Role.ADMIN) return null
-    val mine = assignments.filter { it.sectionId == sectionId }.map { it.subjectId }
-    return if (null in mine) null else mine.filterNotNull().toSet()
-}
 
 /** An admin always may; a teacher when an admin allowed it, and then only to their own classes. */
 internal val Me.maySendDiary get() = role == Role.ADMIN || "diary.send_scoped" in permissions

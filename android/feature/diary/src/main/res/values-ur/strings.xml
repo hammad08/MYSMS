@@ -24,12 +24,7 @@
     <string name="diary_unsaved_text">%1$s کے لیے جو لکھا ہے وہ ختم ہو جائے گا۔</string>
     <string name="diary_theirs">کسی اور نے ابھی یہ محفوظ کیا ہے۔ آپ محفوظ کریں گے تو اس کی جگہ آپ کا لکھا آ جائے گا:</string>
     <string name="diary_gone">کسی اور نے ابھی یہ ہوم ورک ہٹا دیا ہے۔ آپ محفوظ کریں گے تو یہ واپس آ جائے گا۔</string>
-    <string name="diary_changed_same">کسی اور نے ابھی یہ ہوم ورک بدلا ہے۔ اسے دیکھ لیں، پھر دوبارہ محفوظ کریں۔</string>
-    <string name="diary_changed">کوئی اور ابھی یہ ڈائری بدل رہا ہے۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
     <string name="diary_only_line_sent">یہ ڈائری والدین کے پاس پہنچ چکی ہے، اس لیے اس میں ایک ہوم ورک رہنا ضروری ہے۔ ہٹانے کے بجائے اسے بدل دیں۔</string>
-    <string name="diary_not_yours">آپ اس کلاس کے لیے یہ مضمون نہیں لکھ سکتے۔ ایڈمن سے پوچھیں۔</string>
-    <string name="diary_outside_session">یہ دن تعلیمی سال سے باہر ہے۔</string>
-    <string name="diary_deadline_wrong">جمع کروانے کی تاریخ ڈائری کے دن سے پہلے نہیں ہو سکتی۔</string>
     <string name="diary_send">%1$s کو ڈائری بھیجیں</string>
     <string name="diary_send_change">%1$s کو بدلی ہوئی ڈائری بھیجیں</string>
     <string name="diary_send_yes">جی ہاں، %1$s کو بھیجیں</string>
@@ -63,4 +58,6 @@
         <item quantity="one">%1$d والدین کو پیغام نہیں بھیجا جا سکتا۔</item>
         <item quantity="other">%1$d والدین کو پیغام نہیں بھیجا جا سکتا۔</item>
     </plurals>
+    <string name="diary_waiting">اس فون میں محفوظ ہے۔ انٹرنیٹ آنے پر اسکول تک پہنچ جائے گا۔</string>
+    <string name="diary_send_waits">نیا ہوم ورک ابھی اسکول تک نہیں پہنچا، اس لیے کچھ نہیں بھیجا گیا۔ انٹرنیٹ آنے پر دوبارہ کوشش کریں۔</string>
 </resources>

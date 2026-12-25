@@ -116,7 +116,7 @@ class ExamsViewModel @Inject constructor(private val exams: ExamsApi, private va
     }
 }
 
-private fun textOf(e: ApiFailure) = if (e == ApiFailure.Offline) UiR.string.ui_offline else UiR.string.ui_unexpected
+internal fun textOf(e: ApiFailure) = if (e == ApiFailure.Offline) UiR.string.ui_offline else UiR.string.ui_unexpected
 
 // -------------------------------------------------------------------- maximum marks
 

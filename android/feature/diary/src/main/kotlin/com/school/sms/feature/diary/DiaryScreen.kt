@@ -53,6 +53,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
+import com.school.sms.core.database.DiaryChange
+import com.school.sms.core.database.mine
+import com.school.sms.core.database.theirHomework
 import com.school.sms.core.network.api.DiaryLine
 import com.school.sms.core.network.api.Section
 import com.school.sms.core.network.api.SendAccepted
@@ -62,6 +65,7 @@ import com.school.sms.core.ui.components.ChoiceButton
 import com.school.sms.core.ui.components.ChoiceGrid
 import com.school.sms.core.ui.components.ErrorState
 import com.school.sms.core.ui.components.HeaderChoice
+import com.school.sms.core.ui.components.HomeworkProblem
 import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PageBody
 import com.school.sms.core.ui.components.PanelTitle
@@ -86,7 +90,7 @@ import com.school.sms.core.ui.R as UiR
 class DiaryActions(
     val choose: (Boolean) -> Unit, val open: (Section, LocalDate) -> Unit, val write: (Draft?) -> Unit, val save: () -> Unit, val remove: () -> Unit, val send: () -> Unit,
     /** Shows who got the messages of a batch; null for a teacher, whom the server does not tell. */
-    val status: ((batch: String) -> Unit)?, val retry: () -> Unit,
+    val status: ((batch: String) -> Unit)?, val retry: () -> Unit, val drop: (DiaryChange) -> Unit = {}, val insist: (DiaryChange) -> Unit = {},
 )
 
 private val Section.label get() = sectionLabel(className, name)
@@ -125,6 +129,7 @@ fun DiaryScreen(state: DiaryState, act: DiaryActions, onBack: () -> Unit) {
                     val foot: @Composable () -> Unit = { if (state.draft == null && state.entry != null) Send(state, act) }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         if (low) days()
+                        state.problems.forEach { HomeworkProblem(it.subject, it.mine?.homework, it.theirHomework?.homework, it.problem, { act.drop(it) }, { act.insist(it) }) }
                         Lines(state, act, ::leave)
                         if (low) foot()
                     }
@@ -265,6 +270,7 @@ private fun Send(state: DiaryState, act: DiaryActions) {
     HorizontalDivider(color = RegisterColors.Rule)
     Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
         Problem(state.message)
+        if (state.waiting > 0) Note(stringResource(R.string.diary_waiting), RegisterColors.Amber)
         state.sent?.let { Result(it) }
         val batch = state.sent?.takeIf { it.queued + it.skipped > 0 }?.batchId
         if (batch != null && act.status != null) SecondaryButton(stringResource(R.string.diary_who_got_it), { act.status.invoke(batch) }, Modifier.fillMaxWidth())

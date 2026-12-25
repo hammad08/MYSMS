@@ -44,7 +44,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
@@ -66,14 +65,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.school.sms.core.database.MarkChange
 import com.school.sms.core.ui.components.ErrorState
 import com.school.sms.core.ui.components.LoadingState
+import com.school.sms.core.ui.components.MarkProblem
 import com.school.sms.core.ui.components.PageBody
-import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SchoolTopAppBar
-import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.marginLine
-import com.school.sms.core.ui.hasNetwork
 import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.page.ConfirmPanel
 import com.school.sms.core.ui.page.Hint
@@ -81,19 +79,17 @@ import com.school.sms.core.ui.theme.HankenGrotesk
 import com.school.sms.core.ui.theme.RegisterColors
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
-import com.school.sms.core.ui.R as UiR
 
 class MarksActions(
     val select: (Int) -> Unit, val digit: (Int) -> Unit, val point: () -> Unit, val delete: () -> Unit, val absent: () -> Unit, val next: () -> Unit,
-    val retry: () -> Unit, val leave: () -> Unit, val attendance: () -> Unit,
+    val retry: () -> Unit, val leave: () -> Unit, val drop: (MarkChange) -> Unit, val insist: (MarkChange) -> Unit,
 )
 
 @Composable
 fun MarksScreen(state: MarksState, act: MarksActions) {
     /** Where to go although marks would be lost. */
     var asking by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val lost = state.unsaved
-    fun leaving(to: () -> Unit) = if ((state.cutOff || state.tooMuch) && lost.isNotEmpty()) asking = to else to()
+    fun leaving(to: () -> Unit) = if (state.tooMuch) asking = to else to()
     BackHandler { leaving(act.leave) }
     val screen = LocalConfiguration.current
     val sideways = screen.run { screenWidthDp > screenHeightDp }
@@ -104,14 +100,13 @@ fun MarksScreen(state: MarksState, act: MarksActions) {
         )
         PageBody {
             when {
-                state.cutOff -> CutOff(state, act.retry) { leaving(act.attendance) }
                 state.lines == null && state.failure != null -> ErrorState(messageText(state.failure), onRetry = act.retry)
                 state.lines == null -> LoadingState()
                 state.lines.isEmpty() -> Hint(stringResource(R.string.exams_no_students), Modifier.padding(16.dp))
                 sideways -> Row(Modifier.weight(1f)) {
                     Column(Modifier.weight(1f)) {
                         StatusLine(state)
-                        Lines(state, state.lines, act.select, Modifier.weight(1f))
+                        Lines(state, state.lines, act, Modifier.weight(1f))
                     }
                     // The keys share the height there is, however little: every one of them has to be in reach.
                     if (state.current != null) BoxWithConstraints(Modifier.width((screen.screenWidthDp * 0.44f).coerceAtMost(360f).dp).fillMaxHeight().background(PadGround), Alignment.BottomCenter) {
@@ -120,36 +115,18 @@ fun MarksScreen(state: MarksState, act: MarksActions) {
                 }
                 else -> {
                     StatusLine(state)
-                    Lines(state, state.lines, act.select, Modifier.weight(1f))
+                    Lines(state, state.lines, act, Modifier.weight(1f))
                     if (state.current != null) Box(Modifier.background(PadGround).navigationBarsPadding()) { Keys(act, if (screen.screenHeightDp < 700) 46.dp else 52.dp, Modifier.height(IntrinsicSize.Min)) }
                 }
             }
         }
     }
     asking?.let { go ->
-        ConfirmPanel(stringResource(R.string.marks_lost_title), stringResource(R.string.marks_lost, names(lost)), stringResource(R.string.marks_leave), false, null, { asking = null; go() }) { asking = null }
+        ConfirmPanel(stringResource(R.string.marks_lost_title), stringResource(R.string.marks_lost, state.lines!![state.current!!].name + " " + ltr(state.typed.orEmpty())), stringResource(R.string.marks_leave), false, null, { asking = null; go() }) { asking = null }
     }
 }
 
 private val PadGround = Color(0xFFDFE5F2)
-
-/** "Ali Raza 42, Sana Javed" */
-@Composable
-private fun names(lines: List<MarkLine>): String {
-    val absent = stringResource(R.string.marks_absent)
-    return lines.joinToString(stringResource(R.string.exams_separator)) { l -> l.name + (l.mark?.let { " " + if (it.absent) absent else ltr(it.value!!) } ?: "") }
-}
-
-/** The marks themselves only where the person has to write them down. */
-@Composable
-private fun words(note: Note): String = stringResource(
-    note.text,
-    when {
-        note.lines.isEmpty() -> note.about
-        note.text == R.string.marks_locked_meanwhile -> names(note.lines)
-        else -> note.lines.joinToString(stringResource(R.string.exams_separator)) { it.name }
-    },
-)
 
 @Composable
 private fun StatusLine(state: MarksState) {
@@ -157,14 +134,13 @@ private fun StatusLine(state: MarksState) {
         Text(stringResource(R.string.marks_done, state.done, state.lines!!.size), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
         val text = when {
             state.note != null -> stringResource(state.note.text, ltr(state.note.about))
-            state.saving -> stringResource(R.string.marks_saving)
+            state.waiting > 0 -> pluralStringResource(R.plurals.marks_waiting, state.waiting, state.waiting)
             state.done > 0 && state.typed == null && !state.locked -> stringResource(R.string.marks_saved)
             else -> ""
         }
         Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = if (state.note != null) RegisterColors.Red else RegisterColors.Quiet, style = MaterialTheme.typography.titleSmall)
     }
     HorizontalDivider(color = RegisterColors.Rule)
-    if (state.refused != null) Band(words(state.refused), RegisterColors.LightRed, RegisterColors.Red, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     when {
         state.locked -> Band(stringResource(R.string.marks_locked))
         state.max == null -> Band(stringResource(R.string.marks_admin_sets), RegisterColors.LightAmber, RegisterColors.Amber)
@@ -173,7 +149,7 @@ private fun StatusLine(state: MarksState) {
 }
 
 @Composable
-private fun Lines(state: MarksState, lines: List<MarkLine>, onSelect: (Int) -> Unit, modifier: Modifier) {
+private fun Lines(state: MarksState, lines: List<MarkLine>, act: MarksActions, modifier: Modifier) {
     val list = rememberLazyListState()
     LaunchedEffect(state.current) {
         val at = state.current ?: return@LaunchedEffect
@@ -188,8 +164,12 @@ private fun Lines(state: MarksState, lines: List<MarkLine>, onSelect: (Int) -> U
             if (whole.isEmpty() || to != list.firstVisibleItemIndex) list.animateScrollToItem(to)
         }
     }
+    // Above the list and not in it, so that the list stands still while somebody types.
+    if (state.problems.isNotEmpty()) Column(Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+        state.problems.forEach { MarkProblem(it.studentName, it.value, it.theirs, it.theirName, it.problem, { act.drop(it) }, { act.insist(it) }) }
+    }
     LazyColumn(modifier.marginLine(47.dp), list) {
-        itemsIndexed(lines, key = { _, l -> l.id }) { i, l -> Line(state, l, i == state.current, if (state.open) ({ onSelect(i) }) else null) }
+        itemsIndexed(lines, key = { _, l -> l.id }) { i, l -> Line(state, l, i == state.current, if (state.open) ({ act.select(i) }) else null) }
         if (state.current == null) item { Box(Modifier.navigationBarsPadding()) }
     }
 }
@@ -283,21 +263,3 @@ private fun Word(text: String) = Text(text, Modifier.wrapContentHeight(unbounded
 @Composable
 private fun Key(modifier: Modifier, onClick: () -> Unit, ground: Color = Color.White, color: Color = RegisterColors.Ink, content: @Composable () -> Unit) =
     Surface(onClick, modifier, shape = MaterialTheme.shapes.small, color = ground, contentColor = color) { Box(Modifier.padding(horizontal = 4.dp), Alignment.Center) { content() } }
-
-@Composable
-private fun CutOff(state: MarksState, onRetry: () -> Unit, onAttendance: () -> Unit) {
-    val server = hasNetwork(LocalContext.current)
-    val lost = state.unsaved
-    val kept = state.lines.orEmpty().count { l -> l.mark != null && lost.none { it.id == l.id } && state.refused?.lines.orEmpty().none { it.id == l.id } }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp).navigationBarsPadding(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically)) {
-        Icon(painterResource(UiR.drawable.ic_upload), contentDescription = null, Modifier.size(56.dp), tint = RegisterColors.Amber)
-        Text(stringResource(if (server) R.string.marks_server else R.string.marks_offline), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineLarge)
-        if (state.refused != null) Text(words(state.refused.copy(text = if (state.refused.text == R.string.marks_stale) R.string.marks_refused else state.refused.text)), color = RegisterColors.Red, style = MaterialTheme.typography.bodyLarge)
-        if (lost.isNotEmpty()) Text(stringResource(R.string.marks_not_there, names(lost)), color = RegisterColors.Red, style = MaterialTheme.typography.bodyLarge)
-        if (kept > 0) Text(pluralStringResource(R.plurals.marks_kept, kept, kept), style = MaterialTheme.typography.bodyLarge)
-        Text(stringResource(if (server) R.string.marks_server_do else R.string.marks_offline_do), style = MaterialTheme.typography.bodyLarge)
-        PrimaryButton(stringResource(UiR.string.ui_try_again), onRetry, Modifier.fillMaxWidth(), loading = state.trying)
-        SecondaryButton(stringResource(R.string.marks_attendance), onAttendance, Modifier.fillMaxWidth())
-        Hint(stringResource(R.string.marks_attendance_detail))
-    }
-}

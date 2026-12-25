@@ -21,4 +21,25 @@
     <string name="tab_marks">Marks</string>
     <string name="tab_diary">Diary</string>
     <string name="tab_messages">Messages</string>
+    <string name="ui_mark_none">no mark</string>
+    <string name="ui_mark_absent">Absent</string>
+    <string name="ui_mark_differs">The school has: %1$s. You entered: %2$s.</string>
+    <string name="ui_mark_differs_by">The school has: %1$s, from %2$s. You entered: %3$s.</string>
+    <string name="ui_keep">Keep %1$s</string>
+    <string name="ui_use">Use %1$s</string>
+    <string name="ui_remove">Remove</string>
+    <string name="ui_homework_removed">(taken out)</string>
+    <string name="ui_homework_differs">Someone else changed this homework.\nTheirs: %1$s\nYours: %2$s</string>
+    <string name="ui_keep_theirs">Keep theirs</string>
+    <string name="ui_use_mine">Use mine</string>
+    <string name="ui_why_locked">Not saved at the school: these results are locked. After an admin unlocks them you can try again.</string>
+    <string name="ui_why_above_max">Not saved at the school: it is more than the total marks.</string>
+    <string name="ui_why_max_not_set">Not saved at the school: the admin has not set the total marks.</string>
+    <string name="ui_why_not_yours">Not saved at the school: you may not change this any more. Ask the admin.</string>
+    <string name="ui_why_gone">Not saved at the school: the student or subject is no longer in this class.</string>
+    <string name="ui_why_changed">Not saved at the school: someone else changed this entry in the meantime.</string>
+    <string name="ui_why_only_line_sent">Not taken out: parents have this diary, and it needs at least one subject.</string>
+    <string name="ui_why_outside_session">Not saved at the school: the date is outside the school year.</string>
+    <string name="ui_why_other">Not saved at the school. Enter it again, or ask the admin.</string>
+    <string name="ui_saved_copy">No internet. Showing what this phone saved: %1$s.</string>
 </resources>
