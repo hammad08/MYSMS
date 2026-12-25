@@ -91,6 +91,15 @@ describe('settings (PGlite)', () => {
     const a = (await env.t.db.admin.query<any>(`SELECT before, after FROM audit_logs WHERE school_id = $1 AND action = 'settings.pass_mark_preset'`, [env.A.schoolId])).rows;
     expect(a).toEqual([{ before: { pass_mark_preset: 33 }, after: { pass_mark_preset: 40 } }]);
   });
+
+  it('changed by somebody else meanwhile: the person is asked first', async () => {
+    const now = (await as('admin', env.A, 'get', '/attendance')).body;
+    const put = (late_cutoff: string, base: object) => as('admin', env.A, 'put', '/attendance', { ...now, late_cutoff, base });
+    expect((await put('07:45', now)).body).toEqual({ ...now, late_cutoff: '07:45' });
+    expect((await put('09:15', now)).body.error.details).toEqual([expect.objectContaining({ field: 'late_cutoff', code: 'changed' })]);
+    expect((await put('07:45', now)).status).toBe(200); // sent twice
+    await as('admin', env.A, 'put', '/attendance', now);
+  });
 });
 
 describe('school row protection (database)', () => {

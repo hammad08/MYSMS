@@ -5,6 +5,8 @@ import { maskPhone } from '../common/http/mask';
 import type { Tx } from '../tenancy/prisma-client';
 
 export interface NewAccount {
+  /** Omitted = the identity provider chooses one. */
+  id?: string;
   schoolId: string;
   role: 'admin' | 'teacher' | 'gate';
   name: string;
@@ -39,7 +41,7 @@ export class StaffAccountService {
     let userId: string;
     try {
       ({ id: userId } = await this.admin.createUser({
-        email: a.email, password: a.temporaryPassword,
+        id: a.id, email: a.email, password: a.temporaryPassword,
         appMetadata: { role: a.role, school_id: a.schoolId }, userMetadata: { name: a.name },
       }));
     } catch (e) { throw this.mapError(e); }

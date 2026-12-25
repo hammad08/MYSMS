@@ -111,7 +111,7 @@ class DiaryStore @Inject constructor(private val dao: ChangeDao, @Fresh private 
     suspend fun upload(): UploadOutcome = uploading.withLock {
         while (true) {
             val me = (session.state.value as? SessionState.SignedIn)?.me ?: return UploadOutcome.SIGNED_OUT
-            val row = writing.withLock { dao.diary(me.id, ChangeState.WAITING).firstOrNull() } ?: break
+            val row = writing.withLock { dao.diaryToSend(me.id).firstOrNull() } ?: break
             val failure = send(me, row) ?: continue
             if (failure.isSignedOut) return UploadOutcome.SIGNED_OUT
             return UploadOutcome.OFFLINE

@@ -64,7 +64,7 @@ abstract class PageViewModel<T : Any> : ViewModel() {
         viewModelScope.launch {
             val failure = (apiCall { call() } as? ApiResult.Failure)?.error
             load() // also after a failure: a part may have been saved
-            _state.update { it.copy(busy = false, message = failure?.let { f -> if (f is ApiFailure.Refused) refused(f) else textFor(f) }) }
+            _state.update { it.copy(busy = false, message = failure?.let { f -> if (f is ApiFailure.Refused) (if (f.fields.any { it.code == "changed" }) R.string.ui_changed_now else refused(f)) else textFor(f) }) }
             if (failure == null) then()
         }
     }

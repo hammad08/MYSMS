@@ -2,12 +2,15 @@ package com.school.sms.core.database
 
 import android.content.Context
 import com.school.sms.core.network.AnswerStore
+import com.school.sms.core.network.Fresh
 import com.school.sms.core.network.SavedAnswer
+import com.school.sms.core.network.api
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import retrofit2.Retrofit
 import java.time.Instant
 import java.util.UUID
 import javax.inject.Singleton
@@ -29,6 +32,12 @@ internal object DatabaseModule {
     fun studentDao(db: SchoolDatabase): StudentDao = db.students()
 
     @Provides
+    fun setupDao(db: SchoolDatabase): SetupDao = db.setup()
+
+    @Provides @Fresh
+    fun setupApi(@Fresh retrofit: Retrofit): SetupApi = retrofit.api()
+
+    @Provides
     fun newcomers(store: StudentsStore): Newcomers = store
 
     @Provides
@@ -36,7 +45,9 @@ internal object DatabaseModule {
 
     @Provides
     @Singleton
-    fun answerStore(dao: AnswerDao): AnswerStore = object : AnswerStore {
+    fun answerStore(dao: AnswerDao, setup: SetupDao): AnswerStore = object : AnswerStore {
+        private val shown = SetupAnswers(setup, dao)
+        override fun shown(user: String, question: String, answer: SavedAnswer?) = shown.show(user, question, answer)
         override fun read(user: String, question: String) = dao.read(user, question)?.let { SavedAnswer(it.body, it.tag, Instant.ofEpochMilli(it.at)) }
         override fun write(user: String, question: String, answer: SavedAnswer) = dao.write(AnswerRow(user, question, answer.body, answer.tag, answer.at.toEpochMilli()))
         override fun delete(user: String, question: String) = dao.delete(user, question)

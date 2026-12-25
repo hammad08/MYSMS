@@ -76,6 +76,37 @@ fun StudentProblem(name: String, problem: String?, differences: List<Triple<Stri
     else ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { problem == "roll_no_taken" }, onInsist)
 }
 
+/** A change in the setup of the school that was not taken. [differences] as for a student. */
+@Composable
+fun SetupProblem(name: String, problem: String?, differences: List<Triple<String, String?, String?>>, onDrop: () -> Unit, onInsist: () -> Unit) {
+    if (problem == "stale") {
+        val lines = differences.map { (field, theirs, mine) ->
+            val number = field.removePrefix("max:").takeIf { it != field }
+            val label = if (number != null) stringResource(R.string.ui_field_max, number.substringBeforeLast(':'), number.substringAfterLast(':')) else stringResource(setupField(field))
+            if (theirs != null && (number != null || field in PLAIN)) stringResource(R.string.ui_student_differs, label, "\u2068$theirs\u2069", "\u2068${mine ?: "–"}\u2069") else stringResource(R.string.ui_student_differs_field, label)
+        }
+        ProblemCard(name, lines.joinToString("\n").ifEmpty { stringResource(R.string.ui_why_changed) }, stringResource(R.string.ui_keep_theirs), onDrop, stringResource(R.string.ui_use_mine), onInsist)
+    } else ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { problem == "locked" || problem == "max_below" || problem == "in_use" }, onInsist)
+}
+
+private val PLAIN = setOf("name", "start_date", "end_date", "late_cutoff", "pass_mark", "prefix", "digits")
+
+@StringRes
+private fun setupField(field: String): Int = when (field) {
+    "name" -> R.string.ui_field_name
+    "start_date" -> R.string.ui_field_starts
+    "end_date" -> R.string.ui_field_ends
+    "default_language" -> R.string.ui_field_language
+    "late_cutoff" -> R.string.ui_field_late
+    "weekly_off" -> R.string.ui_field_days_off
+    "pass_mark" -> R.string.ui_field_pass
+    "bands" -> R.string.ui_field_grades
+    "prefix", "include_year", "digits" -> R.string.ui_field_numbers
+    "is_active" -> R.string.ui_field_sign_in
+    "is_current" -> R.string.ui_field_current
+    else -> R.string.ui_field_sending
+}
+
 /** Those whose value means something to a person as it is. */
 private val SHOWN = setOf("name", "father_name", "guardian_name", "address", "admission_no", "roll_no", "whatsapp_number", "monthly_fee", "fee_discount", "date_of_birth")
 
@@ -115,6 +146,11 @@ fun whyNot(problem: String?): Int = when (problem) {
     "student_exists" -> R.string.ui_why_student_exists
     "said_stop" -> R.string.ui_why_said_stop
     "card_replaced" -> R.string.ui_why_card_replaced
+    "name_taken" -> R.string.ui_why_name_taken
+    "email_taken" -> R.string.ui_why_email_taken
+    "weak_password" -> R.string.ui_why_weak_password
+    "in_use" -> R.string.ui_why_in_use
+    "max_below" -> R.string.ui_why_max_below
     "outside_session" -> R.string.ui_why_outside_session
     else -> R.string.ui_why_other
 }

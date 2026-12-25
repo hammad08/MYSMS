@@ -89,6 +89,8 @@ export class ExamsService {
         const next = new D(it.max_marks);
         const cur = await db.subjectTermMax.findFirst({ where: { classSubjectId: it.class_subject_id, termNo: it.term_no, deletedAt: null } });
         if (cur && new D(String(cur.maxMarks)).eq(next)) continue; // idempotent
+        const saw = it.base === undefined ? undefined : it.base === null ? null : new D(it.base).toFixed(2);
+        if (saw !== undefined && saw !== (cur ? new D(String(cur.maxMarks)).toFixed(2) : null)) throw ApiError.conflict('Somebody else changed the same maximum', at('changed', 'Changed meanwhile'));
         const lockedBy = await db.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM result_publications p JOIN sections s ON s.school_id = p.school_id AND s.id = p.section_id
            WHERE s.class_id = ${cs.classId}::uuid AND p.term_no = ${it.term_no}::smallint AND p.status = 'published'`;

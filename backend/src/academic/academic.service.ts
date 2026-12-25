@@ -1,3 +1,4 @@
+import { assertUnchanged, lockId, removedSince } from '../common/http/changes';
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/errors/api-error';
@@ -48,11 +49,13 @@ export class AcademicService {
 
   createSession(dto: D.SessionWriteDto) {
     return this.tx.run(async (db) => {
+      const sent = await this.sent(db, dto.id, (id) => db.academicYear.findFirst({ where: { id } }));
+      if (sent) return sessionDto(sent);
       this.checkDates(dto.start_date, dto.end_date);
       const hasCurrent = (await db.academicYear.count({ where: { isCurrent: true, ...alive } })) > 0;
       const makeCurrent = dto.is_current === true || (dto.is_current === undefined && !hasCurrent);
       if (makeCurrent) await db.academicYear.updateMany({ where: { isCurrent: true, ...alive }, data: { isCurrent: false } });
-      const row = await db.academicYear.create({ data: { schoolId: this.schoolId, name: dto.name, startDate: toDate(dto.start_date), endDate: toDate(dto.end_date), isCurrent: makeCurrent } });
+      const row = await db.academicYear.create({ data: { ...(dto.id ? { id: dto.id } : {}), schoolId: this.schoolId, name: dto.name, startDate: toDate(dto.start_date), endDate: toDate(dto.end_date), isCurrent: makeCurrent } });
       await this.audit.log('session.create', 'session', row.id, { after: sessionDto(row) });
       return sessionDto(row);
     });
@@ -61,6 +64,7 @@ export class AcademicService {
   updateSession(id: string, dto: D.SessionPatchDto) {
     return this.tx.run(async (db) => {
       const cur = await this.must(await db.academicYear.findFirst({ where: { id, ...alive } }), 'Session');
+      assertUnchanged(dto.base, sessionDto(cur), dto);
       this.checkDates(dto.start_date ?? day(cur.startDate), dto.end_date ?? day(cur.endDate));
       if (dto.is_current === false && cur.isCurrent) throw ApiError.conflict('Make another session current instead; one session must stay current');
       if (dto.is_current === true && !cur.isCurrent) await db.academicYear.updateMany({ where: { isCurrent: true, ...alive }, data: { isCurrent: false } });
@@ -107,8 +111,10 @@ export class AcademicService {
 
   createClass(dto: D.ClassWriteDto) {
     return this.tx.run(async (db) => {
+      const sent = await this.sent(db, dto.id, (id) => db.class.findFirst({ where: { id } }));
+      if (sent) return classDto(sent);
       await this.must(await db.academicYear.findFirst({ where: { id: dto.session_id, ...alive } }), 'Session', 'session_id');
-      const row = await db.class.create({ data: { schoolId: this.schoolId, academicYearId: dto.session_id, name: dto.name, displayOrder: dto.display_order ?? 0 } });
+      const row = await db.class.create({ data: { ...(dto.id ? { id: dto.id } : {}), schoolId: this.schoolId, academicYearId: dto.session_id, name: dto.name, displayOrder: dto.display_order ?? 0 } });
       await this.audit.log('class.create', 'class', row.id, { after: classDto(row) });
       return classDto(row);
     });
@@ -117,6 +123,7 @@ export class AcademicService {
   updateClass(id: string, dto: D.ClassPatchDto) {
     return this.tx.run(async (db) => {
       const cur = await this.must(await db.class.findFirst({ where: { id, ...alive } }), 'Class');
+      assertUnchanged(dto.base, classDto(cur), dto);
       const row = await db.class.update({ where: { id }, data: { ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.display_order !== undefined ? { displayOrder: dto.display_order } : {}) } });
       await this.audit.log('class.update', 'class', id, { before: classDto(cur), after: classDto(row) });
       return classDto(row);
@@ -154,8 +161,10 @@ export class AcademicService {
 
   createSection(dto: D.SectionWriteDto) {
     return this.tx.run(async (db) => {
+      const sent = await this.sent(db, dto.id, (id) => db.section.findFirst({ where: { id }, include: { class: true } }));
+      if (sent) return sectionDto(sent);
       await this.must(await db.class.findFirst({ where: { id: dto.class_id, ...alive } }), 'Class', 'class_id');
-      const row = await db.section.create({ data: { schoolId: this.schoolId, classId: dto.class_id, name: dto.name }, include: { class: true } });
+      const row = await db.section.create({ data: { ...(dto.id ? { id: dto.id } : {}), schoolId: this.schoolId, classId: dto.class_id, name: dto.name }, include: { class: true } });
       await this.audit.log('section.create', 'section', row.id, { after: sectionDto(row) });
       return sectionDto(row);
     });
@@ -164,6 +173,7 @@ export class AcademicService {
   updateSection(id: string, dto: D.SectionPatchDto) {
     return this.tx.run(async (db) => {
       const cur = await this.must(await db.section.findFirst({ where: { id, ...alive }, include: { class: true } }), 'Section');
+      assertUnchanged(dto.base, sectionDto(cur), dto);
       const row = await db.section.update({ where: { id }, data: dto.name !== undefined ? { name: dto.name } : {}, include: { class: true } });
       await this.audit.log('section.update', 'section', id, { before: sectionDto(cur), after: sectionDto(row) });
       return sectionDto(row);
@@ -192,7 +202,9 @@ export class AcademicService {
 
   createSubject(dto: D.SubjectWriteDto) {
     return this.tx.run(async (db) => {
-      const row = await db.subject.create({ data: { schoolId: this.schoolId, name: dto.name, displayOrder: dto.display_order ?? 0 } });
+      const sent = await this.sent(db, dto.id, (id) => db.subject.findFirst({ where: { id } }));
+      if (sent) return subjectDto(sent);
+      const row = await db.subject.create({ data: { ...(dto.id ? { id: dto.id } : {}), schoolId: this.schoolId, name: dto.name, displayOrder: dto.display_order ?? 0 } });
       await this.audit.log('subject.create', 'subject', row.id, { after: subjectDto(row) });
       return subjectDto(row);
     });
@@ -201,6 +213,7 @@ export class AcademicService {
   updateSubject(id: string, dto: D.SubjectPatchDto) {
     return this.tx.run(async (db) => {
       const cur = await this.must(await db.subject.findFirst({ where: { id, ...alive } }), 'Subject');
+      assertUnchanged(dto.base, subjectDto(cur), dto);
       const row = await db.subject.update({ where: { id }, data: { ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.display_order !== undefined ? { displayOrder: dto.display_order } : {}) } });
       await this.audit.log('subject.update', 'subject', id, { before: subjectDto(cur), after: subjectDto(row) });
       return subjectDto(row);
@@ -241,10 +254,12 @@ export class AcademicService {
 
   createClassSubject(dto: D.ClassSubjectWriteDto) {
     return this.tx.run(async (db) => {
+      const sent = await this.sent(db, dto.id, (id) => db.classSubject.findFirst({ where: { id }, include: { subject: true } }));
+      if (sent) return csDto(sent);
       await this.must(await db.class.findFirst({ where: { id: dto.class_id, ...alive } }), 'Class', 'class_id');
       await this.must(await db.subject.findFirst({ where: { id: dto.subject_id, ...alive } }), 'Subject', 'subject_id');
       await this.noDuplicateCs(db, dto.class_id, dto.subject_id);
-      const row = await db.classSubject.create({ data: { schoolId: this.schoolId, classId: dto.class_id, subjectId: dto.subject_id, displayOrder: dto.display_order ?? 0 }, include: { subject: true } });
+      const row = await db.classSubject.create({ data: { ...(dto.id ? { id: dto.id } : {}), schoolId: this.schoolId, classId: dto.class_id, subjectId: dto.subject_id, displayOrder: dto.display_order ?? 0 }, include: { subject: true } });
       await this.audit.log('class_subject.create', 'class_subject', row.id, { after: csDto(row) });
       return csDto(row);
     });
@@ -274,6 +289,15 @@ export class AcademicService {
   private async noDuplicateCs(db: Tx, classId: string, subjectId: string, except?: string) {
     const dup = await db.classSubject.findFirst({ where: { classId, subjectId, ...alive, ...(except ? { id: { not: except } } : {}) } });
     if (dup) throw ApiError.conflict('This subject is already in the class');
+  }
+
+  /** What a phone sent before with this id. */
+  private async sent<T extends { deletedAt: Date | null }>(db: Tx, id: string | undefined, find: (id: string) => Promise<T | null>): Promise<T | null> {
+    if (!id) return null;
+    await lockId(db, id);
+    const row = await find(id);
+    if (row?.deletedAt) throw removedSince();
+    return row;
   }
 
   /** 404 for a missing row, or a 422 on the named body field when a reference points at something that does not exist. */

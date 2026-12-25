@@ -67,4 +67,21 @@
     <string name="ui_why_student_exists">اسکول میں محفوظ نہیں ہوا: یہ طالب علم پہلے سے موجود ہے، اسی نام، تاریخ پیدائش اور والد کے شناختی کارڈ کے ساتھ۔</string>
     <string name="ui_why_said_stop">اسکول میں محفوظ نہیں ہوا: ان والدین نے STOP لکھ کر بھیجا تھا۔ صرف وہی پیغام دوبارہ شروع کر سکتے ہیں۔</string>
     <string name="ui_why_card_replaced">اس دوران کسی اور نے نیا کارڈ بنا دیا۔ آپ کا پرنٹ کیا ہوا کارڈ نہیں چلے گا۔ دوبارہ پرنٹ کریں۔</string>
+    <string name="ui_changed_now">کسی اور نے ابھی اسے بدلا ہے۔ اب وہ نظر آ رہا ہے؛ اپنا رکھنا ہو تو دوبارہ محفوظ کریں۔</string>
+    <string name="ui_field_max">%1$s، ٹرم %2$s</string>
+    <string name="ui_field_starts">آغاز</string>
+    <string name="ui_field_ends">اختتام</string>
+    <string name="ui_field_late">اس وقت کے بعد لیٹ</string>
+    <string name="ui_field_days_off">ہفتہ وار چھٹیاں</string>
+    <string name="ui_field_pass">پاس کی حد</string>
+    <string name="ui_field_grades">گریڈ</string>
+    <string name="ui_field_numbers">داخلہ نمبر</string>
+    <string name="ui_field_sign_in">سائن اِن</string>
+    <string name="ui_field_current">موجودہ تعلیمی سال</string>
+    <string name="ui_field_sending">بھیجنے کی اجازت</string>
+    <string name="ui_why_name_taken">اسکول میں محفوظ نہیں ہوا: ایسا پہلے سے موجود ہے۔</string>
+    <string name="ui_why_email_taken">اسکول میں محفوظ نہیں ہوا: یہ ای میل پہلے سے کسی اکاؤنٹ میں ہے۔</string>
+    <string name="ui_why_weak_password">اسکول میں محفوظ نہیں ہوا: پاس ورڈ بہت آسان ہے۔ ٹیچر کو دوسرے پاس ورڈ کے ساتھ دوبارہ شامل کریں۔</string>
+    <string name="ui_why_in_use">اسکول میں حذف نہیں ہوا: اس میں ابھی طلبہ یا سیکشن ہیں۔</string>
+    <string name="ui_why_max_below">اسکول میں محفوظ نہیں ہوا: کسی طالب علم کے نمبر اس حد سے زیادہ ہیں۔</string>
 </resources>

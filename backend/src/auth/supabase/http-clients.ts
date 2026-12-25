@@ -72,7 +72,7 @@ export class HttpSupabaseAdminClient implements SupabaseAdminClient {
   async createUser(input: CreateUserInput): Promise<{ id: string }> {
     const r = await call(this.f, `${this.base}/users`, {
       method: 'POST', headers: this.headers(),
-      body: JSON.stringify({ email: input.email, password: input.password, email_confirm: true, app_metadata: input.appMetadata, user_metadata: input.userMetadata ?? {} }),
+      body: JSON.stringify({ id: input.id, email: input.email, password: input.password, email_confirm: true, app_metadata: input.appMetadata, user_metadata: input.userMetadata ?? {} }),
     });
     if ((r.status === 200 || r.status === 201) && typeof r.body?.id === 'string') return { id: r.body.id };
     return this.fail(r.status, 'create user');

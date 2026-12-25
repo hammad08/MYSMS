@@ -224,5 +224,21 @@ describe('staff, assignments and can_send_diary (PGlite)', () => {
       });
       expect(acts).toEqual(expect.arrayContaining(['assignment.create', 'assignment.update', 'assignment.delete']));
     });
+
+    it('a teacher and their class, entered on a phone without internet and sent twice, are there once and can sign in', async () => {
+      const id = '7b1f0000-0000-4000-8000-000000000010', given = '7b1f0000-0000-4000-8000-000000000011';
+      const teacher = { id, name: 'From Phone', email: 'phone@alpha.test', temporary_password: 'Temp-pass-12345' };
+      const [a, b] = [await as('admin', env.A, 'post', '/teachers', teacher), await as('admin', env.A, 'post', '/teachers', teacher)];
+      expect([a.status, b.status, a.body.id]).toEqual([201, 201, id]);
+      expect(b.body).toEqual(a.body);
+      const give = () => as('admin', env.A, 'post', '/teacher-assignments', { id: given, user_id: id, section_id: env.A.sectionA });
+      expect([(await give()).body.id, (await give()).body.id]).toEqual([given, given]);
+      const signIn = await request(env.t.http).post('/api/v1/auth/login').send({ email: teacher.email, password: teacher.temporary_password });
+      expect(signIn.status).toBeLessThan(300);
+      const rename = (name: string, base: string) => as('admin', env.A, 'patch', `/teachers/${id}`, { name, base: { name: base } });
+      expect((await rename('Sara', 'From Phone')).status).toBe(200);
+      expect((await rename('Sana', 'From Phone')).body.error.details).toEqual([expect.objectContaining({ field: 'name', code: 'changed' })]);
+      expect((await as('admin', env.A, 'patch', `/teachers/${id}`, { can_send_diary: true, base: { can_send_diary: false } })).status).toBe(200);
+    });
   });
 });

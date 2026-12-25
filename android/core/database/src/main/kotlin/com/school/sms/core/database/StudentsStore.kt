@@ -331,7 +331,8 @@ class StudentsStore @Inject constructor(
             val user = session.userId ?: return UploadOutcome.SIGNED_OUT
             val step = writing.withLock {
                 // A new student who was not taken holds up what was done with them later, and nobody else.
-                dao.steps(user).groupBy { it.studentId }.values.mapNotNull { own -> own.takeUnless { l -> l.any { it.kind == StudentStep.ADD && it.needsPerson } }?.find { it.state == ChangeState.WAITING } }.minByOrNull { it.seq }?.also { dao.tried(it.changeId) }
+                val notThere = dao.notThere(user)
+                dao.steps(user).groupBy { it.studentId }.values.filter { own -> notThere.none { id -> own.any { it.state != ChangeState.SENT && it.body?.contains(id) == true } } }.mapNotNull { own -> own.takeUnless { l -> l.any { it.kind == StudentStep.ADD && it.needsPerson } }?.find { it.state == ChangeState.WAITING } }.minByOrNull { it.seq }?.also { dao.tried(it.changeId) }
             } ?: break
             val failure = send(step) ?: continue
             return if (failure.isSignedOut) UploadOutcome.SIGNED_OUT else UploadOutcome.OFFLINE

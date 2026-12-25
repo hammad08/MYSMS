@@ -182,4 +182,19 @@
     <string name="wait_student_card">New card, %1$s</string>
     <string name="wait_student_remove">Removed, %1$s</string>
     <string name="wait_unknown_child">Card of a student this phone does not know</string>
+    <string name="wait_setup_new">New</string>
+    <string name="wait_setup_changed">Changed</string>
+    <string name="wait_setup_removed">Removed</string>
+    <string name="wait_setup_session">School year</string>
+    <string name="wait_setup_class">Class</string>
+    <string name="wait_setup_section">Section</string>
+    <string name="wait_setup_subject">Subject</string>
+    <string name="wait_setup_studied">Subject of a class</string>
+    <string name="wait_setup_teacher">Teacher</string>
+    <string name="wait_setup_given">Class of a teacher</string>
+    <string name="wait_setup_grades">Grades</string>
+    <string name="wait_setup_max">Maximum marks</string>
+    <string name="wait_setup_times">Attendance times</string>
+    <string name="wait_setup_school">School name and language</string>
+    <string name="wait_setup_numbers">Admission numbers</string>
 </resources>

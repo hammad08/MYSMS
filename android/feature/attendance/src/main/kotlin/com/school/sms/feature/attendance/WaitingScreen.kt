@@ -31,6 +31,7 @@ import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.Correction
 import com.school.sms.core.database.DiaryChange
 import com.school.sms.core.database.MarkChange
+import com.school.sms.core.database.SetupStep
 import com.school.sms.core.database.StudentStep
 import com.school.sms.core.database.WaitingEntry
 import com.school.sms.core.database.differences
@@ -42,6 +43,7 @@ import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.HomeworkProblem
 import com.school.sms.core.ui.components.MarkProblem
+import com.school.sms.core.ui.components.SetupProblem
 import com.school.sms.core.ui.components.StudentProblem
 import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.components.markText
@@ -70,10 +72,29 @@ internal fun why(reason: String) = when (reason) {
 
 private fun stepText(kind: String) = when (kind) { StudentStep.ADD -> R.string.wait_student_add; StudentStep.EDIT -> R.string.wait_student_edit; StudentStep.CARD -> R.string.wait_student_card; else -> R.string.wait_student_remove }
 
+/** "Class: Class 5" */
+@Composable
+private fun setupText(s: SetupStep): String {
+    val what = stringResource(when (s.kind) {
+        "sessions" -> R.string.wait_setup_session
+        "classes" -> R.string.wait_setup_class
+        "sections" -> R.string.wait_setup_section
+        "subjects" -> R.string.wait_setup_subject
+        "class-subjects" -> R.string.wait_setup_studied
+        "teachers" -> R.string.wait_setup_teacher
+        "teacher-assignments" -> R.string.wait_setup_given
+        "grading" -> R.string.wait_setup_grades
+        "exams" -> R.string.wait_setup_max
+        else -> when (s.path) { "settings/attendance" -> R.string.wait_setup_times; "settings/school" -> R.string.wait_setup_school; else -> R.string.wait_setup_numbers }
+    })
+    return if (s.name.isEmpty()) what else "$what: \u2068${s.name}\u2069"
+}
+
 class WaitingActions(
     val remove: (Correction) -> Unit = {}, val dropMark: (MarkChange) -> Unit = {}, val insistMark: (MarkChange) -> Unit = {},
     val dropHomework: (DiaryChange) -> Unit = {}, val insistHomework: (DiaryChange) -> Unit = {},
     val dropStudent: (StudentStep) -> Unit = {}, val insistStudent: (StudentStep) -> Unit = {}, val correctStudent: (String) -> Unit = {},
+    val dropSetup: (SetupStep) -> Unit = {}, val insistSetup: (SetupStep) -> Unit = {},
 )
 
 @Composable
@@ -95,6 +116,7 @@ fun WaitingScreen(
                 items(state.students.filter { it.needsPerson }, key = { it.changeId }) {
                     StudentProblem("${it.name}, ${it.room}", it.problem, it.differences, { more.dropStudent(it) }, { more.insistStudent(it) }, if (it.kind == StudentStep.ADD) ({ more.correctStudent(it.studentId) }) else null)
                 }
+                items(state.setup.filter { it.needsPerson }, key = { it.changeId }) { SetupProblem(setupText(it), it.problem, it.differences, { more.dropSetup(it) }, { more.insistSetup(it) }) }
                 items(state.marks.filter { it.needsPerson }, key = { it.changeId }) {
                     MarkProblem(stringResource(R.string.wait_mark_of, it.studentName, it.subject, it.room, it.termNo), it.value, it.theirs, it.theirName, it.problem, { more.dropMark(it) }, { more.insistMark(it) })
                 }
@@ -106,6 +128,7 @@ fun WaitingScreen(
             }
             if (state.waitingCount > 0) {
                 item { Section(pluralStringResource(R.plurals.wait_count, state.waitingCount, state.waitingCount), RegisterColors.Ink, RegisterColors.Ground) }
+                items(state.setup.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, setupText(it), stringResource(when (it.method) { SetupStep.POST -> if (it.itemId == it.path) R.string.wait_setup_changed else R.string.wait_setup_new; SetupStep.DELETE -> R.string.wait_setup_removed; else -> R.string.wait_setup_changed })) }
                 items(state.students.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, it.name, stringResource(stepText(it.kind), it.room)) }
                 items(state.waiting, key = { it.clientUuid }) { EntryRow(it) }
                 items(state.corrections.filter { it.problem == null }, key = { it.entryId }) { Line(it.rollNo, it.studentName, "${stringResource(look(it.status).label)}, ${day(it.date)}") }

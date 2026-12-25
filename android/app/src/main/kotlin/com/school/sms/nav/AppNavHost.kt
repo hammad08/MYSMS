@@ -195,7 +195,7 @@ fun AppNavHost(
                                 }
                                 WaitingScreen(
                                     state, model::settle, model::remove, { navController.popBackStack(route.pattern, inclusive = true) },
-                                    WaitingActions(model::remove, model::drop, model::insist, model::drop, model::insist, model::drop, model::insist) { navController.navigate(Route.StudentEdit.path(it)) },
+                                    WaitingActions(model::remove, model::drop, model::insist, model::drop, model::insist, model::drop, model::insist, { navController.navigate(Route.StudentEdit.path(it)) }, model::drop, model::insist),
                                 )
                             }
                             Route.AttendanceReports -> {
