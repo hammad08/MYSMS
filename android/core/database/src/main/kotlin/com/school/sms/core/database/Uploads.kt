@@ -28,7 +28,7 @@ fun interface UploadScheduler {
 data class Pending(val waiting: Int = 0, val problems: Int = 0, val oldest: Instant? = null)
 
 /** No answer, or one that says nothing about what was sent: it is kept and sent again. */
-internal val ApiFailure.isPassing get() = this !is ApiFailure.Refused || status >= 500 || status == 429 || status == 408
+val ApiFailure.isPassing get() = this !is ApiFailure.Refused || status >= 500 || status == 429 || status == 408
 internal val ApiFailure.isSignedOut get() = this is ApiFailure.Refused && status == 401
 
 @OptIn(ExperimentalCoroutinesApi::class)

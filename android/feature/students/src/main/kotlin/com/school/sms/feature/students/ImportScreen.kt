@@ -224,6 +224,7 @@ private fun ColumnScope.Check(state: ImportState, act: ImportActions) {
         val updating = state.updating
         // Sideways there is room beside each other, not below.
         val low = LocalConfiguration.current.screenHeightDp < 480
+        if (state.onPhone && state.work == null) Hint(stringResource(R.string.import_on_phone))
         if (!low || state.note == null) Hint(stringResource(if (state.work == ImportWork.ADD) R.string.import_wait_add else if (adding + updating == 0) R.string.import_nothing else if (p.errorRows > 0) R.string.import_left_out else R.string.import_first_hint))
         val add: (@Composable (Modifier) -> Unit)? = if (adding + updating == 0) null else ({ modifier ->
             PrimaryButton(
@@ -295,6 +296,7 @@ private fun ColumnScope.Done(state: ImportState, job: ImportJob, act: ImportActi
         Column(Modifier.fillMaxWidth().background(RegisterColors.LightGreen).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }) {
             Text(stringResource(if (job.createdRows > 0) R.string.import_done_title else R.string.import_done_title_none), Modifier.semantics { heading() }, color = RegisterColors.Green, style = MaterialTheme.typography.headlineSmall)
         }
+        if (state.onPhone) Column(Modifier.padding(16.dp)) { Hint(stringResource(R.string.import_done_on_phone)) }
         PageRow(stringResource(R.string.import_done_added), value = "${job.createdRows}")
         if (job.updatedRows > 0) PageRow(stringResource(R.string.import_done_updated), value = "${job.updatedRows}")
         if (job.skippedRows > 0) PageRow(stringResource(R.string.import_done_same), value = "${job.skippedRows}")

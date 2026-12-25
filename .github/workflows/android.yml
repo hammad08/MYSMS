@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    paths: ["android/**", "openapi/results-cases.json", ".github/workflows/android.yml", ".github/scripts/**"]
+    paths: ["android/**", "openapi/*-cases.json", ".github/workflows/android.yml", ".github/scripts/**"]
   pull_request:
-    paths: ["android/**", "openapi/results-cases.json", ".github/workflows/android.yml", ".github/scripts/**"]
+    paths: ["android/**", "openapi/*-cases.json", ".github/workflows/android.yml", ".github/scripts/**"]
 
 permissions:
   contents: read
@@ -41,7 +41,7 @@ jobs:
       - name: Unit tests
         run: gradle testDebugUnitTest --stacktrace
 
-  # The encrypted database and the keystore exist only on a real Android.
+  # The encrypted database and the keystore exist only on a real Android, and it reads Excel files with its own XML reader.
   encrypted-storage:
     # Once for each change: a pull request would otherwise start it twice.
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
@@ -78,5 +78,5 @@ jobs:
           disable-animations: true
           working-directory: android
           script: |
-            gradle :core:database:connectedDebugAndroidTest :app:assembleDemo --stacktrace
+            gradle :core:database:connectedDebugAndroidTest :feature:students:connectedDebugAndroidTest :app:assembleDemo --stacktrace
             ../.github/scripts/launch-app.sh app/build/outputs/apk/demo/app-demo.apk
