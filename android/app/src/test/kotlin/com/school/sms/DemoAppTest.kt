@@ -1,6 +1,8 @@
 package com.school.sms
 
 import android.app.Application
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -44,9 +46,11 @@ import org.junit.Test
 import org.junit.rules.ExternalResource
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowLooper
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -82,7 +86,7 @@ import kotlin.concurrent.thread
 class DemoAppTest {
     /** Robolectric does not run the start-up provider that sets WorkManager up on a phone. Jobs are kept here and never run by themselves. */
     @get:Rule(order = 0) val jobs = object : ExternalResource() {
-        override fun before() = WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+        override fun before() = phone()
     }
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
     private val saved get() = ApplicationProvider.getApplicationContext<Application>().getSharedPreferences("session", 0).getString("value", null)
@@ -140,7 +144,7 @@ class DemoAppTest {
         see(hasText("Save before you leave?"))
         compose.onNodeWithText("Save and leave").performClick()
         tab("Home")
-        see(hasText("7 students’ attendance is only on this phone"))
+        see(hasText("7 entries are only on this phone"))
         assertFalse(""""saved":true""" in status())
 
         cable = Cable(3001, 3000)
@@ -420,22 +424,16 @@ class DemoAppTest {
         assertEquals(1, saved("\"obtained\":\"38.50\""))
         cable!!.cut()
         type("15")
-        compose.waitUntil(WAIT) { // it tries once more by itself, after a pause that passes only here
-            ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS)
-            compose.onAllNodesWithText("Not saved yet:", substring = true).fetchSemanticsNodes().isNotEmpty()
-        }
-        see(hasText("does not answer", substring = true) or hasText("You need internet", substring = true))
-        see(hasText("Not saved yet:", substring = true) and hasText("15", substring = true))
-        cable = Cable(3001, 3000)
-        compose.onNodeWithText("Try again").performClick()
         see(hasText("5 of 7 done"))
-        see(hasText("Saved"))
-        assertEquals(1, saved("\"obtained\":\"15.00\""))
+        see(hasText("1 kept on this phone"))
+        assertEquals(0, saved("\"obtained\":\"15.00\""))
+        cable = Cable(3001, 3000) // the next mark takes it along
         compose.onNodeWithText("Absent").performClick()
         see(hasText("6 of 7 done"))
         type("5")
         back() // the mark in the open box still goes along
         see(hasText("All marks are in. The results are ready."))
+        assertEquals(1, saved("\"obtained\":\"15.00\""))
         assertEquals(1, saved("\"is_absent\":true"))
         assertEquals(1, saved("\"obtained\":\"5.00\""))
         compose.onNodeWithText("Total marks for each subject").assertDoesNotExist()
@@ -516,6 +514,14 @@ class DemoAppTest {
 
     companion object {
         private const val WAIT = 15_000L
+
+        /** [jobs], and a network: Robolectric's own one says that it does not lead to the internet. */
+        fun phone() {
+            val context = ApplicationProvider.getApplicationContext<Application>()
+            WorkManagerTestInitHelper.initializeTestWorkManager(context)
+            val network = context.getSystemService(ConnectivityManager::class.java)
+            shadowOf(network).setNetworkCapabilities(network.activeNetwork, ShadowNetworkCapabilities.newInstance().also { shadowOf(it).addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) })
+        }
 
         /** Robolectric has no Android Keystore. This one keeps the keys in memory. */
         @JvmStatic @BeforeClass fun keystore() {

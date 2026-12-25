@@ -76,7 +76,10 @@ class Keeper @Inject constructor(
                         ask { sections.getSection(room.id) }
                         ask { all({ students.listStudents(it, PAGE, sectionId = room.id) }, { it.data }, { it.pagination }) }
                         ask { exams.listTermStatus(room.id) }
-                        for (term in 1..3) if (ask { exams.getMarks(room.id, term) }.entries.isNotEmpty()) ask { results.getSectionResults(room.id, term) }
+                        for (term in 1..3) {
+                            ask { exams.getMarks(room.id, term) }
+                            ask { results.getSectionResults(room.id, term) } // also of an empty term: marks entered offline are added to it
+                        }
                         val month = YearMonth.from(connection.now().atZone(ZoneId.of("Asia/Karachi")))
                         for (m in listOf(month, month.minusMonths(1))) {
                             ask { reports.getMonthlyAttendance(room.id, "$m") }

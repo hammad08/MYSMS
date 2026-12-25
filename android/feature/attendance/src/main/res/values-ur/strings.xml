@@ -28,7 +28,6 @@
     <string name="att_reason">وجہ</string>
     <string name="att_reason_short">چند الفاظ لکھیں</string>
     <string name="att_reason_save">تبدیلی محفوظ کریں</string>
-    <string name="att_change_offline">جو اندراج اسکول کے پاس پہنچ چکا ہو اسے بدلنے کے لیے انٹرنیٹ چاہیے۔ یہ ابھی محفوظ نہیں ہوا۔</string>
     <string name="att_change_refused">یہ اندراج بدلا نہیں جا سکا۔ شاید ایڈمن نے اسے درست کیا ہے، یا کسی نے ابھی بدلا ہے۔</string>
     <string name="att_day_off">یہ ہفتہ وار چھٹی ہے، اس لیے حاضری نہیں لگتی۔</string>
     <string name="att_no_list">یہ کلاس ابھی اس فون میں نہیں۔ ایک بار انٹرنیٹ کے ساتھ کھولیں، پھر یہ انٹرنیٹ کے بغیر بھی چلے گی۔</string>
@@ -41,8 +40,8 @@
         <item quantity="other">%1$d اپ لوڈ ہونا باقی</item>
     </plurals>
     <plurals name="wait_problems">
-        <item quantity="one">%1$d اسکول نے قبول نہیں کیا</item>
-        <item quantity="other">%1$d اسکول نے قبول نہیں کیے</item>
+        <item quantity="one">%1$d پر فیصلہ کرنا ہے</item>
+        <item quantity="other">%1$d پر فیصلہ کرنا ہے</item>
     </plurals>
     <plurals name="wait_twice">
         <item quantity="one">%1$d طالب علم کی حاضری دو بار لگی۔ درست والی چنیں۔</item>
@@ -178,4 +177,6 @@
     <string name="tab_earlier">پچھلے دن</string>
     <string name="tab_history_detail">دن، مہینے یا ایک طالب علم کے حساب سے</string>
     <string name="tab_offline">انٹرنیٹ نہیں ہے۔ حاضری پھر بھی لگ سکتی ہے، بعد میں اپ لوڈ ہو جائے گی۔</string>
+    <string name="wait_mark">%2$s: %1$s، %3$s، ٹرم %4$d</string>
+    <string name="wait_mark_of">%1$s، %2$s، %3$s، ٹرم %4$d</string>
 </resources>

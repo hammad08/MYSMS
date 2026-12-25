@@ -9,15 +9,19 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.school.sms.core.network.SessionState
 import com.school.sms.core.ui.AppLanguage
 import com.school.sms.core.ui.components.ConfirmDialog
+import com.school.sms.core.ui.hasNetwork
 import com.school.sms.core.ui.theme.SchoolTheme
 import com.school.sms.nav.AppNavHost
 import dagger.hilt.android.AndroidEntryPoint
@@ -41,11 +45,28 @@ class MainActivity : ComponentActivity() {
                     val state by session.state.collectAsStateWithLifecycle()
                     val waiting by session.waiting.collectAsStateWithLifecycle()
                     var asking by rememberSaveable { mutableStateOf(false) }
-                    AppNavHost(session = state, onSignOut = { if (waiting > 0) asking = true else session.signOut() }, onLanguage = ::changeLanguage)
-                    if (asking) {
+                    val savedAt by session.savedAt.collectAsStateWithLifecycle()
+                    val locked by session.locked.collectAsStateWithLifecycle()
+                    LifecycleResumeEffect(Unit) {
+                        session.check()
+                        onPauseOrDispose { }
+                    }
+                    if (locked && state is SessionState.SignedIn) {
+                        val trying by session.trying.collectAsStateWithLifecycle()
+                        LockedScreen(trying, waiting, session::unlock)
+                        return@Surface
+                    }
+                    AppNavHost(session = state, onSignOut = { if (waiting > 0 || !hasNetwork(this)) asking = true else session.signOut() }, onLanguage = ::changeLanguage, savedAt = savedAt)
+                    val reasons = if (!asking) emptyList() else listOfNotNull(
+                        if (waiting > 0) pluralStringResource(R.plurals.sign_out_waiting, waiting, waiting) else null,
+                        if (!hasNetwork(this)) stringResource(R.string.sign_out_offline) else null,
+                    )
+                    // The upload has finished while the question was open: nothing is left to ask.
+                    if (asking && reasons.isEmpty()) LaunchedEffect(Unit) { asking = false; session.signOut() }
+                    if (reasons.isNotEmpty()) {
                         ConfirmDialog(
                             title = stringResource(R.string.sign_out_title),
-                            message = pluralStringResource(R.plurals.sign_out_waiting, waiting, waiting),
+                            message = reasons.joinToString("\n\n"),
                             confirmLabel = stringResource(R.string.sign_out),
                             dismissLabel = stringResource(R.string.stay),
                             onConfirm = { asking = false; session.signOut() },

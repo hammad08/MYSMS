@@ -112,4 +112,5 @@
     <string name="grade_replace_do">معیاری حدیں لگائیں</string>
     <string name="exams_title_teacher">نمبر</string>
     <plurals name="marks_waiting"><item quantity="one">%1$d اس فون میں محفوظ</item><item quantity="other">%1$d اس فون میں محفوظ</item></plurals>
+    <plurals name="results_waiting"><item quantity="one">یہاں %1$d نمبر ابھی صرف اس فون میں ہے۔ انٹرنیٹ آنے پر اسکول کو مل جائے گا۔</item><item quantity="other">یہاں %1$d نمبر ابھی صرف اس فون میں ہیں۔ انٹرنیٹ آنے پر اسکول کو مل جائیں گے۔</item></plurals>
 </resources>

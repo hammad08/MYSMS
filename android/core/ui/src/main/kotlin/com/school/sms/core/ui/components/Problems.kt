@@ -36,9 +36,9 @@ fun ProblemCard(title: String, text: String, no: String, onNo: () -> Unit, yes: 
     HorizontalDivider(color = RegisterColors.Rule)
 }
 
-/** Digits run from left to right in Urdu too. */
+/** A mark as the phone keeps it, in words. Digits run from left to right in Urdu too. */
 @Composable
-private fun mark(text: String) = when (text) {
+fun markText(text: String) = when (text) {
     "" -> stringResource(R.string.ui_mark_none)
     "a" -> stringResource(R.string.ui_mark_absent)
     else -> "\u2066$text\u2069"
@@ -49,9 +49,9 @@ private fun mark(text: String) = when (text) {
 fun MarkProblem(name: String, mine: String, theirs: String?, by: String?, problem: String?, onDrop: () -> Unit, onInsist: () -> Unit) =
     if (theirs != null) ProblemCard(
         name,
-        if (by == null) stringResource(R.string.ui_mark_differs, mark(theirs), mark(mine)) else stringResource(R.string.ui_mark_differs_by, mark(theirs), by, mark(mine)),
-        stringResource(R.string.ui_keep, mark(theirs)), onDrop, stringResource(R.string.ui_use, mark(mine)), onInsist,
-    ) else ProblemCard("$name: ${mark(mine)}", stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { mayWork(problem) }, onInsist)
+        if (by == null) stringResource(R.string.ui_mark_differs, markText(theirs), markText(mine)) else stringResource(R.string.ui_mark_differs_by, markText(theirs), by, markText(mine)),
+        stringResource(R.string.ui_keep, markText(theirs)), onDrop, stringResource(R.string.ui_use, markText(mine)), onInsist,
+    ) else ProblemCard("$name: ${markText(mine)}", stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { mayWork(problem) }, onInsist)
 
 /** [theirs] is null when the school only said no, or, with the reason "stale", when somebody took the homework out. */
 @Composable

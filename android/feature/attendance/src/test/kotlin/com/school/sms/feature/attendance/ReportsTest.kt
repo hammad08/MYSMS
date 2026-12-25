@@ -8,6 +8,7 @@ import com.school.sms.core.network.api.AttendanceSettings
 import com.school.sms.core.network.api.AttendanceSource
 import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.network.api.MonthlyReport
+import com.school.sms.core.network.api.MonthlyReportRow
 import com.school.sms.core.network.api.SectionDayStatus
 import com.school.sms.core.network.api.SettingsApi
 import com.school.sms.core.network.api.StudentAttendanceReport
@@ -121,6 +122,7 @@ class ReportsTest {
         model.refresh() // as after coming back from Android's save page
         assertNull(state.failure)
         assertEquals("$today", state.day?.date)
+        coEvery { reports.getMonthlyAttendance(any(), any()) } throws IOException()
         model.date(today.minusDays(1)) // another day is not there yet, and it says why
         assertEquals(UiR.string.ui_offline, state.failure)
     }
@@ -143,5 +145,28 @@ class ReportsTest {
         val sums = byMonth(listOf(on("2026-11-30", AttendanceStatus.LEAVE), on("2026-12-01", AttendanceStatus.PRESENT), on("2026-12-02", AttendanceStatus.LATE), on("2026-12-03", AttendanceStatus.ABSENT), on("2026-12-04", AttendanceStatus.LEAVE)))
         assertEquals(listOf(YearMonth.of(2026, 12), YearMonth.of(2026, 11)), sums.map { it.month })
         assertEquals(listOf("66.67", null), sums.map { it.percentage })
+    }
+
+    @Test fun `without internet, reports come from the months on the phone`() {
+        val p = AttendanceStatus.PRESENT
+        val month = MonthlyReport("5a", "2026-12", 2, listOf("2026-12-21", "2026-12-22"), listOf(
+            MonthlyReportRow("ali", "Ali", 1, 1, 1, 0, 0, 0, listOf(p, AttendanceStatus.ABSENT), "50.00"),
+            MonthlyReportRow("sana", "Sana", 2, 1, 0, 0, 0, 1, listOf(p, null), "100.00"),
+        ))
+        coEvery { reports.getMonthlyAttendance("5a", "2026-12") } returns month
+        coEvery { reports.getStudentAttendance(any(), any(), any()) } throws IOException()
+        assertEquals("$today", state.day?.date)
+        coEvery { attendance.getAttendanceStatus("2026-12-21") } throws IOException()
+        model.date(today.minusDays(1))
+        assertEquals(listOf(true, false), state.day!!.sections.map { it.saved }) // 5B has no such day
+        assertEquals(2, state.day!!.sections[0].counts?.present)
+        assertEquals(1, dailyFromMonth(month, "2026-12-22").counts.unmarked)
+
+        model.section(a)
+        model.pupil(Pupil("ali", "Ali"))
+        assertEquals("50.00", state.student?.percentage)
+        assertEquals(listOf("2026-12-21", "2026-12-22"), state.student?.entries?.map { it.date })
+        model.wholeSession() // the phone has two months at most
+        assertEquals(UiR.string.ui_offline, state.failure)
     }
 }

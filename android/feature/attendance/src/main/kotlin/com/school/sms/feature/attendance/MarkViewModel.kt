@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -84,9 +85,11 @@ internal fun saveState(rows: List<MarkRow>, day: ClassDay): SaveState {
     val waiting = rows.mapNotNull { it.child.waiting }.filter { it.problem == null }
     // Scanned cards are kept at once, but the day is taken only when staff save it.
     val byHand = waiting.filter { it.source == AttendanceSource.MANUAL }
+    val corrected = rows.mapNotNull { it.child.correction }
     return when {
         rows.all { it.joinedLater } || (!day.saved && day.saving == null && byHand.isEmpty()) || !rows.all(::isKept) -> SaveState.NotSaved
-        day.saving != null || waiting.isNotEmpty() -> SaveState.OnPhone(day.saving ?: byHand.ifEmpty { waiting }.maxOf { Instant.parse(it.recordedAt) }.toString())
+        day.saving != null || waiting.isNotEmpty() || corrected.isNotEmpty() ->
+            SaveState.OnPhone(day.saving ?: (byHand.ifEmpty { waiting }.map { it.recordedAt } + corrected.map { it.at }).maxOf(Instant::parse).toString())
         else -> SaveState.OnServer(rows.mapNotNull { it.child.known }.maxOf { Instant.parse(it.changedAt ?: it.markedAt) }.toString())
     }
 }
@@ -290,19 +293,20 @@ class MarkViewModel @Inject constructor(private val store: AttendanceStore, priv
                 if (openings == mine) marks = marks.filterKeys { id -> changes.any { it.child.studentId == id } }
             }
 
-            var failure: ApiFailure? = null
             for (c in changes) {
-                val f = store.correct(c.child.known!!.entryId, c.choice, reason!!.trim())
-                if (f == null) marks = marks - c.child.studentId else failure = f
-                if (f == ApiFailure.Offline) break
+                store.change(c.child, c.choice, reason!!.trim())
+                if (openings == mine) marks = marks - c.child.studentId
             }
-            if (changes.isNotEmpty() && failure != ApiFailure.Offline) store.refreshDay(section.sectionId, date)
             show(section, s.date)
-            if (openings == mine) _state.update { it.copy(busy = false, message = failure?.let { f -> if (f == ApiFailure.Offline) R.string.att_change_offline else R.string.att_change_refused }) }
-            if (failure == null && openings == mine) then()
+            if (openings == mine) {
+                _state.update { it.copy(busy = false) }
+                then()
+            }
             // The entries are safe on the phone. Uploading now only shows the result sooner; the scheduled upload does the rest.
             store.upload()
             show(section, s.date)
+            val refused = store.corrections.first().any { c -> c.problem != null && changes.any { it.child.known!!.entryId == c.entryId } }
+            if (refused && openings == mine) _state.update { it.copy(message = R.string.att_change_refused) }
         }
     }
 

@@ -80,7 +80,7 @@ internal class SavedAnswersInterceptor(private val answers: AnswerStore, private
         val request = chain.request()
         val user = tokens.read()?.user
         val question = question(request)
-        if (question == null || user == null) return chain.proceed(request).also { if (it.code < 500) connection.answered() }
+        if (question == null || user == null) return chain.proceed(request).also { if (it.code < 500 && it.body?.contentType()?.subtype != "html") connection.answered() }
         val saved = answers.read(user, question)
         val asked = if (saved?.tag == null) request else request.newBuilder().header("If-None-Match", saved.tag).build()
         if (saved == null || !fallback) return keep(user, question, saved, asked, request, chain.proceed(asked))

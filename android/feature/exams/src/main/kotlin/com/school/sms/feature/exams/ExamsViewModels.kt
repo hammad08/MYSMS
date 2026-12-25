@@ -4,6 +4,9 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.school.sms.core.database.ChangeState
+import com.school.sms.core.database.MarkChange
+import com.school.sms.core.database.MarksStore
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.all
@@ -42,12 +45,19 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.ResponseBody
+import java.io.IOException
 import javax.inject.Inject
 import com.school.sms.core.ui.R as UiR
 
@@ -187,14 +197,24 @@ class Counts(results: List<StudentResult>) {
     val fail = results.size - missing - pass
 }
 
+private fun MarksStore.waitingIn(where: (MarkChange) -> Boolean) = changes.map { all -> all.count { it.state == ChangeState.WAITING && where(it) } }.distinctUntilChanged()
+
 private suspend fun bytes(body: suspend () -> ResponseBody): ByteArray = withContext(Dispatchers.IO) { body().use { it.bytes() } }
 
 @HiltViewModel
-class ResultsViewModel @Inject constructor(private val results: ResultsApi, private val exams: ExamsApi, handle: SavedStateHandle) : PageViewModel<SectionResult>() {
+class ResultsViewModel @Inject constructor(private val results: ResultsApi, private val exams: ExamsApi, private val marks: MarksStore, handle: SavedStateHandle) : PageViewModel<SectionResult>() {
     private val section: String = handle["sectionId"]!!
     private val term: Int = handle.get<String>("term")!!.toInt()
 
-    override suspend fun fetch() = results.getSectionResults(section, term)
+    /** Marks in these results that the school does not have yet. While there are any, nothing can be locked, printed or sent. */
+    val waiting: StateFlow<Int> = marks.waitingIn { it.sectionId == section && (it.termNo == term || term == 3) }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    init {
+        // Marks have arrived meanwhile, or were refused.
+        viewModelScope.launch { waiting.drop(1).collect { refresh() } }
+    }
+
+    override suspend fun fetch() = results.getSectionResults(section, term).with(marks.changes.first())
 
     fun lock(then: () -> Unit) = change(then = then, invalid = R.string.results_incomplete) { exams.publishResults(PublishRequest(section, term)) }
 
@@ -208,11 +228,41 @@ class ResultsViewModel @Inject constructor(private val results: ResultsApi, priv
 
 /** All three terms at once, so that changing the term on the screen needs no waiting. */
 @HiltViewModel
-class StudentResultViewModel @Inject constructor(private val results: ResultsApi, handle: SavedStateHandle) : PageViewModel<List<StudentResult>>() {
+class StudentResultViewModel @Inject constructor(
+    private val results: ResultsApi, private val marks: MarksStore, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, handle: SavedStateHandle,
+) : PageViewModel<List<StudentResult>>() {
     private val student: String = handle["studentId"]!!
     val term: Int = handle.get<String>("term")!!.toInt()
 
-    override suspend fun fetch() = coroutineScope { TERMS.map { async { results.getStudentResult(student, it) } }.map { it.await() } }
+    val waiting: StateFlow<Int> = marks.waitingIn { it.studentId == student }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    init {
+        viewModelScope.launch { waiting.drop(1).collect { refresh() } }
+    }
+
+    override suspend fun fetch(): List<StudentResult> {
+        val own = try {
+            coroutineScope { TERMS.map { async { results.getStudentResult(student, it) } }.map { it.await() } }
+        } catch (_: IOException) {
+            null
+        }
+        val changes = marks.changes.first()
+        val room = own?.first()?.student?.sectionId
+        // Also another child's mark counts: it can change the rank.
+        if (own != null && changes.about(room!!, 3).isEmpty()) return own
+        return fromClass(if (room != null) listOf(room) else currentClasses(sessions, classes, sections).flatMap { c -> c.second.map { it.id } }, changes) ?: own ?: throw IOException()
+    }
+
+    /** Without internet the results of whole classes are on the phone, not those of every child. */
+    private suspend fun fromClass(rooms: List<String>, changes: List<MarkChange>): List<StudentResult>? = rooms.firstNotNullOfOrNull { room ->
+        try {
+            val first = results.getSectionResults(room, TERMS.first())
+            if (first.students.none { it.student.id == student }) return@firstNotNullOfOrNull null
+            (listOf(first) + TERMS.drop(1).map { results.getSectionResults(room, it) }).map { r -> r.with(changes).students.first { it.student.id == student } }
+        } catch (_: IOException) {
+            null
+        }
+    }
 
     fun pdf(term: Int, then: (ByteArray) -> Unit) {
         var pdf = ByteArray(0)

@@ -2,37 +2,71 @@ package com.school.sms
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.school.sms.core.database.AttendanceStore
+import com.school.sms.core.database.Uploads
+import com.school.sms.core.network.Connection
 import com.school.sms.core.network.SessionState
 import com.school.sms.core.network.SessionStore
 import com.school.sms.core.network.SignOutCall
+import com.school.sms.core.network.api.AuthApi
 import com.school.sms.core.network.api.Role
+import com.school.sms.core.network.apiCall
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Duration
+import java.time.Instant
 import javax.inject.Inject
 
+/** So long the app works without any internet. After that a phone that was lost, or a teacher who left, no longer opens the school's names. */
+internal val LONGEST_OFFLINE: Duration = Duration.ofDays(30)
+
+internal fun isLocked(lastAnswer: Instant?, now: Instant) = lastAnswer != null && Duration.between(lastAnswer, now) > LONGEST_OFFLINE
+
 @HiltViewModel
-class SessionViewModel @Inject constructor(private val session: SessionStore, private val signOutCall: SignOutCall, private val attendance: AttendanceStore) : ViewModel() {
+class SessionViewModel @Inject constructor(private val session: SessionStore, private val signOutCall: SignOutCall, private val uploads: Uploads, private val connection: Connection, private val auth: AuthApi) : ViewModel() {
     val state: StateFlow<SessionState> = session.state
 
-    /** Attendance on this phone that the school does not have yet. */
-    val waiting: StateFlow<Int> = attendance.waiting.map { rows -> rows.count { it.problem == null } }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    /** What is on this phone and not at the school yet. */
+    val waiting: StateFlow<Int> = uploads.pending.map { it.waiting + it.problems }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+
+    /** While screens show what the phone saved: since when. */
+    val savedAt: StateFlow<Instant?> = connection.showing
+
+    private val _locked = MutableStateFlow(false)
+    val locked: StateFlow<Boolean> = _locked.asStateFlow()
+    private val _trying = MutableStateFlow(false)
+    val trying: StateFlow<Boolean> = _trying.asStateFlow()
 
     init {
-        // Signing in again after the sign-in ended counts too: the upload in the background has stopped then.
-        viewModelScope.launch { session.state.map { (it as? SessionState.SignedIn)?.me?.id }.distinctUntilChanged().filterNotNull().collect { attendance.resume() } }
+        viewModelScope.launch {
+            // Signing in again after the sign-in ended counts too: the upload in the background has stopped then.
+            session.state.map { (it as? SessionState.SignedIn)?.me?.id }.distinctUntilChanged().collect { if (it == null) uploads.forget() else uploads.resume() }
+        }
+        viewModelScope.launch { connection.lastAnswer.collect { check() } }
+    }
+
+    /** Whenever the app comes back: days may have passed. */
+    fun check() { _locked.value = isLocked(connection.lastAnswer.value, connection.now()) }
+
+    fun unlock() {
+        if (_trying.value) return
+        _trying.value = true
+        viewModelScope.launch {
+            connection.tryAgain()
+            apiCall { auth.getMe() } // any answer will do
+            _trying.value = false
+        }
     }
 
     fun signOut() {
         val me = (session.state.value as? SessionState.SignedIn)?.me ?: return
         val tokens = session.signOut() ?: return
         if (me.role != Role.GATE) signOutCall.send(tokens) // the server lets a gate phone do nothing but scan
-        viewModelScope.launch { attendance.forgetLists(me.id) }
     }
 }

@@ -27,11 +27,22 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.school.sms.core.database.ChangeState
+import com.school.sms.core.database.Correction
+import com.school.sms.core.database.DiaryChange
+import com.school.sms.core.database.MarkChange
 import com.school.sms.core.database.WaitingEntry
+import com.school.sms.core.database.mine
+import com.school.sms.core.database.needsPerson
+import com.school.sms.core.database.theirHomework
 import com.school.sms.core.network.api.AttendanceConflict
 import com.school.sms.core.network.api.AttendanceStatus
 import com.school.sms.core.ui.SchoolTime
+import com.school.sms.core.ui.components.HomeworkProblem
+import com.school.sms.core.ui.components.MarkProblem
 import com.school.sms.core.ui.components.SchoolTopAppBar
+import com.school.sms.core.ui.components.markText
+import com.school.sms.core.ui.components.whyNot
 import com.school.sms.core.ui.components.besideCutout
 import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.marginLine
@@ -56,25 +67,44 @@ internal fun why(reason: String) = when (reason) {
     else -> R.string.why_other
 }
 
+class WaitingActions(
+    val remove: (Correction) -> Unit = {}, val dropMark: (MarkChange) -> Unit = {}, val insistMark: (MarkChange) -> Unit = {},
+    val dropHomework: (DiaryChange) -> Unit = {}, val insistHomework: (DiaryChange) -> Unit = {},
+)
+
 @Composable
 fun WaitingScreen(
     state: WaitingUiState,
     onSettle: (AttendanceConflict, AttendanceStatus) -> Unit,
     onRemove: (WaitingEntry) -> Unit,
     onBack: () -> Unit,
+    more: WaitingActions = WaitingActions(),
 ) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         SchoolTopAppBar(stringResource(R.string.wait_title), onNavigateBack = onBack, subtitle = stringResource(R.string.wait_subtitle))
         LazyColumn(Modifier.weight(1f).besideCutout().navigationBarsPadding()) {
             state.message?.let { item { Note(stringResource(it), RegisterColors.Red) } }
-            if (state.waiting.isEmpty() && state.problems.isEmpty() && state.twice?.isEmpty() == true) item { Note(stringResource(R.string.wait_nothing), RegisterColors.Green) }
-            if (state.waiting.isNotEmpty()) {
-                item { Section(pluralStringResource(R.plurals.wait_count, state.waiting.size, state.waiting.size), RegisterColors.Ink, RegisterColors.Ground) }
-                items(state.waiting, key = { it.clientUuid }) { EntryRow(it) }
-            }
-            if (state.problems.isNotEmpty()) {
-                item { Section(pluralStringResource(R.plurals.wait_problems, state.problems.size, state.problems.size), RegisterColors.Red, RegisterColors.LightRed) }
+            if (state.waitingCount + state.problemCount == 0 && state.twice.orEmpty().isEmpty()) item { Note(stringResource(R.string.wait_nothing), RegisterColors.Green) }
+            // What a person has to decide comes first; the rest goes by itself.
+            if (state.problemCount > 0) {
+                item { Section(pluralStringResource(R.plurals.wait_problems, state.problemCount, state.problemCount), RegisterColors.Red, RegisterColors.LightRed) }
+                items(state.marks.filter { it.needsPerson }, key = { it.changeId }) {
+                    MarkProblem(stringResource(R.string.wait_mark_of, it.studentName, it.subject, it.room, it.termNo), it.value, it.theirs, it.theirName, it.problem, { more.dropMark(it) }, { more.insistMark(it) })
+                }
+                items(state.homework.filter { it.needsPerson }, key = { it.changeId }) {
+                    HomeworkProblem("${it.subject}, ${it.room}, ${day(it.date)}", it.mine?.homework, it.theirHomework?.homework, it.problem, { more.dropHomework(it) }, { more.insistHomework(it) })
+                }
+                items(state.corrections.filter { it.problem != null }, key = { it.entryId }) { c -> Line(c.rollNo, c.studentName, "${stringResource(look(c.status).label)}, ${day(c.date)}", stringResource(whyNot(c.problem))) { more.remove(c) } }
                 items(state.problems, key = { it.clientUuid }) { EntryRow(it) { onRemove(it) } }
+            }
+            if (state.waitingCount > 0) {
+                item { Section(pluralStringResource(R.plurals.wait_count, state.waitingCount, state.waitingCount), RegisterColors.Ink, RegisterColors.Ground) }
+                items(state.waiting, key = { it.clientUuid }) { EntryRow(it) }
+                items(state.corrections.filter { it.problem == null }, key = { it.entryId }) { Line(it.rollNo, it.studentName, "${stringResource(look(it.status).label)}, ${day(it.date)}") }
+                items(state.marks.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) {
+                    Line(it.rollNo, it.studentName, stringResource(R.string.wait_mark, markText(it.value), it.subject, it.room, it.termNo))
+                }
+                items(state.homework.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, "${it.subject}, ${it.room}", listOfNotNull(day(it.date), it.mine?.homework).joinToString(": ")) }
             }
             state.twice?.takeIf { it.isNotEmpty() }?.let { twice ->
                 item { Section(pluralStringResource(R.plurals.wait_twice, twice.size, twice.size), RegisterColors.Amber, RegisterColors.LightAmber) }
@@ -97,16 +127,23 @@ private fun Section(text: String, color: Color, ground: Color) = Text(
 )
 
 @Composable
+private fun day(date: String) = SchoolTime.shortDate(LocalDate.parse(date), LocalConfiguration.current.locales[0])
+
+@Composable
 private fun EntryRow(entry: WaitingEntry, onRemove: (() -> Unit)? = null) {
-    val locale = LocalConfiguration.current.locales[0]
+    val at = SchoolTime.clock(entry.recordedAt, LocalConfiguration.current.locales[0])
+    Line(entry.rollNo, entry.studentName, "${stringResource(look(entry.status).label)}, ${day(entry.date)}, $at", entry.problem?.let { stringResource(why(it)) }, onRemove)
+}
+
+@Composable
+private fun Line(rollNo: Int?, title: String, detail: String, problem: String? = null, onRemove: (() -> Unit)? = null) {
     Column(Modifier.marginLine(47.dp)) {
         Row(Modifier.heightIn(min = 60.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(entry.rollNo?.toString().orEmpty(), Modifier.width(47.dp), color = RegisterColors.Quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+            Text(rollNo?.toString().orEmpty(), Modifier.width(47.dp), color = RegisterColors.Quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(entry.studentName, style = MaterialTheme.typography.titleMedium)
-                val day = SchoolTime.shortDate(LocalDate.parse(entry.date), locale)
-                Text("${stringResource(look(entry.status).label)}, $day, ${SchoolTime.clock(entry.recordedAt, locale)}", color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium)
-                entry.problem?.let { Text(stringResource(why(it)), color = RegisterColors.Red, style = MaterialTheme.typography.bodyMedium) }
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(detail, color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium)
+                if (problem != null) Text(problem, color = RegisterColors.Red, style = MaterialTheme.typography.bodyMedium)
             }
             if (onRemove != null) TextButton(onRemove) { Text(stringResource(R.string.wait_remove)) }
         }

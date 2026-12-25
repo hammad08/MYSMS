@@ -216,7 +216,7 @@ private fun OnPhone(phone: PhoneState, open: (Route) -> Unit) {
     val go = { open(Route.AttendanceWaiting) }
     if (phone.twice > 0) WorkRow(painterResource(UiR.drawable.ic_warning), pluralStringResource(R.plurals.home_twice, phone.twice, phone.twice), stringResource(R.string.home_twice_detail), RegisterColors.Amber, onClick = go)
     if (phone.refused > 0) WorkRow(painterResource(UiR.drawable.ic_warning), pluralStringResource(R.plurals.home_refused, phone.refused, phone.refused), stringResource(R.string.home_refused_detail), RegisterColors.Amber, onClick = go)
-    if (phone.waiting > 0) WorkRow(painterResource(UiR.drawable.ic_upload), pluralStringResource(R.plurals.home_waiting, phone.waiting, phone.waiting), stringResource(R.string.home_waiting_detail), onClick = go)
+    if (phone.waiting > 0) WorkRow(painterResource(UiR.drawable.ic_upload), pluralStringResource(R.plurals.home_waiting, phone.waiting, phone.waiting), stringResource(if (phone.late) R.string.home_waiting_late else R.string.home_waiting_detail), if (phone.late) RegisterColors.Amber else RegisterColors.Blue, onClick = go)
 }
 
 @Composable
