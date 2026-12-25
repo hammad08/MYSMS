@@ -14,6 +14,8 @@ Table `import_jobs` (migration `0015_import_jobs.sql`). Admin only. The app: dow
 - Permission for WhatsApp is "Yes" only when written; empty means no. A number that replied STOP cannot get "Yes" (`opted_out`).
 - No student can be added by hand while an import is being written (`StudentsService.lockForImport`).
 
+The app does the same by itself without internet. Whoever changes a rule updates `openapi/import-cases.json` (`UPDATE_CASES=1 npx jest imports.cases`) and the app.
+
 ## Privacy
 Between preview and import the rows are stored encrypted (`rows_enc`), and deleted by the import or, after 24 hours, by the school's next preview. Error texts never repeat a CNIC or phone number, also when it is in the wrong column: a text with 7 or more digits is not repeated. The file itself is not stored.
 

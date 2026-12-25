@@ -38,9 +38,16 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
 
 - Reading: `SavedAnswers` in `core/network` keeps the server's answers to the questions on its list, and gives them back when the
   server cannot be reached. The bar above the tabs then says how old they are. Inject the `@Fresh` API where an old answer would be wrong.
-- Writing: `AttendanceStore`, `MarksStore` and `DiaryStore` keep what was entered and `Uploads` sends it. A change goes with what the
+- Writing: `StudentsStore`, `AttendanceStore`, `MarksStore` and `DiaryStore` keep what was entered and `Uploads` sends it. A change goes with what the
   person saw before (`base`). When the school has something else by then, both are shown and a person chooses. No clock decides.
 - What the server refuses stays in the list "Saved on this phone" with the reason until a person removes it.
+- New students (`StudentsStore`): the server hands out admission numbers, ids and signed cards in advance (`POST /students/reserve`), so a
+  student has all three at once. They are uploaded first, because marks and attendance may be about them. The father's CNIC stays in the
+  encrypted database only until the student is uploaded.
+- QR cards are drawn and printed on the phone (`CardSheet.kt`). When the phone does not have every card of a class, the server makes the PDF.
+- An Excel file is checked by the server, or on the phone when there is no answer or when students still wait here (`ImportFile.kt`,
+  `ImportRows.kt`, `ImportTemplate.kt`). Both are tested with `openapi/import-cases.json`. The phone does not know the numbers of removed
+  students or whole CNICs, so the server can still refuse a student later; that student then waits for an admin.
 - `Keeper` reads ahead, slowly, what the screens of a teacher's classes need.
 - `ResultsCalc.kt` repeats the server's calculation of results. Both are tested with `openapi/results-cases.json`.
 - After 30 days without an answer of the server the app is locked until there is one. What waits is kept.
