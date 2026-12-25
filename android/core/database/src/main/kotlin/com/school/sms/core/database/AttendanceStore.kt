@@ -2,6 +2,7 @@ package com.school.sms.core.database
 
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
+import com.school.sms.core.network.Fresh
 import com.school.sms.core.network.SessionState
 import com.school.sms.core.network.SessionStore
 import com.school.sms.core.network.api.AttendanceApi
@@ -14,16 +15,13 @@ import com.school.sms.core.network.api.ErrorCode
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.ScanRequest
 import com.school.sms.core.network.api.ScanResultResult
+import com.school.sms.core.network.api.SectionDayStatus
+import com.school.sms.core.network.api.StatusCounts
 import com.school.sms.core.network.api.SyncItem
 import com.school.sms.core.network.api.SyncRequest
 import com.school.sms.core.network.api.SyncResult
 import com.school.sms.core.network.apiCall
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
@@ -34,7 +32,7 @@ import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 
-data class Child(val studentId: String, val rollNo: Int?, val name: String, val known: KnownEntry?, val waiting: WaitingEntry?, val without: WithoutEntry? = null)
+data class Child(val studentId: String, val rollNo: Int?, val name: String, val known: KnownEntry?, val waiting: WaitingEntry?, val without: WithoutEntry? = null, val correction: Correction? = null)
 
 /** One class on one day, as far as this phone knows. [saved]: the server counts the day as taken. [saving]: staff saved it here and the server does not know yet. */
 data class ClassDay(val children: List<Child>, val saved: Boolean, val saving: String? = null)
@@ -57,13 +55,6 @@ internal fun scanStatus(at: Instant, cutoff: String?): AttendanceStatus {
     return if (late) AttendanceStatus.LATE else AttendanceStatus.PRESENT
 }
 
-enum class UploadOutcome { DONE, OFFLINE, SIGNED_OUT }
-
-/** Asks the phone to upload once there is internet, also when the app is closed. */
-fun interface UploadScheduler {
-    fun schedule()
-}
-
 /**
  * Attendance on this phone. Saving always works, without internet too; the entries wait here until [upload] has an answer for
  * them. The server's rules decide: the first entry of a child and day stays, and an upload may be repeated.
@@ -71,7 +62,7 @@ fun interface UploadScheduler {
 @Singleton
 class AttendanceStore @Inject constructor(
     private val dao: AttendanceDao,
-    private val api: AttendanceApi,
+    @Fresh private val api: AttendanceApi,
     private val session: SessionStore,
     private val scheduler: UploadScheduler,
     private val device: DeviceId,
@@ -80,9 +71,10 @@ class AttendanceStore @Inject constructor(
     /** Class lists fetched since the app started: person, class and day. */
     private val ahead = mutableSetOf<Triple<String, String, String>>()
 
-    @OptIn(ExperimentalCoroutinesApi::class)
-    val waiting: Flow<List<WaitingEntry>> = session.state.map { (it as? SessionState.SignedIn)?.me?.id }.distinctUntilChanged()
-        .flatMapLatest { user -> if (user == null) flowOf(emptyList()) else dao.watchAll(user) }
+    val waiting: Flow<List<WaitingEntry>> = session.forUser(dao::watchAll)
+
+    /** Entries that the school has and that were changed here. */
+    val corrections: Flow<List<Correction>> = session.forUser(dao::watchCorrections)
 
     /** The classes the person may mark, from the last time there was internet. */
     suspend fun sections(): List<SectionRow> = session.userId?.let { dao.sections(it) }.orEmpty()
@@ -97,6 +89,21 @@ class AttendanceStore @Inject constructor(
         }
     }
 
+    /**
+     * How today stands as far as this phone knows, for when the server cannot be reached. Null when it has no class list. Whether today is
+     * a day off is the server's to say: it is told by [dayOff].
+     */
+    suspend fun dayStatus(date: String, dayOff: Boolean = false): AttendanceDayStatus? {
+        val rooms = sections().ifEmpty { return null }
+        return AttendanceDayStatus(date, dayOff, rooms.map { room ->
+            val day = day(room.sectionId, date)
+            val taken = day != null && (day.saved || day.saving != null || day.children.any { it.waiting?.source == AttendanceSource.MANUAL && it.waiting.problem == null })
+            val marks = day?.children.orEmpty().mapNotNull { c -> c.waiting?.takeIf { it.problem == null }?.status ?: c.known?.status }
+            fun count(s: AttendanceStatus) = marks.count { it == s }
+            SectionDayStatus(room.sectionId, room.className, room.sectionName, taken, if (!taken) null else StatusCounts(count(AttendanceStatus.PRESENT), count(AttendanceStatus.ABSENT), count(AttendanceStatus.LATE), count(AttendanceStatus.LEAVE)))
+        })
+    }
+
     /** What the phone knows, without asking the server. Null when it has never seen the class list. */
     suspend fun day(section: String, date: String): ClassDay? {
         val user = session.userId ?: return null
@@ -104,7 +111,14 @@ class AttendanceStore @Inject constructor(
         val known = dao.known(user, section, date).associateBy { it.studentId }
         val waiting = dao.waiting(user, section, date).associateBy { it.studentId }
         val without = dao.withoutEntry(user, section, date).associateBy { it.studentId }
-        return ClassDay(roster.map { Child(it.studentId, it.rollNo, it.name, known[it.studentId], waiting[it.studentId], without[it.studentId]) }, dao.isSaved(user, section, date), dao.dayToSave(user, section, date)?.at)
+        val corrected = dao.corrections(user, section, date).associateBy { it.studentId }
+        val children = roster.map { r ->
+            // A change that waits is shown as if the school had it already.
+            val correction = corrected[r.studentId]?.takeIf { it.entryId == known[r.studentId]?.entryId }
+            val entry = known[r.studentId]?.let { k -> if (correction == null) k else k.copy(status = correction.status, changedAt = correction.at) }
+            Child(r.studentId, r.rollNo, r.name, entry, waiting[r.studentId], without[r.studentId], correction)
+        }
+        return ClassDay(children, dao.isSaved(user, section, date), dao.dayToSave(user, section, date)?.at)
     }
 
     /** Asks the server and keeps the answer. Returns why it failed, or null. */
@@ -228,7 +242,53 @@ class AttendanceStore @Inject constructor(
         scheduler.schedule()
     }
 
-    /** Changes an entry that the server has. Needs internet and a reason. */
+    /** Changes an entry that the school has. It waits here until there is internet; the school refuses it when somebody else changed the entry meanwhile. */
+    suspend fun change(child: Child, status: AttendanceStatus, reason: String, at: Instant = Instant.now()) {
+        val user = session.userId ?: return
+        val entry = child.known ?: return
+        val before = dao.correction(user, entry.entryId)?.takeIf { it.problem == null }
+        val base = before?.base ?: entry.status
+        if (status == base && before?.tried.isNullOrEmpty()) dao.removeCorrection(user, entry.entryId)
+        else dao.putCorrection(Correction(user, entry.entryId, child.studentId, entry.sectionId, entry.date, child.rollNo, child.name, status, base, reason, "$at", before?.tried.orEmpty()))
+        dao.removeWaiting(user, listOf(child.studentId), entry.date)
+        scheduler.schedule()
+    }
+
+    suspend fun dismiss(correction: Correction) = dao.removeCorrection(correction.userId, correction.entryId)
+
+    private suspend fun sendCorrections(user: String): UploadOutcome {
+        while (true) {
+            val row = dao.correctionsToSend(user).firstOrNull() ?: return UploadOutcome.DONE
+            dao.correctionTried(user, row.entryId, (row.triedStatuses + row.status.value).distinct().joinToString(" "))
+            when (val r = apiCall { api.correctAttendance(row.entryId, CorrectionRequest(row.status, row.reason, row.base)) }) {
+                is ApiResult.Success -> {
+                    dao.putKnown(listOf(KnownEntry(user, row.studentId, row.date, row.sectionId, row.entryId, r.value.status, r.value.markedAt, r.value.correctedAt)))
+                    // Changed again while this was on its way: the new change goes next.
+                    if (dao.removeCorrection(user, row.entryId, row.at) == 0) dao.correctionBase(user, row.entryId, row.status)
+                }
+                is ApiResult.Failure -> {
+                    if (r.error.isSignedOut) return UploadOutcome.SIGNED_OUT
+                    if (r.error.isPassing) return UploadOutcome.OFFLINE
+                    val status = (r.error as ApiFailure.Refused).status
+                    if (status == 409) {
+                        val failure = refreshDay(user, row.sectionId, row.date)
+                        if (failure != null && (failure.isPassing || failure.isSignedOut)) return if (failure.isSignedOut) UploadOutcome.SIGNED_OUT else UploadOutcome.OFFLINE
+                        val now = dao.knownFor(user, row.studentId, row.date)?.status
+                        // An earlier try of this phone arrived without its answer: that is no difference between two people.
+                        if (now != null && now != row.base && now.value in row.triedStatuses) {
+                            dao.correctionBase(user, row.entryId, now)
+                            continue
+                        }
+                    }
+                    dao.correctionProblem(user, row.entryId, row.at, when (status) { 409 -> "changed_meanwhile"; 403 -> "not_allowed"; 404 -> "entry_gone"; else -> "invalid" })
+                }
+            }
+        }
+    }
+
+    private val Correction.triedStatuses get() = tried.split(" ").filter(String::isNotEmpty)
+
+    /** Settles an entry that was marked twice. The list of those comes from the server, so this needs internet too. */
     suspend fun correct(entryId: String, status: AttendanceStatus, reason: String): ApiFailure? {
         val user = session.userId ?: return signedOut
         return when (val r = apiCall { api.correctAttendance(entryId, CorrectionRequest(status, reason)) }) {
@@ -247,27 +307,32 @@ class AttendanceStore @Inject constructor(
 
     /** Sends what waits, in parts, until nothing is left or there is no answer. Safe to call at any time and from anywhere. */
     suspend fun upload(): UploadOutcome = uploading.withLock {
+        val user = session.userId ?: return@withLock UploadOutcome.SIGNED_OUT
+        val entries = sendEntries()
+        if (entries == UploadOutcome.DONE) sendCorrections(user) else entries
+    }
+
+    private suspend fun sendEntries(): UploadOutcome {
         while (true) {
-            val user = session.userId ?: return@withLock UploadOutcome.SIGNED_OUT
-            val batch = dao.toSend(user, BATCH).ifEmpty { return@withLock saveDays(user) }
+            val user = session.userId ?: return UploadOutcome.SIGNED_OUT
+            val batch = dao.toSend(user, BATCH).ifEmpty { return saveDays(user) }
             when (val r = send(batch)) {
                 is ApiResult.Success -> settle(user, batch, r.value)
                 is ApiResult.Failure -> {
                     val refused = r.error as? ApiFailure.Refused
-                    if (refused?.status == 401) return@withLock UploadOutcome.SIGNED_OUT
-                    if (refused == null || refused.status != 422) return@withLock UploadOutcome.OFFLINE
+                    if (refused?.status == 401) return UploadOutcome.SIGNED_OUT
+                    if (refused == null || refused.status != 422) return UploadOutcome.OFFLINE
                     // One unreadable entry must not hold up the others: find it by sending them one at a time.
                     for (entry in batch) {
                         when (val one = send(listOf(entry))) {
                             is ApiResult.Success -> settle(user, listOf(entry), one.value)
                             is ApiResult.Failure ->
-                                if ((one.error as? ApiFailure.Refused)?.status == 422) dao.setProblem(entry.clientUuid, "invalid") else return@withLock UploadOutcome.OFFLINE
+                                if ((one.error as? ApiFailure.Refused)?.status == 422) dao.setProblem(entry.clientUuid, "invalid") else return UploadOutcome.OFFLINE
                         }
                     }
                 }
             }
         }
-        @Suppress("UNREACHABLE_CODE") UploadOutcome.DONE
     }
 
     private suspend fun send(batch: List<WaitingEntry>) = apiCall {
@@ -322,7 +387,7 @@ class AttendanceStore @Inject constructor(
     /** Something may be waiting from last time. */
     suspend fun resume() {
         val user = session.userId ?: return
-        if (dao.countToSend(user) > 0 || dao.daysToSave(user).isNotEmpty()) scheduler.schedule()
+        if (dao.countToSend(user) > 0 || dao.correctionsToSend(user).isNotEmpty() || dao.daysToSave(user).isNotEmpty()) scheduler.schedule()
     }
 
     suspend fun forgetLists(user: String) {

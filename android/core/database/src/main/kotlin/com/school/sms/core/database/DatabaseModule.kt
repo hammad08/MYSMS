@@ -1,12 +1,14 @@
 package com.school.sms.core.database
 
 import android.content.Context
-import androidx.room.Room
+import com.school.sms.core.network.AnswerStore
+import com.school.sms.core.network.SavedAnswer
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.time.Instant
 import java.util.UUID
 import javax.inject.Singleton
 
@@ -18,7 +20,21 @@ data class DeviceId(val value: String)
 internal object DatabaseModule {
     @Provides
     @Singleton
-    fun database(@ApplicationContext context: Context): SchoolDatabase = Room.databaseBuilder(context, SchoolDatabase::class.java, "school.db").build()
+    fun database(@ApplicationContext context: Context): SchoolDatabase = openSchoolDatabase(context)
+
+    @Provides
+    fun changeDao(db: SchoolDatabase): ChangeDao = db.changes()
+
+    @Provides
+    fun answerDao(db: SchoolDatabase): AnswerDao = db.answers()
+
+    @Provides
+    @Singleton
+    fun answerStore(dao: AnswerDao): AnswerStore = object : AnswerStore {
+        override fun read(user: String, question: String) = dao.read(user, question)?.let { SavedAnswer(it.body, it.tag, Instant.ofEpochMilli(it.at)) }
+        override fun write(user: String, question: String, answer: SavedAnswer) = dao.write(AnswerRow(user, question, answer.body, answer.tag, answer.at.toEpochMilli()))
+        override fun delete(user: String, question: String) = dao.delete(user, question)
+    }
 
     @Provides
     fun attendanceDao(db: SchoolDatabase): AttendanceDao = db.attendance()

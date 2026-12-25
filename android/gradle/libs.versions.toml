@@ -23,6 +23,9 @@ mockk = "1.13.13"
 turbine = "1.2.0"
 robolectric = "4.14.1"
 roborazzi = "1.32.2"
+# The last one for Kotlin 2.0 and Room 2.6; newer ones need both upgraded.
+sqlcipher = "4.13.0"
+androidxTest = "1.6.2"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -49,6 +52,8 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version.ref = "workmanager" }
 androidx-work-testing = { module = "androidx.work:work-testing", version.ref = "workmanager" }
+sqlcipher = { module = "net.zetetic:sqlcipher-android", version.ref = "sqlcipher" }
+androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidxTest" }
 camerax-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
 camerax-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
 camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }

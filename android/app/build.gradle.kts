@@ -58,6 +58,8 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        // The encrypted database needs a real phone: see core/database/src/androidTest.
+        unitTests.all { it.systemProperty("school.database", "plain") }
     }
 }
 

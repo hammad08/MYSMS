@@ -19,8 +19,11 @@ interface SecretStore {
 }
 
 /** Encrypts with a key that the Android Keystore never hands out, so a copy of the app's files is of no use elsewhere. */
-internal class KeystoreSecretStore(context: Context) : SecretStore {
-    private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+class KeystoreSecretStore(context: Context, private val name: String) : SecretStore {
+    private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
+
+    /** Something was written. [read] can still fail, when the phone cannot reach its key. */
+    val exists get() = prefs.contains(FIELD)
 
     override fun read(): String? {
         val stored = prefs.getString(FIELD, null) ?: return null
@@ -45,7 +48,7 @@ internal class KeystoreSecretStore(context: Context) : SecretStore {
         }
         val stored = encrypt(value) ?: run {
             // A damaged key would fail at every sign-in. What it protected is unreadable anyway, so make a new one.
-            try { KeyStore.getInstance(PROVIDER).apply { load(null) }.deleteEntry(ALIAS) } catch (_: GeneralSecurityException) { }
+            try { KeyStore.getInstance(PROVIDER).apply { load(null) }.deleteEntry(name) } catch (_: GeneralSecurityException) { }
             encrypt(value)
         }
         // Without a working keystore the sign-in lasts until the app closes; it is never written down unprotected.
@@ -64,15 +67,14 @@ internal class KeystoreSecretStore(context: Context) : SecretStore {
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance(PROVIDER).apply { load(null) }
-        (store.getKey(ALIAS, null) as SecretKey?)?.let { return it }
-        val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        (store.getKey(name, null) as SecretKey?)?.let { return it }
+        val spec = KeyGenParameterSpec.Builder(name, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build()
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, PROVIDER).apply { init(spec) }.generateKey()
     }
 
     private companion object {
         const val PROVIDER = "AndroidKeyStore"
-        const val ALIAS = "session"
         const val FIELD = "value"
         const val CIPHER = "AES/GCM/NoPadding"
         const val IV_BYTES = 12

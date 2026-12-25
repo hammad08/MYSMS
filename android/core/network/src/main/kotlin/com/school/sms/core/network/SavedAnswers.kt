@@ -1,0 +1,170 @@
+package com.school.sms.core.network
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import okhttp3.Interceptor
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import java.io.IOException
+import java.time.Duration
+import java.time.Instant
+import java.util.concurrent.TimeUnit
+import javax.inject.Qualifier
+
+/** What the server last said to one question, kept on the phone. [tag] is the server's own mark of this answer (ETag). */
+data class SavedAnswer(val body: String, val tag: String?, val at: Instant)
+
+/** Where answers are kept, for each person apart. Called from network threads. */
+interface AnswerStore {
+    fun read(user: String, question: String): SavedAnswer?
+    fun write(user: String, question: String, answer: SavedAnswer)
+    fun delete(user: String, question: String)
+}
+
+/** For calls that need the server itself and not what the phone remembers of it: uploads, and what is read to upload. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class Fresh
+
+/** The time of the last answer of the server, kept over restarts. */
+interface LastAnswer {
+    fun read(): Instant?
+    fun write(at: Instant)
+}
+
+/** Whether the server can be reached, judged only by what became of real calls. */
+class Connection(private val last: LastAnswer, val now: () -> Instant = Instant::now) {
+    private val _showing = MutableStateFlow<Instant?>(null)
+
+    /** Not null while screens show what was saved on the phone: when that was. */
+    val showing: StateFlow<Instant?> = _showing.asStateFlow()
+
+    private val _lastAnswer = MutableStateFlow(last.read())
+    val lastAnswer: StateFlow<Instant?> = _lastAnswer.asStateFlow()
+
+    @Volatile private var failedAt: Instant? = null
+
+    /** A moment ago there was no answer, so what is saved is shown at once instead of waiting again. */
+    internal val justFailed get() = failedAt?.let { Duration.between(it, now()).abs() < PAUSE } == true
+
+    internal fun answered() {
+        failedAt = null
+        _showing.value = null
+        val at = now()
+        // Written down once a minute at most: a screen may ask many questions at once.
+        if (_lastAnswer.value?.let { Duration.between(it, at).abs() < Duration.ofMinutes(1) } == true) return
+        _lastAnswer.value = at
+        last.write(at)
+    }
+
+    internal fun failed() { failedAt = now() }
+
+    internal fun shown(savedAt: Instant) { _showing.value = minOf(_showing.value ?: savedAt, savedAt) }
+
+    /** Ask the server again at once: the person tapped "Try again". */
+    fun tryAgain() { failedAt = null }
+
+    private companion object { val PAUSE: Duration = Duration.ofSeconds(10) }
+}
+
+/**
+ * Keeps the answers that screens need and gives them back when the server cannot be reached. Without [fallback] it only keeps them.
+ * A question asked again carries the mark of the answer that is on the phone, so an unchanged one costs next to nothing.
+ */
+internal class SavedAnswersInterceptor(private val answers: AnswerStore, private val tokens: TokenStore, private val connection: Connection, private val fallback: Boolean) : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val user = tokens.read()?.user
+        val question = question(request)
+        if (question == null || user == null) return chain.proceed(request).also { if (it.code < 500) connection.answered() }
+        val saved = answers.read(user, question)
+        val asked = if (saved?.tag == null) request else request.newBuilder().header("If-None-Match", saved.tag).build()
+        if (saved == null || !fallback) return keep(user, question, saved, asked, request, chain.proceed(asked))
+        if (connection.justFailed) return fromPhone(request, saved)
+        val hurried = chain.withConnectTimeout(PATIENCE_S, TimeUnit.SECONDS).withReadTimeout(PATIENCE_S, TimeUnit.SECONDS)
+        val response = try {
+            hurried.proceed(asked)
+        } catch (e: IOException) {
+            if (chain.call().isCanceled()) throw e
+            connection.failed()
+            return fromPhone(request, saved)
+        }
+        if (response.code >= 500 || response.code == 429) {
+            response.close()
+            return fromPhone(request, saved)
+        }
+        return try {
+            keep(user, question, saved, asked, request, response)
+        } catch (e: IOException) { // the connection broke in the middle of the answer
+            if (chain.call().isCanceled()) throw e
+            connection.failed()
+            fromPhone(request, saved)
+        }
+    }
+
+    private fun keep(user: String, question: String, saved: SavedAnswer?, asked: Request, request: Request, response: Response): Response {
+        // Signed out, or somebody else signed in, while the server was answering: this must not stay.
+        val mine = tokens.read()?.user == user
+        if (response.code < 500 && response.code != 200) connection.answered()
+        return when {
+            response.code == 304 && saved != null && asked !== request -> {
+                response.close()
+                if (mine) answers.write(user, question, saved.copy(at = connection.now()))
+                answer(request, saved)
+            }
+            response.code == 403 || response.code == 404 -> response.also { answers.delete(user, question) }
+            response.code == 200 -> {
+                val body = response.body ?: return response
+                val type = body.contentType()
+                if (type?.subtype != "json") { // a page of the Wi-Fi that asks to sign in, not the school's server
+                    response.close()
+                    throw IOException("Not an answer of the server")
+                }
+                val text = body.string()
+                connection.answered()
+                if (mine && text.length <= MOST) answers.write(user, question, SavedAnswer(text, response.header("ETag"), connection.now()))
+                response.newBuilder().body(text.toResponseBody(type)).build()
+            }
+            else -> response
+        }
+    }
+
+    private fun fromPhone(request: Request, saved: SavedAnswer): Response {
+        connection.shown(saved.at)
+        return answer(request, saved)
+    }
+
+    private fun answer(request: Request, saved: SavedAnswer) =
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(saved.body.toResponseBody("application/json; charset=utf-8".toMediaType())).build()
+
+    companion object {
+        /** Somebody stands in front of the screen; the server may need a minute to wake up. */
+        private const val PATIENCE_S = 4
+
+        /** One row of the phone's database cannot be read back beyond this. */
+        private const val MOST = 900_000
+
+        /**
+         * The lists that a teacher or an admin works with. Never a whole student record (it holds the CNIC), a file, or anything about
+         * messages: those are not for keeping.
+         */
+        private val KEPT = Regex(
+            "(home|sessions|classes|sections|sections/[^/]+|subjects|class-subjects|settings/attendance|exams/terms|exams/max-marks|exams/marks|" +
+                "results/section/[^/]+|results/student/[^/]+|attendance/status|attendance/daily|attendance/monthly|attendance/student/[^/.]+|diary|students)",
+        )
+
+        /** What is asked, without the address of the server. Null when the answer is not kept. */
+        fun question(request: Request): String? {
+            if (request.method != "GET") return null
+            val path = request.url.encodedPath.substringAfter("/api/v1/", "")
+            if (!KEPT.matches(path)) return null
+            // A search is different every time and would only fill the phone.
+            if (request.url.queryParameter("q") != null || request.url.queryParameter("admissionNo") != null) return null
+            return path + request.url.encodedQuery?.let { "?$it" }.orEmpty()
+        }
+    }
+}
