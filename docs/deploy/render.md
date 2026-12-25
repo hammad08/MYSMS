@@ -52,7 +52,7 @@ Save and deploy. When the log says `School "…" and its admin made`, delete the
 ## Later
 
 - **A gate phone account:** add `SETUP_DB_PASSWORD` and `SETUP_ADMIN_PASSWORD` again with `SETUP_GATE_EMAIL` and `SETUP_GATE_PASSWORD` (10 characters or more). `SETUP_SCHOOL_NAME` must still be the school's name. Delete the passwords and `SETUP_GATE_EMAIL` afterwards. The admin's password in the app does not change.
-- **A new version** is deployed by itself when it is merged and its checks are green. If it needs a newer database, the log asks for `SETUP_DB_PASSWORD` once more; until then Render keeps the old version running.
+- **A new version** is deployed by itself when it is merged and its checks are green. If it needs a newer database, the log asks for `SETUP_DB_PASSWORD` once more; until then Render keeps the old version running. The `version` that `/health` answers is the start of the commit that is running.
 - **Visitor addresses.** `TRUST_PROXY=3` is not in Render's documentation. Checked on the online server on 23 December 2026: every internet connection has its own limit, and a made-up address in the request does not get around it.
 
 ## A database that was set up by hand

@@ -25,6 +25,11 @@ describe('variables on a host without a shell', () => {
     expect(cfg.fieldEnc.active.id).toBe('k1');
     expect(plan.ownerUrl).toBeUndefined(); expect(plan.school).toBeUndefined();
   });
+  it('names the commit it was built from as its version', () => {
+    const version = (over: Record<string, string>) => loadConfig({ ...typed(over), ...planHosted(typed(over), '/ca.crt').env }).version;
+    expect(version({ RENDER_GIT_COMMIT: '2aaf438e00000000000000000000000000000000' })).toBe('2aaf438');
+    expect(version({ RENDER_GIT_COMMIT: '2aaf438e', APP_VERSION: '1.2.0' })).toBe('1.2.0');
+  });
   it('uses the owner in session mode only while the password is there, and takes a pasted link for the host', () => {
     const plan = planHosted(typed({ ...school, SUPABASE_DB_HOST: 'postgresql://postgres.abcdefgh:[YOUR-PASSWORD]@aws-0-eu-central-1.pooler.supabase.com:5432/postgres' }), '/ca.crt');
     const db = new URL(plan.ownerUrl!);
