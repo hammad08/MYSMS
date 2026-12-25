@@ -7,6 +7,10 @@ import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.all
 import com.school.sms.core.network.api.AttendanceApi
+import com.school.sms.core.network.api.AttendanceSource
+import com.school.sms.core.network.api.DailyReportCounts
+import com.school.sms.core.network.api.MonthlyReportRow
+import com.school.sms.core.network.api.StatusCounts
 import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.AttendanceEntry
 import com.school.sms.core.network.api.AttendanceReportsApi
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.DayOfWeek
@@ -88,6 +93,24 @@ internal class MonthSum(val month: YearMonth, entries: List<AttendanceEntry>) {
 internal fun byMonth(entries: List<AttendanceEntry>): List<MonthSum> =
     entries.groupBy { YearMonth.from(LocalDate.parse(it.date)) }.toSortedMap(reverseOrder()).map { (m, list) -> MonthSum(m, list) }
 
+/** The month's sheet has every mark, but not who made it and when; nothing on the screen shows that. */
+private fun entry(row: MonthlyReportRow, date: String, status: AttendanceStatus) =
+    AttendanceEntry("", "", row.studentId, row.name, row.rollNo, date, status, AttendanceSource.MANUAL, "", "", null, null, false, null, null)
+
+internal fun dailyFromMonth(month: MonthlyReport, date: String): DailyReport {
+    val at = month.dates.indexOf(date)
+    val entries = if (at < 0) emptyList() else month.rows.mapNotNull { r -> r.marks[at]?.let { entry(r, date, it) } }
+    fun count(s: AttendanceStatus) = entries.count { it.status == s }
+    return DailyReport(month.sectionId, date, at >= 0, DailyReportCounts(count(AttendanceStatus.PRESENT), count(AttendanceStatus.ABSENT), count(AttendanceStatus.LATE), count(AttendanceStatus.LEAVE), if (at < 0) 0 else month.rows.count { it.unmarked > 0 && it.marks[at] == null }), entries)
+}
+
+internal fun studentFromMonth(month: MonthlyReport, student: String): StudentAttendanceReport? {
+    val row = month.rows.find { it.studentId == student } ?: return null
+    val entries = month.dates.zip(row.marks).mapNotNull { (date, status) -> status?.let { entry(row, date, it) } }
+    val m = YearMonth.parse(month.month)
+    return StudentAttendanceReport(student, "${m.atDay(1)}", "${m.atEndOfMonth()}", entries.size, row.present, row.absent, row.late, row.leave, row.percentage, entries)
+}
+
 @HiltViewModel
 class ReportsViewModel @Inject constructor(
     private val attendance: AttendanceApi, private val reports: AttendanceReportsApi, private val students: StudentsApi, private val settings: SettingsApi,
@@ -135,7 +158,7 @@ class ReportsViewModel @Inject constructor(
         if (section == null) return
         val date = _state.value.date.toString()
         listing = viewModelScope.launch {
-            when (val r = apiCall { reports.getDailyAttendance(section.sectionId, date) }) {
+            when (val r = apiCall { orFromMonths({ reports.getDailyAttendance(section.sectionId, date) }) { dailyFromMonth(monthOf(section, YearMonth.parse(date.take(7))), date) } }) {
                 is ApiResult.Success -> _state.update { it.copy(names = r.value) }
                 is ApiResult.Failure -> _state.update { it.copy(message = text(r.error)) }
             }
@@ -213,7 +236,7 @@ class ReportsViewModel @Inject constructor(
     private suspend fun fetch() {
         val s = _state.value
         when (s.kind) {
-            ReportKind.DAY -> attendance.getAttendanceStatus(s.date.toString()).let { r -> _state.update { it.copy(day = r) } }
+            ReportKind.DAY -> orFromMonths({ attendance.getAttendanceStatus(s.date.toString()) }) { dayFromMonths(s) }.let { r -> _state.update { it.copy(day = r) } }
             ReportKind.MONTH ->
                 if (s.section == null) choose(true)
                 else reports.getMonthlyAttendance(s.section.sectionId, s.yearMonth.toString()).let { r -> _state.update { it.copy(month = r) } }
@@ -222,10 +245,29 @@ class ReportsViewModel @Inject constructor(
                 else {
                     val from = if (s.wholeSession) null else s.yearMonth.atDay(1).toString()
                     val to = if (s.wholeSession) s.today else minOf(s.yearMonth.atEndOfMonth(), s.today)
-                    reports.getStudentAttendance(s.pupil.id, from, to.toString()).let { r -> _state.update { it.copy(student = r) } }
+                    // Of the whole session the phone may have only a part, and half a report would be wrong.
+                    orFromMonths({ reports.getStudentAttendance(s.pupil.id, from, to.toString()) }) { s.section?.takeUnless { s.wholeSession }?.let { studentFromMonth(monthOf(it, s.yearMonth), s.pupil.id) } }
+                        .let { r -> _state.update { it.copy(student = r) } }
                 }
         }
     }
+
+    /** Without an answer, the report is worked out from the months that are on this phone. */
+    private suspend fun <T : Any> orFromMonths(ask: suspend () -> T, own: suspend () -> T?): T = try {
+        ask()
+    } catch (e: IOException) {
+        own() ?: throw e
+    }
+
+    private suspend fun monthOf(section: SectionDayStatus, month: YearMonth) = reports.getMonthlyAttendance(section.sectionId, "$month")
+
+    private suspend fun dayFromMonths(s: ReportsState) = AttendanceDayStatus(
+        "${s.date}", s.date.dayOfWeek in s.weeklyOff,
+        s.sections.map { room ->
+            val d = dailyFromMonth(monthOf(room, YearMonth.from(s.date)), "${s.date}")
+            room.copy(saved = d.taken, counts = d.counts.takeIf { d.taken }?.run { StatusCounts(present, absent, late, leave) })
+        },
+    )
 
     private fun text(e: ApiFailure) = if (e == ApiFailure.Offline) UiR.string.ui_offline else UiR.string.ui_unexpected
 }

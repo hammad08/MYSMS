@@ -10,12 +10,22 @@ export class MarksQuery {
   @IsOptional() @IsUUID() subjectId?: string;
 }
 
+const DECIMAL = /^\d{1,6}(\.\d{1,6})?$/;
+
+/** What the cell held when the phone last heard from the server; obtained null = it was empty. */
+export class MarkBaseDto {
+  @ValidateIf((_o, v) => v !== null) @IsString() @Matches(DECIMAL, { message: 'obtained must be a non-negative decimal string' }) obtained!: string | null;
+  @IsBoolean() is_absent!: boolean;
+}
+
 export class MarkEntryDto {
   @IsUUID() enrollment_id!: string;
   @IsUUID() class_subject_id!: string;
   /** Decimal string, or null (not entered; clears the cell). With is_absent true it must be null or "0". */
-  @ValidateIf((_o, v) => v !== null) @IsString() @Matches(/^\d{1,6}(\.\d{1,6})?$/, { message: 'obtained must be a non-negative decimal string' }) obtained!: string | null;
+  @ValidateIf((_o, v) => v !== null) @IsString() @Matches(DECIMAL, { message: 'obtained must be a non-negative decimal string' }) obtained!: string | null;
   @IsBoolean() is_absent!: boolean;
+  /** With it, the save is refused as stale when the cell holds something else by now, whoever wrote it and whenever. No clock is involved, so a phone may upload days later. */
+  @IsOptional() @ValidateNested() @Type(() => MarkBaseDto) base?: MarkBaseDto;
 }
 
 export class MarksBulkDto {

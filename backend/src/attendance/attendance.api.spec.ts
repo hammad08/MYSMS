@@ -232,6 +232,13 @@ describe('corrections', () => {
     const log = await sql(`SELECT actor_role, before->>'status' AS was, after->>'status' AS now, reason FROM audit_logs WHERE action='attendance.correct' AND entity_id=$1 ORDER BY created_at`, [id]);
     expect(log).toEqual([{ actor_role: 'teacher', was: 'present', now: 'leave', reason: 'Letter received' }, { actor_role: 'admin', was: 'leave', now: 'absent', reason: 'Letter was for another day' }]);
   });
+  it('a correction made offline may arrive twice, and does not undo one that somebody else made meanwhile', async () => {
+    const id = await mark(1), late = (who: Who, status: string, base_status: string) => as(who, 'patch', `/attendance/${id}`, { status, reason: 'Seen at the gate', base_status });
+    expect((await late('teacher', 'late', 'present')).body).toMatchObject({ status: 'late' });
+    expect((await late('teacher', 'late', 'present')).body).toMatchObject({ status: 'late', corrected: true });
+    expect((await late('admin', 'absent', 'present')).status).toBe(409);
+    expect(await sql(`SELECT new_status FROM attendance_corrections`)).toEqual([{ new_status: 'late' }]);
+  });
   it('stays inside the section and the school', async () => {
     const id = await mark(0), body = { status: 'late', reason: 'Came at nine' };
     expect((await as('admin', 'patch', `/attendance/${id}`, body, env.B)).status).toBe(404);

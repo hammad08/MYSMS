@@ -42,29 +42,18 @@
     <string name="marks_absent">غیر حاضر</string>
     <string name="marks_admin_sets">پہلے ایڈمن کو کل نمبر مقرر کرنے ہوں گے۔</string>
     <string name="marks_all_done">تمام نمبر درج ہیں۔ درست کرنے کے لیے نام کو چھوئیں۔</string>
-    <string name="marks_attendance">اس کی بجائے حاضری لگائیں</string>
-    <string name="marks_attendance_detail">حاضری انٹرنیٹ کے بغیر بھی لگتی ہے۔</string>
     <string name="marks_delete">آخری ہندسہ مٹائیں</string>
     <string name="marks_done">%2$d میں سے %1$d مکمل</string>
     <string name="marks_fail">%1$s فیل</string>
     <string name="marks_for">%1$s کے نمبر</string>
     <string name="marks_leave">ان نمبروں کے بغیر جائیں</string>
     <string name="marks_locked">یہ نمبر بند ہیں۔ ایڈمن انہیں کلاس کے نتائج میں کھول سکتا ہے۔</string>
-    <string name="marks_locked_meanwhile">نمبر ابھی بند کیے گئے۔ محفوظ نہیں ہوئے: %1$s۔</string>
     <string name="marks_lost_title">محفوظ کیے بغیر جائیں؟</string>
-    <string name="marks_lost">ابھی محفوظ نہیں ہوئے: %1$s۔ لکھ لیں، یا یہیں رہ کر دوبارہ کوشش کریں۔</string>
+    <string name="marks_lost">محفوظ نہیں ہوئے: %1$s۔ یہ کل نمبروں سے زیادہ ہے۔</string>
     <string name="marks_most">زیادہ سے زیادہ %1$s</string>
     <string name="marks_save">محفوظ کریں</string>
-    <string name="marks_not_there">ابھی محفوظ نہیں ہوئے: %1$s۔ ایپ کھلی رکھیں، اور انٹرنیٹ آنے پر دوبارہ کوشش کریں۔</string>
-    <string name="marks_offline">نمبر درج کرنے کے لیے انٹرنیٹ چاہیے</string>
-    <string name="marks_offline_do">وائی فائی یا موبائل ڈیٹا چلائیں، پھر جاری رکھیں۔</string>
     <string name="marks_point">اعشاریہ</string>
-    <string name="marks_refused">%1$s کے نمبر محفوظ نہیں ہوئے۔ دوبارہ درج کریں۔</string>
     <string name="marks_saved">محفوظ</string>
-    <string name="marks_saving">محفوظ ہو رہا ہے…</string>
-    <string name="marks_server">اسکول کا سرور جواب نہیں دے رہا</string>
-    <string name="marks_server_do">چند منٹ بعد دوبارہ کوشش کریں۔</string>
-    <string name="marks_stale">کسی اور نے %1$s کے نمبر بدل دیے ہیں۔ اب ان کے درج کیے نمبر نظر آ رہے ہیں۔</string>
     <string name="marks_title">%1$s، کل نمبر %2$s</string>
     <string name="max_below">کسی طالب علم کے نمبر سرخ عدد سے زیادہ ہیں۔ بڑا عدد لکھیں، یا پہلے وہ نمبر درست کریں۔</string>
     <string name="max_locked">سرخ ٹرم کے نتائج بند ہیں۔ کل نمبر بدلنے سے پہلے انہیں کھولیں۔</string>
@@ -117,13 +106,11 @@
         <item quantity="one">نتائج سے پہلے %1$d نمبر باقی ہیں۔</item>
         <item quantity="other">نتائج سے پہلے %1$d نمبر باقی ہیں۔</item>
     </plurals>
-    <plurals name="marks_kept">
-        <item quantity="one">آپ کے درج کیے باقی %1$d نمبر محفوظ ہیں۔</item>
-        <item quantity="other">آپ کے درج کیے باقی %1$d نمبر محفوظ ہیں۔</item>
-    </plurals>
     <string name="grade_limits_above">کوئی گریڈ 100 سے اوپر شروع نہیں ہو سکتا۔</string>
     <string name="grade_replace_title">اپنی گریڈ کی حدیں بدل دیں؟</string>
     <string name="grade_replace_text">آپ کے اسکول کی اپنی حدیں %1$d%% پاس نمبر کے لیے ہیں۔ دوسرے پاس نمبر کے ساتھ معیاری حدیں لگ جائیں گی اور آپ کی حدیں باقی نہیں رہیں گی۔</string>
     <string name="grade_replace_do">معیاری حدیں لگائیں</string>
     <string name="exams_title_teacher">نمبر</string>
+    <plurals name="marks_waiting"><item quantity="one">%1$d اس فون میں محفوظ</item><item quantity="other">%1$d اس فون میں محفوظ</item></plurals>
+    <plurals name="results_waiting"><item quantity="one">یہاں %1$d نمبر ابھی صرف اس فون میں ہے۔ انٹرنیٹ آنے پر اسکول کو مل جائے گا۔</item><item quantity="other">یہاں %1$d نمبر ابھی صرف اس فون میں ہیں۔ انٹرنیٹ آنے پر اسکول کو مل جائیں گے۔</item></plurals>
 </resources>

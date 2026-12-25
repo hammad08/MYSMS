@@ -258,10 +258,12 @@ data class ClassWrite(
     @SerialName("display_order") val displayOrder: Int? = null,
 )
 
+/** base_status is the status that the person saw. With it, the same correction may be sent again, and it is refused (409) when somebody else changed the entry meanwhile. */
 @Serializable
 data class CorrectionRequest(
     val status: AttendanceStatus,
     val reason: String,
+    @SerialName("base_status") val baseStatus: AttendanceStatus? = null,
 )
 
 /** Term 3 only: (O1+O2+O3)/(T1+T2+T3). Passes on its own cumulative percentage. Values are null while a mark or maximum of any term is missing. */
@@ -716,6 +718,15 @@ data class MarkEntry(
     @SerialName("class_subject_id") val classSubjectId: String,
     val obtained: String?,
     @SerialName("is_absent") val isAbsent: Boolean,
+    /** What the cell held when the phone last heard from the server; obtained null = it was empty. With it, the save is refused as stale when the cell holds something else by now. */
+    val base: MarkEntryBase? = null,
+)
+
+/** What the cell held when the phone last heard from the server; obtained null = it was empty. With it, the save is refused as stale when the cell holds something else by now. */
+@Serializable
+data class MarkEntryBase(
+    val obtained: String?,
+    @SerialName("is_absent") val isAbsent: Boolean,
 )
 
 /** A saved mark, with who changed it last (for the stale check of autosave). */
@@ -749,6 +760,16 @@ data class MarksSaveResultRejected(
     @SerialName("class_subject_id") val classSubjectId: String,
     val code: String,
     val message: String,
+    /** Only with code stale. The mark that stands in the cell now. */
+    val current: MarksSaveResultRejectedCurrent? = null,
+)
+
+/** Only with code stale. The mark that stands in the cell now. */
+@Serializable
+data class MarksSaveResultRejectedCurrent(
+    val obtained: String?,
+    @SerialName("is_absent") val isAbsent: Boolean,
+    @SerialName("updated_by_name") val updatedByName: String?,
 )
 
 @Serializable
@@ -1548,6 +1569,15 @@ data class SectionResult(
     val publication: PublicationStatus,
     val complete: Boolean,
     val students: List<StudentResult>,
+    /** The scheme these results were graded with, so that a phone can work them out again with marks it has not uploaded yet. */
+    val grading: SectionResultGrading? = null,
+)
+
+/** The scheme these results were graded with, so that a phone can work them out again with marks it has not uploaded yet. */
+@Serializable
+data class SectionResultGrading(
+    @SerialName("pass_mark") val passMark: Int,
+    val bands: List<GradeBand>,
 )
 
 @Serializable

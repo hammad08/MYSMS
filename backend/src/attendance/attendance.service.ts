@@ -265,6 +265,9 @@ export class AttendanceService {
       const a = this.actor, role = this.ctx.auth!.role as 'admin' | 'teacher';
       if (role === 'teacher' && cur.correctedRole === 'admin') throw ApiError.forbidden('An admin has already corrected this entry, so only an admin can change it');
       const open = await db.attendanceConflict.count({ where: { attendanceId: id, resolvedAt: null } });
+      // With base_status a phone may send the same correction again when it never saw the answer.
+      if (cur.status === b.status && !open && b.base_status) return (await entryViews(db, [cur])).get(id)!;
+      if (b.base_status && cur.status !== b.base_status && cur.status !== b.status) throw ApiError.conflict('This entry was changed by someone else. Open it again');
       if (cur.status === b.status && !open) throw ApiError.validation([{ field: 'status', code: 'unchanged', message: 'The entry already has this status' }]);
       // Matches only the entry as it was read, so of two people correcting at once the second is told to look again.
       const hit = await db.attendance.updateMany({ where: { id, status: cur.status, correctedRole: cur.correctedRole }, data: { status: b.status, correctedRole: role } });

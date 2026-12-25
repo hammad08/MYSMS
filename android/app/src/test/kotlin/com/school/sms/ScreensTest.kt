@@ -2,6 +2,13 @@
 
 package com.school.sms
 
+import com.school.sms.core.database.ChangeState
+import com.school.sms.core.database.Correction
+import com.school.sms.core.database.DiaryChange
+import com.school.sms.core.database.MarkChange
+import com.school.sms.feature.attendance.WaitingActions
+import java.time.Duration
+import java.time.Instant
 import com.school.sms.core.network.api.StatusCounts
 import com.school.sms.core.network.api.MonthlyReport
 import com.school.sms.core.network.api.MonthlyReportRow
@@ -304,7 +311,7 @@ class ScreensTest {
     @Test fun adminHomeSideways() {
         show("en") { Home(me(Role.ADMIN), day(14, 8, 9, 10, 11), phone = PhoneState(refused = 1), work = schoolWork) }
         picture("home-side-en")
-        for (text in listOf("Scan student cards", "Needs your attention", "1 student’s attendance was not accepted", "Messages")) compose.onNodeWithText(text).assertIsDisplayed()
+        for (text in listOf("Scan student cards", "Needs your attention", "1 entry needs a decision", "Messages")) compose.onNodeWithText(text).assertIsDisplayed()
     }
 
     /** Nothing about today for a school without classes, but what to do next. */
@@ -674,13 +681,56 @@ class ScreensTest {
         picture("attendance-waiting-ur")
     }
 
+    private val everything by lazy {
+        fun correction(n: Int, problem: String?) = Correction("u", "c$n", "$n", "5a", "2026-12-21", n, names[n], LATE, PRESENT, "Came at 9", "2026-12-21T05:00:00Z", problem = problem)
+        fun line(text: String) = """{"subject_id":"m","homework":"$text"}"""
+        WaitingUiState(
+            corrections = listOf(correction(1, null), correction(2, "changed")),
+            marks = listOf(change(names[3], "42"), change(names[4], "18", theirs = "15", by = "Ms. Nadia"), change(names[5], "44", problem = "locked")),
+            homework = listOf(
+                DiaryChange("u", "5a", "2026-12-21", "m", "Mathematics", "5-A", line("Exercise 4.2"), null, "h1", "2026-12-21T05:00:00Z"),
+                DiaryChange("u", "5a", "2026-12-21", "e", "English", "5-A", line("Learn page 12"), null, "h2", "2026-12-21T05:00:00Z", ChangeState.DIFFERS, problem = "stale", theirs = line("Learn page 14")),
+            ),
+        )
+    }
+
+    @Test fun waitingOfEveryKind() {
+        val log = mutableListOf<String>()
+        show("en") { WaitingScreen(everything, { _, _ -> }, {}, {}, WaitingActions({ log += "correction" }, { log += "drop mark" }, { log += "use mark" }, { log += "drop homework" }, { log += "use homework" })) }
+        picture("waiting-all-en")
+        compose.onNodeWithText("Use mine").performClick()
+        assertEquals(listOf("use homework"), log)
+    }
+
+    @Test fun waitingOfEveryKindUrdu() { show("ur") { WaitingScreen(everything, { _, _ -> }, {}, {}) }; picture("waiting-all-ur") }
+
+    // A month without internet
+
+    @Test fun locked() {
+        var tried = 0
+        show("en") { LockedScreen(false, 3) { tried++ } }
+        picture("locked-en")
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, tried)
+    }
+
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
+    @Test fun lockedUrdu() { show("ur") { LockedScreen(false, 3) {} }; picture("locked-ur") }
+
+    @Test fun locksAfterThirtyDays() {
+        val now = Instant.parse("2026-12-25T00:00:00Z")
+        assertFalse(isLocked(now.minus(Duration.ofDays(30)), now))
+        assertTrue(isLocked(now.minus(Duration.ofDays(30)).minusSeconds(1), now))
+        assertFalse(isLocked(null, now)) // updated from an app that did not count
+    }
+
     private fun waiting(language: String): List<AttendanceStatus> {
         fun row(n: Int, name: String, status: AttendanceStatus, problem: String? = null) = WaitingEntry("$n", "u", "$n", "2026-12-21", "5A", status, "2026-12-21T03:1$n:00Z", n, name, problem)
         val kept = AttendanceEntry("e", "n", "2", "Bilal Raza", 2, "2026-12-19", PRESENT, AttendanceSource.QR, "2026-12-19T03:01:00Z", "x", "Ms. Nadia", null, false, null, null)
         val settled = mutableListOf<AttendanceStatus>()
         show(language) {
             WaitingScreen(
-                WaitingUiState(listOf(row(4, "Hamza Ali", LATE), row(9, "Danish Raza", ABSENT)), listOf(row(6, "Usman Tariq", LEAVE, "not_enrolled")), listOf(AttendanceConflict("c", "2", "Bilal Raza", "2026-12-19", kept, LATE, AttendanceSource.MANUAL, "2026-12-19T03:09:00Z", false))),
+                WaitingUiState(listOf(row(4, "Hamza Ali", LATE), row(9, "Danish Raza", ABSENT)), listOf(row(6, "Usman Tariq", LEAVE, "not_enrolled")), twice = listOf(AttendanceConflict("c", "2", "Bilal Raza", "2026-12-19", kept, LATE, AttendanceSource.MANUAL, "2026-12-19T03:09:00Z", false))),
                 { _, s -> settled += s }, {}, {},
             )
         }
@@ -1081,7 +1131,7 @@ class ScreensTest {
         "Class\u00A05\u00A0A", 1, "Mathematics", "50", 40, lines = names.take(8).mapIndexed { i, n -> MarkLine("e$i", n, i + 1, listOf(Mark("42"), Mark("15"), Mark("0", true), Mark("38.5")).getOrNull(i)) }, current = 4, typed = "4",
     )
     private fun marksActions(log: MutableList<Any?> = mutableListOf()) =
-        MarksActions(log::add, log::add, { log += "." }, { log += "del" }, { log += "absent" }, { log += "next" }, { log += "retry" }, { log += "leave" }, { log += "attendance" })
+        MarksActions(log::add, log::add, { log += "." }, { log += "del" }, { log += "absent" }, { log += "next" }, { log += "retry" }, { log += "leave" }, { log += "drop" }, { log += "insist" })
 
     @Test fun enterMarks() {
         val log = tapped { log -> MarksScreen(marksState, marksActions(log)) }
@@ -1094,7 +1144,18 @@ class ScreensTest {
         assertEquals(listOf<Any?>(7, "absent", "next", ".", 1), log)
     }
     @Test fun enterMarksUrdu() { show("ur") { MarksScreen(marksState.copy(typed = "55", note = Note(MarksR.string.marks_most, "50")), marksActions()) }; picture("marks-ur") }
-    @Test fun enterMarksRefused() { show("en") { MarksScreen(marksState.copy(refused = Note(MarksR.string.marks_stale, lines = marksState.lines!!.subList(1, 3))), marksActions()) }; picture("marks-refused-en") }
+    private fun change(name: String, value: String, theirs: String? = null, by: String? = null, problem: String? = null) =
+        MarkChange("u", name, "m", 1, "5a", name, name, 2, "Mathematics", "5-A", value, "", name, "2026-12-21T05:00:00Z", if (theirs != null) ChangeState.DIFFERS else if (problem != null) ChangeState.REFUSED else ChangeState.WAITING, problem = problem, theirs = theirs, theirName = by)
+    private val twoMarks = marksState.copy(problems = listOf(change(names[1], "18", theirs = "15", by = "Ms. Nadia")))
+
+    @Test fun enterMarksTwoPeople() {
+        val log = tapped { log -> MarksScreen(twoMarks, marksActions(log)) }
+        picture("marks-two-en")
+        compose.onNodeWithText("Keep", substring = true).performClick()
+        compose.onNodeWithText("Use", substring = true).performClick()
+        assertEquals(listOf<Any?>("drop", "insist"), log)
+    }
+    @Test fun enterMarksTwoPeopleUrdu() { show("ur") { MarksScreen(twoMarks, marksActions()) }; picture("marks-two-ur") }
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.3f)
     @Test fun enterMarksSmallPhoneUrdu() { show("ur") { MarksScreen(marksState, marksActions()) }; picture("marks-small-ur"); compose.onNodeWithContentDescription(names[4], substring = true).assertIsDisplayed() }
     @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
@@ -1118,14 +1179,9 @@ class ScreensTest {
     @Test fun marksLocked() { show("en") { MarksScreen(marksState.copy(locked = true, current = null, typed = null), marksActions()) }; picture("marks-locked-en") }
 
     @Test fun marksWithoutInternet() {
-        val cut = marksState.copy(cutOff = true, lines = marksState.lines!!.mapIndexed { i, l -> if (i == 3) l.copy(waiting = true) else l })
-        val log = tapped { log -> MarksScreen(cut, marksActions(log)) }
+        show("en") { MarksScreen(marksState.copy(lines = marksState.lines!!.mapIndexed { i, l -> if (i == 3) l.copy(waiting = true) else l }), marksActions()) }
         picture("marks-offline-en")
-        compose.onNodeWithText("Mark attendance instead").performClick()
-        screen("marks-offline-leave-en")
-        assertEquals(0, log.size) // it asks first, because a mark would be lost
-        compose.onNodeWithText("Leave without these marks").performClick()
-        assertEquals(listOf<Any?>("attendance"), log)
+        compose.onNodeWithText("1 kept on this phone").assertIsDisplayed()
     }
 
     private fun result(n: Int, marks: List<String?>, term: Int = 1): StudentResult {
@@ -1156,6 +1212,11 @@ class ScreensTest {
         compose.onNodeWithText("Lock marks").assertIsNotEnabled() // marks are missing
         compose.onNodeWithContentDescription(names[0], substring = true).performClick()
         assertEquals(listOf<Any?>("s1"), log)
+    }
+    @Test fun classResultsWithWaitingMarks() {
+        show("en") { ResultsScreen(results(), true, resultsActions(), 3) {} }
+        picture("results-waiting-en")
+        compose.onNodeWithText("3 marks here are only on this phone", substring = true).assertIsDisplayed()
     }
     @Test fun classResultsUrdu() { show("ur") { ResultsScreen(results(3, true), true, resultsActions()) {} }; picture("results-term3-ur") }
     @Config(qualifiers = "w914dp-h411dp-land-xhdpi")

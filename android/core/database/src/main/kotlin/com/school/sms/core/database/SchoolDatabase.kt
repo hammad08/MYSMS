@@ -62,6 +62,59 @@ data class WaitingEntry(
     val token: String? = null,
 )
 
+/**
+ * A correction of an entry that the school has, made here and not on the server yet. [base] is the status that the person changed.
+ * [tried]: statuses that were sent without getting an answer; one of them may have arrived.
+ */
+@Entity(tableName = "corrections", primaryKeys = ["userId", "entryId"], indices = [Index("userId", "sectionId", "date")])
+data class Correction(
+    val userId: String, val entryId: String, val studentId: String, val sectionId: String, val date: String, val rollNo: Int?, val studentName: String,
+    val status: AttendanceStatus, val base: AttendanceStatus, val reason: String, val at: String, val tried: String = "", val problem: String? = null,
+)
+
+/** One answer of the server that screens need without internet. */
+@Entity(tableName = "answers", primaryKeys = ["userId", "question"])
+data class AnswerRow(val userId: String, val question: String, val body: String, val tag: String?, val at: Long)
+
+/** What became of something that was entered on this phone. */
+object ChangeState {
+    const val WAITING = "waiting"
+    /** The school has it, but what the phone last read of the school's list is older. */
+    const val SENT = "sent"
+    /** Somebody else changed the same thing meanwhile: a person has to choose. */
+    const val DIFFERS = "differs"
+    /** The server said no, see the problem of the row. It is not sent again unless the person wants it. */
+    const val REFUSED = "refused"
+}
+
+/** Marks are written as text here: empty for no mark, [MarkText.ABSENT], or the number as people write it. */
+object MarkText {
+    const val NONE = ""
+    const val ABSENT = "a"
+    fun of(obtained: String?, absent: Boolean) = if (absent) ABSENT else obtained?.let { it.toBigDecimal().stripTrailingZeros().toPlainString() } ?: NONE
+}
+
+/**
+ * A mark that was entered on this phone. [base] is what the box held when the person changed it, [theirs] what somebody else put
+ * there meanwhile. [tried]: values that were sent without getting an answer, parted by spaces; one of them may have arrived.
+ */
+@Entity(tableName = "mark_changes", primaryKeys = ["userId", "enrollmentId", "classSubjectId", "termNo"], indices = [Index("changeId", unique = true)])
+data class MarkChange(
+    val userId: String, val enrollmentId: String, val classSubjectId: String, val termNo: Int, val sectionId: String, val studentId: String,
+    val studentName: String, val rollNo: Int?, val subject: String, val room: String,
+    val value: String, val base: String, val changeId: String, val at: String,
+    val state: String = ChangeState.WAITING, val tried: String = "", val problem: String? = null, val theirs: String? = null, val theirName: String? = null,
+)
+
+/** Homework that was written or taken out ([line] null) on this phone. The lines are JSON, as the server takes them. */
+@Entity(tableName = "diary_changes", primaryKeys = ["userId", "sectionId", "date", "subjectId"], indices = [Index("changeId", unique = true)])
+data class DiaryChange(
+    val userId: String, val sectionId: String, val date: String, val subjectId: String, val subject: String, val room: String,
+    val line: String?, val base: String?, val changeId: String, val at: String, val state: String = ChangeState.WAITING,
+    /** Texts that were sent without getting an answer, one JSON text in each row; an empty row is the homework taken out. Null when nothing was sent yet. */
+    val tried: String? = null, val problem: String? = null, val theirs: String? = null,
+)
+
 internal class Converters {
     @TypeConverter fun status(value: String?) = value?.let { v -> AttendanceStatus.entries.first { it.value == v } }
     @TypeConverter fun text(status: AttendanceStatus?) = status?.value
@@ -105,6 +158,31 @@ abstract class AttendanceDao {
     @Query("DELETE FROM waiting WHERE clientUuid = :id") abstract suspend fun removeWaiting(id: String): Int
     @Query("DELETE FROM waiting WHERE userId = :user AND studentId IN (:students) AND date = :date") abstract suspend fun removeWaiting(user: String, students: List<String>, date: String)
     @Query("UPDATE waiting SET problem = :problem WHERE clientUuid = :id") abstract suspend fun setProblem(id: String, problem: String)
+
+    @Query("SELECT * FROM corrections WHERE userId = :user AND sectionId = :section AND date = :date AND problem IS NULL") abstract suspend fun corrections(user: String, section: String, date: String): List<Correction>
+    @Query("SELECT * FROM corrections WHERE userId = :user AND entryId = :entry") abstract suspend fun correction(user: String, entry: String): Correction?
+    @Query("SELECT * FROM corrections WHERE userId = :user AND problem IS NULL ORDER BY at") abstract suspend fun correctionsToSend(user: String): List<Correction>
+    @Query("SELECT * FROM corrections WHERE userId = :user ORDER BY date, rollNo, studentName") abstract fun watchCorrections(user: String): Flow<List<Correction>>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putCorrection(row: Correction)
+    @Query("DELETE FROM corrections WHERE userId = :user AND entryId = :entry") abstract suspend fun removeCorrection(user: String, entry: String)
+    /** Only when it was not changed again while it was sent. */
+    @Query("DELETE FROM corrections WHERE userId = :user AND entryId = :entry AND at = :at") abstract suspend fun removeCorrection(user: String, entry: String, at: String): Int
+    @Query("UPDATE corrections SET tried = :tried WHERE userId = :user AND entryId = :entry") abstract suspend fun correctionTried(user: String, entry: String, tried: String)
+    @Query("UPDATE corrections SET base = :base WHERE userId = :user AND entryId = :entry") abstract suspend fun correctionBase(user: String, entry: String, base: AttendanceStatus)
+    @Query("UPDATE corrections SET problem = :problem WHERE userId = :user AND entryId = :entry AND at = :at") abstract suspend fun correctionProblem(user: String, entry: String, at: String, problem: String)
+
+    @Query("SELECT * FROM waiting") internal abstract suspend fun everyWaiting(): List<WaitingEntry>
+    @Query("SELECT * FROM days_to_save") internal abstract suspend fun everyDayToSave(): List<DayToSave>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract suspend fun putDaysToSave(rows: List<DayToSave>)
+
+    /** From the file of an older version of the app: everything or nothing. */
+    @Transaction
+    internal open suspend fun take(waiting: List<WaitingEntry>, days: List<DayToSave>) {
+        putWaiting(waiting)
+        putDaysToSave(days)
+    }
+
+    @Query("SELECT DISTINCT userId FROM roster UNION SELECT DISTINCT userId FROM sections") abstract suspend fun peopleWithLists(): List<String>
 
     @Query("DELETE FROM sections WHERE userId = :user") protected abstract suspend fun dropSections(user: String)
     @Query("DELETE FROM roster WHERE userId = :user") protected abstract suspend fun dropRosters(user: String)
@@ -164,8 +242,46 @@ abstract class AttendanceDao {
     }
 }
 
-@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class], version = 2, autoMigrations = [AutoMigration(1, 2)])
+@Dao
+interface AnswerDao {
+    @Query("SELECT * FROM answers WHERE userId = :user AND question = :question") fun read(user: String, question: String): AnswerRow?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) fun write(row: AnswerRow)
+    @Query("DELETE FROM answers WHERE userId = :user AND question = :question") fun delete(user: String, question: String)
+    @Query("DELETE FROM answers WHERE userId = :user") suspend fun forget(user: String)
+    @Query("DELETE FROM answers") suspend fun forgetAll()
+    @Query("DELETE FROM answers WHERE at < :before") suspend fun forgetOlder(before: Long)
+}
+
+@Dao
+abstract class ChangeDao {
+    @Query("SELECT * FROM mark_changes WHERE userId = :user ORDER BY termNo, room, subject, rollNo, studentName") abstract fun watchMarks(user: String): Flow<List<MarkChange>>
+    @Query("SELECT * FROM mark_changes WHERE userId = :user AND enrollmentId = :enrollment AND classSubjectId = :subject AND termNo = :term") abstract suspend fun mark(user: String, enrollment: String, subject: String, term: Int): MarkChange?
+    @Query("SELECT * FROM mark_changes WHERE userId = :user AND state = :state ORDER BY at") abstract suspend fun marks(user: String, state: String): List<MarkChange>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putMark(row: MarkChange)
+    @Query("UPDATE mark_changes SET tried = :tried WHERE changeId = :id") abstract suspend fun markTried(id: String, tried: String)
+    @Query("UPDATE mark_changes SET state = 'sent', tried = '' WHERE changeId = :id") abstract suspend fun markSent(id: String): Int
+    @Query("UPDATE mark_changes SET base = :base, tried = '' WHERE userId = :user AND enrollmentId = :enrollment AND classSubjectId = :subject AND termNo = :term") abstract suspend fun markBase(user: String, enrollment: String, subject: String, term: Int, base: String)
+    @Query("UPDATE mark_changes SET state = :state, problem = :problem, theirs = :theirs, theirName = :name WHERE changeId = :id") abstract suspend fun markProblem(id: String, state: String, problem: String?, theirs: String?, name: String?)
+    @Query("DELETE FROM mark_changes WHERE changeId = :id") abstract suspend fun removeMark(id: String)
+
+    @Query("SELECT * FROM diary_changes WHERE userId = :user ORDER BY date, room, subject") abstract fun watchDiary(user: String): Flow<List<DiaryChange>>
+    @Query("SELECT * FROM diary_changes WHERE userId = :user AND sectionId = :section AND date = :date AND subjectId = :subject") abstract suspend fun homework(user: String, section: String, date: String, subject: String): DiaryChange?
+    @Query("SELECT * FROM diary_changes WHERE userId = :user AND state = :state ORDER BY at") abstract suspend fun diary(user: String, state: String): List<DiaryChange>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putDiary(row: DiaryChange)
+    @Query("UPDATE diary_changes SET tried = :tried WHERE changeId = :id") abstract suspend fun diaryTried(id: String, tried: String): Int
+    @Query("UPDATE diary_changes SET state = 'sent', tried = NULL WHERE changeId = :id") abstract suspend fun diarySent(id: String): Int
+    @Query("UPDATE diary_changes SET base = :base, tried = NULL WHERE userId = :user AND sectionId = :section AND date = :date AND subjectId = :subject") abstract suspend fun diaryBase(user: String, section: String, date: String, subject: String, base: String?)
+    @Query("UPDATE diary_changes SET state = :state, problem = :problem, theirs = :theirs WHERE changeId = :id") abstract suspend fun diaryProblem(id: String, state: String, problem: String?, theirs: String?)
+    @Query("DELETE FROM diary_changes WHERE changeId = :id") abstract suspend fun removeDiary(id: String)
+
+    @Query("DELETE FROM mark_changes WHERE state = 'sent'") abstract suspend fun forgetSentMarks()
+    @Query("DELETE FROM diary_changes WHERE state = 'sent'") abstract suspend fun forgetSentDiary()
+}
+
+@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class, Correction::class, AnswerRow::class, MarkChange::class, DiaryChange::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
 @TypeConverters(Converters::class)
 abstract class SchoolDatabase : RoomDatabase() {
     abstract fun attendance(): AttendanceDao
+    abstract fun answers(): AnswerDao
+    abstract fun changes(): ChangeDao
 }

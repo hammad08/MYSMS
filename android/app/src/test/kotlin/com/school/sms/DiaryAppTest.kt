@@ -15,8 +15,6 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.printToString
-import androidx.test.core.app.ApplicationProvider
-import androidx.work.testing.WorkManagerTestInitHelper
 import com.school.sms.core.ui.SchoolTime
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -44,7 +42,7 @@ import java.time.Duration
 @Config(sdk = [34], qualifiers = "w390dp-h844dp-xhdpi")
 class DiaryAppTest {
     @get:Rule(order = 0) val jobs = object : ExternalResource() {
-        override fun before() = WorkManagerTestInitHelper.initializeTestWorkManager(ApplicationProvider.getApplicationContext())
+        override fun before() = DemoAppTest.phone()
     }
     @get:Rule(order = 1) val compose = createAndroidComposeRule<MainActivity>()
     private var cable: Cable? = null

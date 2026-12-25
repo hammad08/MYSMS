@@ -24,12 +24,7 @@
     <string name="diary_unsaved_text">What you wrote for %1$s will be lost.</string>
     <string name="diary_theirs">Someone else saved this just now. Saving yours replaces it:</string>
     <string name="diary_gone">Someone else removed this homework just now. Saving puts it back.</string>
-    <string name="diary_changed_same">Someone else changed this homework just now. Look at it, then save again.</string>
-    <string name="diary_changed">Someone else is changing this diary right now. Try again in a moment.</string>
     <string name="diary_only_line_sent">Parents already have this diary, so one homework must stay in it. Change the text instead.</string>
-    <string name="diary_not_yours">You may not write this subject for this class. Ask the admin.</string>
-    <string name="diary_outside_session">This day is outside the school year.</string>
-    <string name="diary_deadline_wrong">The hand-in date cannot be before the day of the diary.</string>
     <string name="diary_send">Send diary to %1$s</string>
     <string name="diary_send_change">Send the changed diary to %1$s</string>
     <string name="diary_send_yes">Yes, send to %1$s</string>
@@ -63,4 +58,6 @@
         <item quantity="one">%1$d parent cannot get messages.</item>
         <item quantity="other">%1$d parents cannot get messages.</item>
     </plurals>
+    <string name="diary_waiting">Kept on this phone. The school gets it when you are online.</string>
+    <string name="diary_send_waits">The newest homework has not reached the school yet, so nothing was sent. Try again when you are online.</string>
 </resources>

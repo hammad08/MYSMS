@@ -23,8 +23,8 @@
     <string name="home_send_diary">آج کا ہوم ورک بھیجیں</string>
     <string name="home_list_separator">"، "</string>
     <plurals name="home_waiting">
-        <item quantity="one">%1$d طالب علم کی حاضری ابھی صرف اس فون میں ہے</item>
-        <item quantity="other">%1$d طلبہ کی حاضری ابھی صرف اس فون میں ہے</item>
+        <item quantity="one">%1$d اندراج ابھی صرف اس فون میں ہے</item>
+        <item quantity="other">%1$d اندراج ابھی صرف اس فون میں ہیں</item>
     </plurals>
     <string name="home_present">حاضر</string>
     <string name="home_absent">غیر حاضر</string>
@@ -52,11 +52,11 @@
     </plurals>
     <string name="home_twice_detail">درست والی چنیں</string>
     <plurals name="home_refused">
-        <item quantity="one">%1$d طالب علم کی حاضری قبول نہیں ہوئی</item>
-        <item quantity="other">%1$d طلبہ کی حاضری قبول نہیں ہوئی</item>
+        <item quantity="one">%1$d اندراج پر فیصلہ کرنا ہے</item>
+        <item quantity="other">%1$d اندراجات پر فیصلہ کرنا ہے</item>
     </plurals>
-    <string name="home_refused_detail">وجہ دیکھیں اور دوبارہ لگائیں</string>
-    <string name="home_waiting_detail">انٹرنیٹ آنے پر خود اپ لوڈ ہو جائے گی</string>
+    <string name="home_refused_detail">اسکول نے انہیں ایسے ہی قبول نہیں کیا۔ وجہ دیکھیں</string>
+    <string name="home_waiting_detail">انٹرنیٹ آنے پر خود اپ لوڈ ہو جائے گا</string>
     <string name="home_not_marked">ابھی نہیں لگی</string>
     <string name="home_saved_all">محفوظ: کوئی غیر حاضر نہیں</string>
     <plurals name="home_saved_absent">
@@ -87,4 +87,5 @@
     <string name="setup_teachers_detail">ہر ٹیچر کو سائن ان اور کلاسیں دیں</string>
     <string name="setup_students">طلبہ</string>
     <string name="setup_students_detail">ایک ایک کر کے، یا ایکسل فہرست سے اکٹھے</string>
+    <string name="home_waiting_late">ایک دن سے زیادہ ہو گیا۔ اس فون کو انٹرنیٹ سے جوڑیں</string>
 </resources>

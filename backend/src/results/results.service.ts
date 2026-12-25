@@ -153,7 +153,9 @@ export class ResultsService {
     await this.scope.assertSection(sectionId);
     return this.tx.run(async (db) => {
       const c = await this.computeSection(db, sectionId, termNo, schoolId);
-      return { section_id: sectionId, term_no: termNo, publication: c.publication, complete: c.complete, students: c.students };
+      // The scheme lets a phone work the result out again with marks that it has not uploaded yet.
+      const grading = { pass_mark: c.scheme.passMark, bands: c.scheme.bands.map((b) => ({ grade: b.grade, min_pct: b.min.toFixed(2), max_pct: b.max.toFixed(2), is_fail: b.is_fail })) };
+      return { section_id: sectionId, term_no: termNo, publication: c.publication, complete: c.complete, students: c.students, grading };
     });
   }
 }

@@ -212,6 +212,24 @@ describe('marks entry', () => {
     expect(fresh.body.rejected).toEqual([]);
   });
 
+  it('marks kept offline: compares with what the phone last saw, whatever the order or the clock', async () => {
+    const put = async (who: 'admin' | 'english', obtained: string | null, base: string | null, i = 1) =>
+      (await call.put(who, '/exams/marks', bulk(1, [{ ...cell(i, FA.csEnglish, obtained), base: { obtained: base, is_absent: false } }]))).body.rejected;
+    const now = async () => (await sheet('admin', 1)).body.entries.find((x: any) => x.enrollment_id === FA.students[1].enrollmentId && x.class_subject_id === FA.csEnglish)?.obtained ?? null;
+    const start = await now();
+    expect(await put('english', '21', start)).toEqual([]);
+    expect(await put('english', '21', start)).toEqual([]); // the answer was lost, so the phone sends it again
+    // The other phone saw the old mark too: refused with the mark that stands, even for the person who wrote it.
+    expect(await put('admin', '31', start)).toEqual([expect.objectContaining({ code: 'stale', current: { obtained: '21.00', is_absent: false, updated_by_name: 'english@x.test' } })]);
+    expect(await put('english', '32', start)).toEqual([expect.objectContaining({ code: 'stale' })]);
+    expect(await now()).toBe('21.00');
+    expect(await put('admin', '31', '21')).toEqual([]); // the person looked at both and chose
+    expect(await put('admin', null, '31.00')).toEqual([]);
+    expect(await put('english', '10', '31')).toEqual([expect.objectContaining({ code: 'stale', current: { obtained: null, is_absent: false, updated_by_name: null } })]);
+    expect(await put('english', '11', null)).toEqual([]);
+    if (start !== null) expect(await put('english', start, '11')).toEqual([]);
+  });
+
   it('lowering max marks below an entered mark is refused (409)', async () => {
     const r = await call.put('admin', '/exams/max-marks', { items: [{ class_subject_id: FA.csMaths, term_no: 1, max_marks: '75' }] });
     expect(r.body.error.details[0]).toMatchObject({ field: 'items[0].max_marks', code: 'above_max' });

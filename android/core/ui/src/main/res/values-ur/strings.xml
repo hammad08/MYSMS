@@ -21,4 +21,25 @@
     <string name="tab_marks">نمبر</string>
     <string name="tab_diary">ڈائری</string>
     <string name="tab_messages">پیغامات</string>
+    <string name="ui_mark_none">کوئی نمبر نہیں</string>
+    <string name="ui_mark_absent">غیر حاضر</string>
+    <string name="ui_mark_differs">اسکول کے پاس: %1$s۔ آپ نے درج کیا: %2$s۔</string>
+    <string name="ui_mark_differs_by">اسکول کے پاس: %1$s، %2$s کا درج کیا ہوا۔ آپ نے درج کیا: %3$s۔</string>
+    <string name="ui_keep">%1$s رہنے دیں</string>
+    <string name="ui_use">%1$s کر دیں</string>
+    <string name="ui_remove">ہٹائیں</string>
+    <string name="ui_homework_removed">(نکال دیا گیا)</string>
+    <string name="ui_homework_differs">کسی اور نے یہ ہوم ورک بدلا ہے۔\nان کا: %1$s\nآپ کا: %2$s</string>
+    <string name="ui_keep_theirs">ان کا رہنے دیں</string>
+    <string name="ui_use_mine">میرا رکھیں</string>
+    <string name="ui_why_locked">اسکول میں محفوظ نہیں ہوا: یہ نتائج بند ہیں۔ ایڈمن کے کھولنے کے بعد دوبارہ کوشش کریں۔</string>
+    <string name="ui_why_above_max">اسکول میں محفوظ نہیں ہوا: یہ کل نمبروں سے زیادہ ہے۔</string>
+    <string name="ui_why_max_not_set">اسکول میں محفوظ نہیں ہوا: ایڈمن نے کل نمبر مقرر نہیں کیے۔</string>
+    <string name="ui_why_not_yours">اسکول میں محفوظ نہیں ہوا: اب آپ اسے نہیں بدل سکتے۔ ایڈمن سے پوچھیں۔</string>
+    <string name="ui_why_gone">اسکول میں محفوظ نہیں ہوا: طالب علم یا مضمون اب اس کلاس میں نہیں ہے۔</string>
+    <string name="ui_why_changed">اسکول میں محفوظ نہیں ہوا: اس دوران کسی اور نے یہ اندراج بدل دیا۔</string>
+    <string name="ui_why_only_line_sent">نہیں نکالا گیا: یہ ڈائری والدین کے پاس ہے، اور اس میں کم از کم ایک مضمون ہونا چاہیے۔</string>
+    <string name="ui_why_outside_session">اسکول میں محفوظ نہیں ہوا: یہ تاریخ تعلیمی سال سے باہر ہے۔</string>
+    <string name="ui_why_other">اسکول میں محفوظ نہیں ہوا۔ دوبارہ درج کریں، یا ایڈمن سے پوچھیں۔</string>
+    <string name="ui_saved_copy">انٹرنیٹ نہیں ہے۔ اس فون میں محفوظ معلومات: %1$s۔</string>
 </resources>

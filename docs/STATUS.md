@@ -2,7 +2,7 @@
 
 Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECTURE-v2.md`. Rules for new agents: `docs/agent-brief.md`.
 
-## Done and checked (backend: 668 tests pass, 37 database tests pass, typecheck clean)
+## Done and checked (backend: 705 tests pass, 37 database tests pass, typecheck clean)
 
 | Task | What |
 |---|---|
@@ -26,12 +26,13 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN2 | Android foundation: sign-in, encrypted storage, roles, Urdu, theme, and the attendance queue that uploads when the internet returns. Checked on an emulator (Android 17). From AN3 also the home screen |
 | AN3 | School setup on Android: school years, classes, sections, subjects, teachers with their classes and a new password, attendance times, admission numbers and the activity log. Checked on an emulator (Android 17). |
 | AN4 | Students on Android: list, search, add, edit, the parent's number and permission, remove, the QR card on screen and printing cards. Checked on an emulator, printing only up to the saved PDF, not on a real printer. A half-filled form is lost if Android closes the app; keeping it would mean storing the CNIC on the phone. |
-| AN5 | Attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries, children marked twice, and the day, month and student reports, which can be saved as an Excel table (CSV). Changing an entry the school already has needs internet and a reason. Checked on an emulator with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. |
+| AN5 | Attendance on Android: marking by hand, scanning cards in class and at the gate (also offline), waiting entries, children marked twice, and the day, month and student reports, which can be saved as an Excel table (CSV). Changing an entry the school already has needs a reason. Checked on an emulator with pictures of cards; not with a phone's own camera and printed cards, nor on older Android. |
 | AN6 | Exams on Android: terms and how far each subject is, maximum marks, pass mark and grade limits, entering marks with the app's own number keys (saved one by one, needs internet), class results with lock and unlock, one student's result for each term and the PDFs. Checked with pictures, against the demo server and partly on an emulator. The Urdu wording is new and needs the owner's check. |
 | AN7 | Sending on Android: reports (also from the class results) and notices, with a check before sending, the reasons for leaving someone out, and a status for each student with what to do about it. Checked with pictures and against the demo server; not yet on an emulator. The Urdu wording is new and needs the owner's check. Teachers see only what an admin lets them send. |
 | QA4 | Server setup guide (`docs/deploy/README.md`), followed step by step on a real PostgreSQL with a stand-in for Supabase, and the script for the platform owner and the WhatsApp details. What was not tried is listed at its end. |
 | AN8 | Daily diary on Android: writing, editing and sending the diary of a class. Checked with pictures and against the demo server; not yet on an emulator. |
 | AN9 | An easier app: tabs, a Home that shows today and what needs attention, one scanner for all classes, "Who is absent?", a Messages tab, students by class, setup steps for a new school, and plainer words. Checked with pictures and against the demo server; not yet on a phone. |
+| AN11 | Teachers' work without internet: attendance and its corrections, marks, the diary, results and reports. Entries wait on the phone in an encrypted database and upload by themselves; when two people changed the same mark or homework, both are shown and one of them chooses. The app locks after 30 days without internet. Checked with two simulated phones and against the demo server with the connection cut; still to do: two real phones in aeroplane mode. Students, school setup, sending and printing still need internet. The server has to be updated before the app. |
 
 ## In review
 - Test server on Render's free plan (`render.yaml`, `backend/src/start-hosted.ts`, `docs/deploy/render.md`): sets up database, storage, first school and admin by itself. Tried on a real PostgreSQL with a stand-in for Supabase, not yet on Render.

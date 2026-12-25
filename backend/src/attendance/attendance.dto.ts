@@ -84,6 +84,8 @@ export class ConfirmDto {
 export class CorrectDto {
   @IsIn(STATUSES) status!: Status;
   @trimmed() @IsString() @MinLength(3) @MaxLength(500) reason!: string;
+  /** The status that the person saw. A correction made without internet arrives late and must not undo one made meanwhile. */
+  @IsOptional() @IsIn(STATUSES) base_status?: Status;
 }
 export class ConflictQuery extends PaginationQuery {
   @IsOptional() @IsUUID() sectionId?: string;

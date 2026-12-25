@@ -33,6 +33,12 @@ beforeAll(async () => {
 afterAll(async () => { spies.forEach((s) => s.mockRestore()); await t.close(); });
 
 describe('Term 1 results', () => {
+  it('gives the grading scheme with the section, so that a teacher\'s phone can work results out offline', async () => {
+    const r = await section(1, 'teacher');
+    expect(r.body.grading).toMatchObject({ pass_mark: 33 });
+    expect(r.body.grading.bands[0]).toEqual({ grade: 'A+', min_pct: '80.00', max_pct: '100.00', is_fail: false });
+  });
+
   it('computes totals, percentage, outcome, grade only for a pass, ABS and per-subject pass', async () => {
     const r = await section(1);
     expect(r.status).toBe(200);

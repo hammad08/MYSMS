@@ -23,8 +23,8 @@
     <string name="home_send_diary">Send today’s homework</string>
     <string name="home_list_separator">", "</string>
     <plurals name="home_waiting">
-        <item quantity="one">%1$d student’s attendance is only on this phone</item>
-        <item quantity="other">%1$d students’ attendance is only on this phone</item>
+        <item quantity="one">%1$d entry is only on this phone</item>
+        <item quantity="other">%1$d entries are only on this phone</item>
     </plurals>
     <string name="home_present">Present</string>
     <string name="home_absent">Absent</string>
@@ -52,10 +52,10 @@
     </plurals>
     <string name="home_twice_detail">Choose which is right</string>
     <plurals name="home_refused">
-        <item quantity="one">%1$d student’s attendance was not accepted</item>
-        <item quantity="other">%1$d students’ attendance was not accepted</item>
+        <item quantity="one">%1$d entry needs a decision</item>
+        <item quantity="other">%1$d entries need a decision</item>
     </plurals>
-    <string name="home_refused_detail">See why, and mark again</string>
+    <string name="home_refused_detail">The school did not take them as they are. See why</string>
     <string name="home_waiting_detail">It uploads by itself when you are online</string>
     <string name="home_not_marked">Not marked yet</string>
     <string name="home_saved_all">Saved: nobody is absent</string>
@@ -87,4 +87,5 @@
     <string name="setup_teachers_detail">Give each teacher a sign-in and classes</string>
     <string name="setup_students">Students</string>
     <string name="setup_students_detail">One by one, or many at once from an Excel list</string>
+    <string name="home_waiting_late">It waits for more than a day. Connect this phone to the internet</string>
 </resources>

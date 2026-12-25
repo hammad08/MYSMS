@@ -28,7 +28,6 @@
     <string name="att_reason">Reason</string>
     <string name="att_reason_short">Write a few words</string>
     <string name="att_reason_save">Save the change</string>
-    <string name="att_change_offline">Changing an entry the school already has needs internet. It is not saved yet.</string>
     <string name="att_change_refused">This entry could not be changed. An admin may have corrected it, or someone changed it just now.</string>
     <string name="att_day_off">This is a weekly holiday, so attendance is not taken.</string>
     <string name="att_no_list">This class is not on this phone yet. Open it once with internet, then it also works without.</string>
@@ -41,8 +40,8 @@
         <item quantity="other">%1$d waiting to upload</item>
     </plurals>
     <plurals name="wait_problems">
-        <item quantity="one">%1$d not accepted by the school</item>
-        <item quantity="other">%1$d not accepted by the school</item>
+        <item quantity="one">%1$d needs a decision</item>
+        <item quantity="other">%1$d need a decision</item>
     </plurals>
     <plurals name="wait_twice">
         <item quantity="one">%1$d student was marked twice. Choose which is right.</item>
@@ -178,4 +177,6 @@
     <string name="tab_earlier">Earlier days</string>
     <string name="tab_history_detail">By day, by month or for one student</string>
     <string name="tab_offline">No internet. You can still take attendance; it uploads later.</string>
+    <string name="wait_mark">%1$s in %2$s, %3$s, Term %4$d</string>
+    <string name="wait_mark_of">%1$s, %2$s, %3$s, Term %4$d</string>
 </resources>

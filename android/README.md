@@ -34,6 +34,19 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
 - The camera, the Android Keystore and real network changes still need an emulator or a phone.
 - Tests run on desktop Java. Android's regex engine is stricter, for example about an unescaped `}`.
 
+## Without internet
+
+- Reading: `SavedAnswers` in `core/network` keeps the server's answers to the questions on its list, and gives them back when the
+  server cannot be reached. The bar above the tabs then says how old they are. Inject the `@Fresh` API where an old answer would be wrong.
+- Writing: `AttendanceStore`, `MarksStore` and `DiaryStore` keep what was entered and `Uploads` sends it. A change goes with what the
+  person saw before (`base`). When the school has something else by then, both are shown and a person chooses. No clock decides.
+- What the server refuses stays in the list "Saved on this phone" with the reason until a person removes it.
+- `Keeper` reads ahead, slowly, what the screens of a teacher's classes need.
+- `ResultsCalc.kt` repeats the server's calculation of results. Both are tested with `openapi/results-cases.json`.
+- After 30 days without an answer of the server the app is locked until there is one. What waits is kept.
+- The database is encrypted with a key from the Android Keystore. `gradle :core:database:connectedDebugAndroidTest` tests that on an
+  emulator; CI does it too. The other tests use a plain file.
+
 ## Attendance on the phone
 
 - `AttendanceStore` keeps what was marked or scanned until the server has answered. The server's rules decide (`backend/src/attendance/README.md`).

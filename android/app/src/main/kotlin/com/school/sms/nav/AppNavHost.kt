@@ -1,14 +1,20 @@
 package com.school.sms.nav
 
 import androidx.annotation.VisibleForTesting
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -16,7 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -27,6 +36,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.school.sms.core.network.SessionState
 import com.school.sms.core.network.api.Me
+import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.nav.GuardDecision
 import com.school.sms.core.ui.nav.Role
 import com.school.sms.core.ui.nav.Route
@@ -34,6 +44,7 @@ import com.school.sms.core.ui.nav.RouteCatalog
 import com.school.sms.core.ui.nav.RouteGuard
 import com.school.sms.core.ui.components.LocalTabRoot
 import com.school.sms.core.ui.components.TabBar
+import com.school.sms.core.ui.theme.RegisterColors
 import com.school.sms.feature.attendance.AttendanceTabRoute
 import com.school.sms.feature.attendance.CardCamera
 import com.school.sms.feature.attendance.CardsActions
@@ -45,6 +56,7 @@ import com.school.sms.feature.attendance.MarkScreen
 import com.school.sms.feature.attendance.MarkViewModel
 import com.school.sms.feature.attendance.ReportsRoute
 import com.school.sms.feature.attendance.ReportsViewModel
+import com.school.sms.feature.attendance.WaitingActions
 import com.school.sms.feature.attendance.WaitingScreen
 import com.school.sms.feature.attendance.WaitingViewModel
 import com.school.sms.feature.auth.LoginScreen
@@ -63,7 +75,9 @@ import com.school.sms.feature.settings.SettingsRoute
 import com.school.sms.feature.students.STUDENT_ID
 import com.school.sms.feature.students.StudentsRoute
 import com.school.sms.feature.whatsapp.WhatsappRoute
+import java.time.Instant
 import com.school.sms.core.network.api.Role as ApiRole
+import com.school.sms.core.ui.R as UiR
 
 private const val TRY_AGAIN_MS = 5_000L
 
@@ -87,6 +101,8 @@ fun AppNavHost(
     onSignOut: () -> Unit,
     onLanguage: (String) -> Unit,
     modifier: Modifier = Modifier,
+    /** Not null while the screens show what the phone saved, because the server cannot be reached. */
+    savedAt: Instant? = null,
     navController: NavHostController = rememberNavController(),
 ) {
     val me = (session as? SessionState.SignedIn)?.me
@@ -127,7 +143,7 @@ fun AppNavHost(
         NavHost(
             navController = navController,
             startDestination = RouteGuard.homeFor(role).pattern,
-            modifier = Modifier.weight(1f).then(if (showTabs) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier),
+            modifier = Modifier.weight(1f).then(if (showTabs || savedAt != null) Modifier.consumeWindowInsets(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)) else Modifier),
         ) {
             RouteCatalog.all.forEach { route ->
                 composable(route.pattern) { entry ->
@@ -153,7 +169,7 @@ fun AppNavHost(
                                     onPauseOrDispose { }
                                 }
                                 // The internet may come back while the screen is open.
-                                val failed = today is TodayState.Failed
+                                val failed = today.let { t -> t is TodayState.Failed || t is TodayState.Loaded && t.onPhone }
                                 val owner = LocalLifecycleOwner.current
                                 LaunchedEffect(failed) {
                                     if (failed) owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -177,7 +193,10 @@ fun AppNavHost(
                                     model.refresh()
                                     onPauseOrDispose { }
                                 }
-                                WaitingScreen(state, model::settle, model::remove) { navController.popBackStack(route.pattern, inclusive = true) }
+                                WaitingScreen(
+                                    state, model::settle, model::remove, { navController.popBackStack(route.pattern, inclusive = true) },
+                                    WaitingActions(model::remove, model::drop, model::insist, model::drop, model::insist),
+                                )
                             }
                             Route.AttendanceReports -> {
                                 val model = hiltViewModel<ReportsViewModel>()
@@ -195,7 +214,7 @@ fun AppNavHost(
                                         StudentsRoute(route, entry.arguments?.getString(STUDENT_ID), it, navController::navigate, { navController.popBackStack(Route.StudentList.pattern, inclusive = false) }, back) ||
                                         WhatsappRoute(route, it, navController::navigate, { next -> navController.popBackStack(Route.Home.pattern, inclusive = false); next?.let(navController::navigate) }, back) ||
                                         DiaryRoute(route, it, navController::navigate, back) ||
-                                        ExamsRoute(route, it, navController::navigate, { goTab(Route.AttendanceHome) }, back)
+                                        ExamsRoute(route, it, navController::navigate, back)
                                 } == true
                                 if (!shown) PlaceholderScreen(route = route, onBack = onBack)
                             }
@@ -204,8 +223,20 @@ fun AppNavHost(
                 }
             }
         }
+        if (savedAt != null && role != null && role != Role.GATE) SavedCopy(savedAt, if (showTabs) Modifier else Modifier.navigationBarsPadding())
         if (showTabs) TabBar(tabs, selected!!, teacher = role == Role.TEACHER, ::goTab)
     }
+}
+
+/** One line on every screen, so that nobody takes an older list for today's. */
+@Composable
+private fun SavedCopy(at: Instant, modifier: Modifier) {
+    val locale = LocalConfiguration.current.locales[0]
+    val time = "${SchoolTime.shortDate(at.atZone(SchoolTime.zone).toLocalDate(), locale)}, ${SchoolTime.clock("$at", locale)}"
+    Text(
+        stringResource(UiR.string.ui_saved_copy, time), Modifier.fillMaxWidth().background(RegisterColors.LightAmber).then(modifier).padding(horizontal = 16.dp, vertical = 6.dp),
+        color = RegisterColors.Amber, style = MaterialTheme.typography.bodySmall,
+    )
 }
 
 /** A test puts its own cards here, because there is no camera where it runs. */

@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "openapi/results-cases.json", ".github/workflows/android.yml"]
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "openapi/results-cases.json", ".github/workflows/android.yml"]
 
 permissions:
   contents: read
@@ -40,3 +40,41 @@ jobs:
         run: gradle assembleDebug assembleDemo --stacktrace
       - name: Unit tests
         run: gradle testDebugUnitTest --stacktrace
+
+  # The encrypted database and the keystore exist only on a real Android.
+  encrypted-storage:
+    # Once for each change: a pull request would otherwise start it twice.
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+          build-root-directory: android
+      # The emulator wants more than 7 GB, and the machine comes with less. Neither of these is used here.
+      - name: Make room for the emulator
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android/sdk/ndk
+          df -h /
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          emulator-boot-timeout: 300
+          disable-animations: true
+          working-directory: android
+          script: gradle :core:database:connectedDebugAndroidTest --stacktrace
