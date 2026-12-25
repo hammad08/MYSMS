@@ -134,7 +134,10 @@ export class StudentsService {
 
       const consent = nextConsent(await this.guardians.consentForNumber(db, null, dto.whatsapp_number), dto.whatsapp_opt_in ?? false, 'admin');
       const student = await db.student.create({ data: { ...(dto.id ? { id: dto.id } : {}), ...this.newStudent(schoolId, admissionNo, dto, consent) } });
-      await db.enrollment.create({ data: { schoolId, studentId: student.id, academicYearId: year.id, sectionId: section.id, rollNo: dto.roll_no ?? null } });
+      await db.enrollment.create({ data: {
+        ...(dto.id ? { id: dto.id } : {}), // the phone knows it then too, and can enter marks before the student has arrived here
+        schoolId, studentId: student.id, academicYearId: year.id, sectionId: section.id, rollNo: dto.roll_no ?? null,
+      } });
       await this.guardians.createPrimary(db, schoolId, student.id, {
         relation: student.guardianName ? 'guardian' : 'father', name: student.guardianName ?? student.fatherName, number: dto.whatsapp_number, consent,
       });
@@ -292,14 +295,27 @@ export class StudentsService {
     return null;
   }
 
-  private async detail(db: Tx, s: any, role: 'admin' | 'teacher') {
-    const yearId = await this.access.currentYearId(db);
-    const enr = (await this.enrollmentsFor(db, [s.id], yearId)).get(s.id) ?? null;
-    let cnicPlain: string | null = null;
-    if (role === 'admin' && s.fatherCnicEnc) {
-      try { cnicPlain = this.enc.decrypt(s.fatherCnicEnc, CNIC_AAD); } catch { cnicPlain = null; } // an unreadable value shows as no CNIC, never as an error with details
-    }
-    return studentView(s, enr, role, { cnicPlain, familyId: role === 'admin' ? this.familyId(s) : null });
+  private async detail(db: Tx, s: any, role: 'admin' | 'teacher') { return (await this.details(db, [s], role))[0]; }
+
+  /** Whole records, with two reads for all of them. */
+  private async details(db: Tx, students: any[], role: 'admin' | 'teacher') {
+    const enr = await this.enrollmentsFor(db, students.map((s) => s.id), await this.access.currentYearId(db));
+    return students.map((s) => {
+      let cnicPlain: string | null = null;
+      if (role === 'admin' && s.fatherCnicEnc) {
+        try { cnicPlain = this.enc.decrypt(s.fatherCnicEnc, CNIC_AAD); } catch { cnicPlain = null; } // an unreadable value shows as no CNIC, never as an error with details
+      }
+      return studentView(s, enr.get(s.id) ?? null, role, { cnicPlain, familyId: role === 'admin' ? this.familyId(s) : null });
+    });
+  }
+
+  /** Every student of a section, as one may see them on their own page: for a phone that keeps the class for when there is no internet. */
+  async ofSection(db: Tx, sectionId: string) {
+    if (!(await db.section.findFirst({ where: { id: sectionId, deletedAt: null }, select: { id: true } }))) throw ApiError.notFound('Section not found');
+    const role = this.access.role();
+    if (role === 'teacher' && !(await this.scope.sectionIds())?.includes(sectionId)) throw ApiError.forbidden('You are not assigned to this section');
+    const rows = await db.enrollment.findMany({ where: { sectionId, deletedAt: null, student: { deletedAt: null } }, include: { student: true }, orderBy: [{ rollNo: 'asc' }, { studentId: 'asc' }] });
+    return this.details(db, rows.map((r) => r.student), role);
   }
 
   /** The enrollment to show per student: the one in `yearId` when given and present, else the most recent. */

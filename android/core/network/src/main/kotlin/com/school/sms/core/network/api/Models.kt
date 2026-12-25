@@ -1214,20 +1214,6 @@ data class QrRegenerateRequest(
 )
 
 @Serializable
-data class QrToken(
-    @SerialName("student_id") val studentId: String,
-    @SerialName("qr_version") val qrVersion: Int,
-    val token: String,
-    /** The card with the next version. It is accepted only after the card has been regenerated. */
-    @SerialName("next_token") val nextToken: String,
-)
-
-@Serializable
-data class QrTokenList(
-    val data: List<QrToken>,
-)
-
-@Serializable
 data class QrVerifyRequest(
     val token: String,
 )
@@ -1604,6 +1590,20 @@ data class SectionResult(
 data class SectionResultGrading(
     @SerialName("pass_mark") val passMark: Int,
     val bands: List<GradeBand>,
+)
+
+@Serializable
+data class SectionStudent(
+    val student: Student,
+    /** The card as text. Admin only. */
+    val token: String?,
+    /** The card with the next version. It is accepted only after the card has been regenerated. Admin only. */
+    @SerialName("next_token") val nextToken: String?,
+)
+
+@Serializable
+data class SectionStudents(
+    val data: List<SectionStudent>,
 )
 
 @Serializable

@@ -29,10 +29,6 @@ interface QRApi {
         @Query("studentId") studentId: String? = null,
     ): ResponseBody
 
-    /** The card of every student in a section as text, to print without internet. Roles: admin. */
-    @GET("sections/{id}/qr-tokens")
-    suspend fun getSectionQrTokens(@Path("id") id: String): QrTokenList
-
     /** Verify a QR token on the server. Roles: admin, teacher. */
     @POST("qr/verify")
     suspend fun verifyQrToken(@Body body: QrVerifyRequest): QrVerifyResult

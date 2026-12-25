@@ -513,6 +513,7 @@ describe('sent later by a phone', () => {
     const check = async () => (await api.post(A, 'admin', '/qr/verify', { token: card.token })).body;
     expect(await check()).toMatchObject({ valid: false, reason: 'unknown_student' });
     const s = await create(A, { id: card.student_id, admission_no: x.body.numbers[3] });
+    expect(s.enrollment.id).toBe(s.id); // so a phone can enter marks before the student has arrived
     expect(s.admission_no).toBe(x.body.numbers[3]);
     expect(await check()).toMatchObject({ valid: true, student: { id: s.id } });
     expect((await create(A)).admission_no > y.body.numbers[19]).toBe(true); // nobody else gets a reserved number
@@ -521,13 +522,15 @@ describe('sent later by a phone', () => {
 
   it('replaces a card once, with the one the phone has printed', async () => {
     const s = await create(A);
-    const mine = async () => (await api.get(A, 'admin', `/sections/${A.sectionA}/qr-tokens`)).body.data.find((c: any) => c.student_id === s.id);
+    const mine = async (role: 'admin' | 'teacher' = 'admin') => (await api.get(A, role, `/sections/${A.sectionA}/students`)).body.data.find((c: any) => c.student.id === s.id);
     const before = await mine();
     for (let i = 0; i < 2; i++) expect((await api.post(A, 'admin', `/students/${s.id}/qr/regenerate`, { version: 2 })).body).toMatchObject({ qr_version: 2, token: before.next_token });
     expect((await api.post(A, 'admin', '/qr/verify', { token: before.token })).body.reason).toBe('old_version');
     expect((await api.post(A, 'admin', `/students/${s.id}/qr/regenerate`, { version: 4 })).status).toBe(409);
     expect((await api.post(A, 'admin', `/students/${s.id}/qr/regenerate`)).body.qr_version).toBe(3); // as older apps ask
-    expect((await api.get(A, 'teacher', `/sections/${A.sectionA}/qr-tokens`)).status).toBe(403);
-    expect((await api.get(B, 'admin', `/sections/${A.sectionA}/qr-tokens`)).status).toBe(404);
+    expect((await mine()).student).toEqual((await api.get(A, 'admin', `/students/${s.id}`)).body);
+    expect(await mine('teacher')).toEqual({ student: (await api.get(A, 'teacher', `/students/${s.id}`)).body, token: null, next_token: null });
+    expect((await api.get(B, 'admin', `/sections/${A.sectionA}/students`)).status).toBe(404);
+    expect((await api.get(B, 'teacher', `/sections/${A.sectionA}/students`)).status).toBeGreaterThanOrEqual(403);
   });
 });

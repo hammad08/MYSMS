@@ -3523,14 +3523,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-  /sections/{id}/qr-tokens:
+  /sections/{id}/students:
     get:
-      operationId: getSectionQrTokens
-      summary: The card of every student in a section as text, to print without internet
+      operationId: getSectionStudents
+      summary: Every student of a section with their whole record, for a phone to keep
       tags:
-      - QR
+      - Students
       x-roles:
       - admin
+      - teacher
+      x-teacher-scope: 'Teachers: only students of their assigned sections; no CNIC fields; phone masked, no cards.'
       parameters:
       - name: id
         in: path
@@ -3545,7 +3547,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/QrTokenList'
+                $ref: '#/components/schemas/SectionStudents'
         '401':
           description: Missing or invalid credentials
           content:
@@ -8421,32 +8423,33 @@ components:
       required:
       - student_id
       - token
-    QrToken:
+    SectionStudent:
       type: object
       properties:
-        student_id:
-          type: string
-          format: uuid
-        qr_version:
-          type: integer
+        student:
+          $ref: '#/components/schemas/Student'
         token:
-          type: string
+          type:
+          - string
+          - 'null'
+          description: The card as text. Admin only.
         next_token:
-          type: string
-          description: The card with the next version. It is accepted only after the card has been regenerated.
+          type:
+          - string
+          - 'null'
+          description: The card with the next version. It is accepted only after the card has been regenerated. Admin only.
       additionalProperties: false
       required:
-      - student_id
-      - qr_version
+      - student
       - token
       - next_token
-    QrTokenList:
+    SectionStudents:
       type: object
       properties:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/QrToken'
+            $ref: '#/components/schemas/SectionStudent'
       additionalProperties: false
       required:
       - data

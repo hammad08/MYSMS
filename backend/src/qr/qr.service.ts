@@ -7,6 +7,7 @@ import { ApiError } from '../common/errors/api-error';
 import { FieldEncryptionService } from '../common/crypto';
 import { StudentAccessService } from '../students/student-access.service';
 import { EnrollmentView, summaryView } from '../students/student.view';
+import { StudentsService } from '../students/students.service';
 import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
 import { TeacherScopeService } from '../tenancy/teacher-scope.service';
@@ -30,6 +31,7 @@ export class QrService {
   constructor(
     private readonly tx: TenantTx, private readonly ctx: RequestContext, private readonly enc: FieldEncryptionService, private readonly audit: AuditService,
     private readonly access: StudentAccessService, private readonly scope: TeacherScopeService, private readonly numbers: AdmissionNumberService,
+    private readonly students: StudentsService,
   ) {}
 
   private get schoolId() { return this.ctx.auth!.schoolId!; }
@@ -108,13 +110,15 @@ export class QrService {
     });
   }
 
-  /** The cards of a section as text, and the one that each student gets when theirs is lost, so that both can be printed without internet. */
-  sectionTokens(sectionId: string) {
+  /**
+   * A whole section for a phone that has to work without internet. An admin also gets each student's card as text, and the one that
+   * takes its place when it is lost, so that both can be printed.
+   */
+  sectionStudents(sectionId: string) {
     return this.tx.run(async (db) => {
-      if (!(await db.section.findFirst({ where: { id: sectionId, deletedAt: null }, select: { id: true } }))) throw ApiError.notFound('Section not found');
-      const rows = await db.enrollment.findMany({ where: { sectionId, deletedAt: null, student: { deletedAt: null } }, include: { student: { select: { id: true, qrVersion: true } } } });
-      const sign = await this.signer(db);
-      return { data: rows.map(({ student: s }) => ({ student_id: s.id, qr_version: s.qrVersion, token: sign(s), next_token: sign({ id: s.id, qrVersion: s.qrVersion + 1 }) })) };
+      const students = await this.students.ofSection(db, sectionId) as { id: string; qr_version: number }[];
+      const sign = this.access.role() === 'admin' ? await this.signer(db) : () => null;
+      return { data: students.map((s) => ({ student: s, token: sign({ id: s.id, qrVersion: s.qr_version }), next_token: sign({ id: s.id, qrVersion: s.qr_version + 1 }) })) };
     });
   }
 
