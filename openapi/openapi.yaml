@@ -8741,6 +8741,20 @@ components:
           - type: 'null'
         is_absent:
           type: boolean
+        base:
+          type: object
+          properties:
+            obtained:
+              oneOf:
+              - $ref: '#/components/schemas/Decimal'
+              - type: 'null'
+            is_absent:
+              type: boolean
+          additionalProperties: false
+          required:
+          - obtained
+          - is_absent
+          description: What the cell held when the phone last heard from the server; obtained null = it was empty. With it, the save is refused as stale when the cell holds something else by now.
       additionalProperties: false
       required:
       - enrollment_id
@@ -8875,6 +8889,25 @@ components:
                 type: string
               message:
                 type: string
+              current:
+                type: object
+                properties:
+                  obtained:
+                    oneOf:
+                    - $ref: '#/components/schemas/Decimal'
+                    - type: 'null'
+                  is_absent:
+                    type: boolean
+                  updated_by_name:
+                    type:
+                    - string
+                    - 'null'
+                additionalProperties: false
+                required:
+                - obtained
+                - is_absent
+                - updated_by_name
+                description: Only with code stale. The mark that stands in the cell now.
             additionalProperties: false
             required:
             - enrollment_id
@@ -9184,6 +9217,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/StudentResult'
+        grading:
+          type: object
+          properties:
+            pass_mark:
+              type: integer
+            bands:
+              type: array
+              items:
+                $ref: '#/components/schemas/GradeBand'
+          additionalProperties: false
+          required:
+          - pass_mark
+          - bands
+          description: The scheme these results were graded with, so that a phone can work them out again with marks it has not uploaded yet.
       additionalProperties: false
       required:
       - section_id
@@ -9624,10 +9671,13 @@ components:
         reason:
           type: string
           minLength: 3
+        base_status:
+          $ref: '#/components/schemas/AttendanceStatus'
       additionalProperties: false
       required:
       - status
       - reason
+      description: base_status is the status that the person saw. With it, the same correction may be sent again, and it is refused (409) when somebody else changed the entry meanwhile.
     ReviewList:
       type: object
       properties:
