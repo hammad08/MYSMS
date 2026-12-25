@@ -38,6 +38,9 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
 
 - Reading: `SavedAnswers` in `core/network` keeps the server's answers to the questions on its list, and gives them back when the
   server cannot be reached. The bar above the tabs then says how old they are. Inject the `@Fresh` API where an old answer would be wrong.
+- Screens show what is on the phone first and then ask the server: wrap the first load in `fromPhone { }` (`PageViewModel` does it by itself).
+  It never asks the server and gives null when something is missing. Not for forms: a later answer would replace what was typed. Create APIs
+  with `retrofit.api()`, because `retrofit.create()` does not know about `fromPhone`.
 - Writing: `StudentsStore`, `AttendanceStore`, `MarksStore` and `DiaryStore` keep what was entered and `Uploads` sends it. A change goes with what the
   person saw before (`base`). When the school has something else by then, both are shown and a person chooses. No clock decides.
 - What the server refuses stays in the list "Saved on this phone" with the reason until a person removes it.

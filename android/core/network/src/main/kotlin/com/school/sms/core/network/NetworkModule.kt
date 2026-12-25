@@ -18,7 +18,6 @@ import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
-import retrofit2.create
 import java.time.Instant
 import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
@@ -36,11 +35,11 @@ internal object NetworkModule {
     @Fresh
     fun freshRetrofit(tokens: TokenStore, answers: AnswerStore, connection: Connection): Retrofit = createRetrofit(BuildConfig.API_URL.toHttpUrl(), tokens, SavedAnswersInterceptor(answers, tokens, connection, fallback = false))
 
-    @Provides @Fresh fun freshAttendance(@Fresh retrofit: Retrofit): AttendanceApi = retrofit.create()
-    @Provides @Fresh fun freshStudents(@Fresh retrofit: Retrofit): StudentsApi = retrofit.create()
-    @Provides @Fresh fun freshQr(@Fresh retrofit: Retrofit): QRApi = retrofit.create()
-    @Provides @Fresh fun freshExams(@Fresh retrofit: Retrofit): ExamsApi = retrofit.create()
-    @Provides @Fresh fun freshDiary(@Fresh retrofit: Retrofit): DiaryApi = retrofit.create()
+    @Provides @Fresh fun freshAttendance(@Fresh retrofit: Retrofit): AttendanceApi = retrofit.api()
+    @Provides @Fresh fun freshStudents(@Fresh retrofit: Retrofit): StudentsApi = retrofit.api()
+    @Provides @Fresh fun freshQr(@Fresh retrofit: Retrofit): QRApi = retrofit.api()
+    @Provides @Fresh fun freshExams(@Fresh retrofit: Retrofit): ExamsApi = retrofit.api()
+    @Provides @Fresh fun freshDiary(@Fresh retrofit: Retrofit): DiaryApi = retrofit.api()
 
     @Provides
     @Singleton
@@ -73,5 +72,5 @@ private const val READ_TIMEOUT_S = 90L
 internal fun createRetrofit(baseUrl: HttpUrl, tokens: TokenStore, saved: Interceptor? = null): Retrofit {
     val plain = plainClient()
     val client = plain.newBuilder().apply { if (saved != null) addInterceptor(saved) }.addInterceptor(AuthInterceptor(tokens)).authenticator(TokenRefresher(tokens, baseUrl, plain)).build()
-    return Retrofit.Builder().baseUrl(baseUrl).client(client).addConverterFactory(ApiJson.asConverterFactory("application/json; charset=utf-8".toMediaType())).build()
+    return Retrofit.Builder().baseUrl(baseUrl).callFactory(MarkingCalls(client)).addConverterFactory(ApiJson.asConverterFactory("application/json; charset=utf-8".toMediaType())).build()
 }

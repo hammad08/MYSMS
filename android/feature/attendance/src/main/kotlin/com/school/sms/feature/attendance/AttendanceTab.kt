@@ -27,6 +27,11 @@ import com.school.sms.core.database.AttendanceStore
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.api.SectionDayStatus
+import com.school.sms.core.network.api.Session
+import com.school.sms.core.network.api.SessionsApi
+import com.school.sms.core.network.all
+import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.notRunning
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.LoadingState
 import com.school.sms.core.ui.components.PageBody
@@ -35,6 +40,7 @@ import com.school.sms.core.ui.components.SchoolTopAppBar
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.nav.Route
+import com.school.sms.core.ui.notRunningText
 import com.school.sms.core.ui.page.Heading
 import com.school.sms.core.ui.page.PageRow
 import com.school.sms.core.ui.theme.RegisterColors
@@ -48,11 +54,11 @@ import java.time.LocalDate
 import javax.inject.Inject
 import com.school.sms.core.ui.R as UiR
 
-/** [known]: the server said today which classes are saved. Without internet only the names of the classes are shown. */
-data class AttendanceTabState(val sections: List<SectionDayStatus>? = null, val known: Boolean = false, val dayOff: Boolean = false, val message: Int? = null)
+/** [known]: the server said today which classes are saved. Without internet only the names of the classes are shown. [year]: today is not in it. */
+data class AttendanceTabState(val sections: List<SectionDayStatus>? = null, val known: Boolean = false, val dayOff: Boolean = false, val message: Int? = null, val year: Session? = null)
 
 @HiltViewModel
-class AttendanceTabViewModel @Inject constructor(private val store: AttendanceStore) : ViewModel() {
+class AttendanceTabViewModel @Inject constructor(private val store: AttendanceStore, private val sessions: SessionsApi) : ViewModel() {
     private val _state = MutableStateFlow(AttendanceTabState())
     val state: StateFlow<AttendanceTabState> = _state.asStateFlow()
 
@@ -61,7 +67,11 @@ class AttendanceTabViewModel @Inject constructor(private val store: AttendanceSt
             if (_state.value.sections == null) names().takeIf { it.isNotEmpty() }?.let { list -> _state.update { it.copy(sections = list) } }
             store.upload() // first, so that a class saved just now counts
             when (val r = store.loadDayStatus()) {
-                is ApiResult.Success -> _state.value = AttendanceTabState(r.value.sections, known = true, dayOff = r.value.dayOff, message = R.string.att_no_classes.takeIf { r.value.sections.isEmpty() })
+                is ApiResult.Success -> {
+                    val none = r.value.sections.isEmpty()
+                    val year = if (none) (apiCall { sessions.all() } as? ApiResult.Success)?.value?.notRunning(SchoolTime.today()) else null
+                    _state.value = AttendanceTabState(r.value.sections, known = true, dayOff = r.value.dayOff, message = R.string.att_no_classes.takeIf { none && year == null }, year = year)
+                }
                 is ApiResult.Failure -> _state.value = AttendanceTabState(names(), message = if (r.error == ApiFailure.Offline) R.string.tab_offline else UiR.string.ui_unexpected)
             }
         }
@@ -89,6 +99,7 @@ fun AttendanceTabScreen(state: AttendanceTabState, go: (String) -> Unit, onBack:
         if (sections == null) LoadingState(Modifier.weight(1f)) else LazyColumn(Modifier.weight(1f).navigationBarsPadding()) {
             item {
                 if (state.dayOff) Note(stringResource(R.string.att_day_off), RegisterColors.Quiet)
+                else if (state.year != null) Note(notRunningText(state.year, today), RegisterColors.Amber)
                 else PrimaryButton(stringResource(R.string.scan_title), { go(Route.Scanner.pattern) }, Modifier.fillMaxWidth().padding(16.dp))
             }
             state.message?.let { item { Note(messageText(it), if (sections.isEmpty()) RegisterColors.Quiet else RegisterColors.Amber) } }

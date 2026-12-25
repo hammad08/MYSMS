@@ -70,6 +70,8 @@ class Keeper @Inject constructor(
             return work()
         }
         try {
+            // The names first, for all classes: that is what people look for.
+            for (room in rooms) if (!isKept(me, room.id, often)) apiCall { ask { students.getSectionStudents(room.id) } }
             for ((c, own) in list) {
                 val due = own.filter { !isKept(me, it.id, often) }
                 if (due.isEmpty()) continue
@@ -78,7 +80,6 @@ class Keeper @Inject constructor(
                     val done = apiCall {
                         ask { sections.getSection(room.id) }
                         ask { all({ students.listStudents(it, PAGE, sectionId = room.id) }, { it.data }, { it.pagination }) }
-                        ask { students.getSectionStudents(room.id) }
                         ask { exams.listTermStatus(room.id) }
                         for (term in 1..3) {
                             ask { exams.getMarks(room.id, term) }

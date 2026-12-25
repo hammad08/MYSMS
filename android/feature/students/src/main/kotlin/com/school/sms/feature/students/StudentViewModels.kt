@@ -32,6 +32,7 @@ import com.school.sms.core.network.api.StudentSummary
 import com.school.sms.core.network.api.StudentsApi
 import com.school.sms.core.network.apiCall
 import com.school.sms.core.network.currentClasses
+import com.school.sms.core.network.fromPhone
 import com.school.sms.core.network.orThrow
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.page.PageViewModel
@@ -39,6 +40,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -112,16 +114,12 @@ class StudentsViewModel @Inject constructor(private val students: StudentsApi, p
 
     fun search(query: String) {
         _state.update { it.copy(query = query, opened = if (query.isBlank() != it.query.isBlank()) 0 else it.opened) }
-        if (_state.value.section == null) load {
-            delay(300) // until the typing stops
-            first()
-        }
+        if (_state.value.section == null) load({ delay(300) }) { first() } // until the typing stops
     }
 
-    fun next() = load {
+    fun next() {
         val s = _state.value
-        if (s.byClass) return@load classes(s.rows, s.opened, s.opened + 1)
-        page(s.rows.size / SHOWN + 1)
+        if (s.byClass) load { classes(s.rows, s.opened, s.opened + 1) } else load(phoneFirst = false) { page(s.rows.size / SHOWN + 1) }
     }
 
     private suspend fun first() {
@@ -160,14 +158,21 @@ class StudentsViewModel @Inject constructor(private val students: StudentsApi, p
         val sections = _state.value.sections
         var list = rows
         var n = from
-        while (n < sections.size && (n < to || list.size < rows.size + SCREEN)) list = list + whole(sections[n++])
+        while (n < sections.size && (n < to || list.size < rows.size + SCREEN)) {
+            val some = sections.subList(n, minOf(sections.size, maxOf(n + 1, minOf(to, n + AT_ONCE))))
+            list = list + coroutineScope { some.map { async { whole(it) } }.awaitAll() }.flatten()
+            n += some.size
+        }
         _state.update { it.copy(rows = list.distinctBy { r -> r.id }, opened = n) }
     }
 
-    private fun load(work: suspend () -> Unit) {
+    /** Shows what [work] finds on the phone, and then what the server says. */
+    private fun load(before: suspend () -> Unit = {}, phoneFirst: Boolean = true, work: suspend () -> Unit) {
         loading?.cancel()
         _state.update { it.copy(loading = true, failure = null) }
         loading = viewModelScope.launch {
+            before()
+            if (phoneFirst && fromPhone(work) != null) _state.update { it.copy(loading = false) }
             val failure = (apiCall { work() } as? ApiResult.Failure)?.error
             _state.update { it.copy(loading = false, failure = failure?.let { e -> if (e == ApiFailure.Offline) UiR.string.ui_offline else UiR.string.ui_unexpected }) }
         }
@@ -176,6 +181,7 @@ class StudentsViewModel @Inject constructor(private val students: StudentsApi, p
     private companion object {
         const val SHOWN = 50
         const val SCREEN = 12
+        const val AT_ONCE = 4
     }
 }
 
@@ -206,6 +212,9 @@ data class FormData(val student: Student?, val classes: List<Pair<SchoolClass, L
 class StudentFormViewModel @Inject constructor(
     private val saved: SavedStateHandle, private val store: StudentsStore, private val settings: SettingsApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi,
 ) : PageViewModel<FormData>() {
+    /** An empty form can open at once. One with a student waits for what the school has now, because that is what the changes are compared with. */
+    override val phoneFirst get() = saved.get<String>(STUDENT_ID) == null
+
     /** Read once: what the person changes is compared with what they were shown. */
     private var shown: FormData? = null
 

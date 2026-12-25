@@ -13,7 +13,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
-import retrofit2.create
 import java.time.Instant
 
 class SavedAnswersTest {
@@ -31,8 +30,8 @@ class SavedAnswersTest {
         override fun write(at: Instant) = Unit
     }) { clock }
     private fun api(fallback: Boolean) = createRetrofit(server.url("/api/v1/"), tokens, SavedAnswersInterceptor(answers, tokens, connection, fallback))
-    private val screens by lazy { api(true).create<SubjectsApi>() }
-    private val uploads by lazy { api(false).create<SubjectsApi>() }
+    private val screens by lazy { api(true).api<SubjectsApi>() }
+    private val uploads by lazy { api(false).api<SubjectsApi>() }
 
     private fun list(vararg names: String) = MockResponse().setHeader("Content-Type", "application/json; charset=utf-8").setHeader("ETag", "W/\"${names.joinToString()}\"")
         .setBody("""{"data":[${names.joinToString { """{"id":"$it","name":"$it","display_order":1}""" }}],"pagination":{"page":1,"page_size":50,"total":1,"total_pages":1}}""")
@@ -86,6 +85,21 @@ class SavedAnswersTest {
         assertEquals(clock, kept.values.single().at)
     }
 
+    @Test fun `a screen can have what is on the phone at once, without a question to the server`() = runBlocking {
+        suspend fun saved(api: SubjectsApi) = fromPhone { api.listSubjects().data.map { it.name } }
+        assertNull(saved(screens))
+        server.enqueue(list("Maths"))
+        screens.names()
+        assertEquals(listOf("Maths"), saved(screens))
+        assertNull(saved(uploads))
+        assertNull(fromPhone { api(true).api<StudentsApi>().getStudent("s1") }) // never kept
+        assertEquals(1, server.requestCount)
+        assertNull(connection.showing.value) // the server was not found to be away
+        server.enqueue(list("Maths", "Urdu"))
+        assertEquals(listOf("Maths", "Urdu"), screens.names())
+        assertEquals(2, server.requestCount)
+    }
+
     @Test fun `an upload never works with what the phone remembers, but refreshes it`() = runBlocking {
         server.enqueue(list("Maths"))
         screens.names()
@@ -111,9 +125,9 @@ class SavedAnswersTest {
 
     @Test fun `a whole student record is never kept`() = runBlocking {
         server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody("{}"))
-        apiCall { api(true).create<StudentsApi>().getStudent("s1") }
+        apiCall { api(true).api<StudentsApi>().getStudent("s1") }
         server.enqueue(list())
-        apiCall { api(true).create<StudentsApi>().listStudents(q = "Ali") }
+        apiCall { api(true).api<StudentsApi>().listStudents(q = "Ali") }
         assertEquals(0, kept.size)
         assertNotNull(connection.lastAnswer.value)
     }

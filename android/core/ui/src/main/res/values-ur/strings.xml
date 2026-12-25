@@ -41,7 +41,9 @@
     <string name="ui_why_only_line_sent">نہیں نکالا گیا: یہ ڈائری والدین کے پاس ہے، اور اس میں کم از کم ایک مضمون ہونا چاہیے۔</string>
     <string name="ui_why_outside_session">اسکول میں محفوظ نہیں ہوا: یہ تاریخ تعلیمی سال سے باہر ہے۔</string>
     <string name="ui_why_other">اسکول میں محفوظ نہیں ہوا۔ دوبارہ درج کریں، یا ایڈمن سے پوچھیں۔</string>
-    <string name="ui_saved_copy">انٹرنیٹ نہیں ہے۔ اس فون میں محفوظ معلومات: %1$s۔</string>
+    <string name="ui_saved_copy">اسکول کے سرور سے رابطہ نہیں ہے۔ اس فون میں محفوظ معلومات: %1$s۔</string>
+    <string name="ui_year_ahead">تعلیمی سال %1$s کا آغاز %2$s کو ہے۔ حاضری اور ڈائری اسی دن سے شروع ہوگی۔</string>
+    <string name="ui_year_over">تعلیمی سال %1$s کا اختتام %2$s کو ہو گیا۔ ایڈمن تعلیمی سال کی ترتیبات میں اگلا سال رکھ سکتے ہیں۔</string>
     <string name="ui_correct">درست کریں</string>
     <string name="ui_student_differs">%1$s: اسکول میں %2$s ہے، آپ نے %3$s لکھا۔</string>
     <string name="ui_student_differs_field">%1$s: یہ کسی اور نے بھی بدلا ہے۔</string>

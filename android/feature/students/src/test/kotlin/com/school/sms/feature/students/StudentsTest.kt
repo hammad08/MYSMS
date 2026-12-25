@@ -140,7 +140,7 @@ class StudentsTest {
             model.search("child 12")
             advanceUntilIdle()
             assertEquals(listOf("12"), model.state.value.shown.map { it.id })
-            coVerify(exactly = 1) { store.inSection(any()) }
+            coVerify(exactly = 2) { store.inSection(any()) } // what the phone has, then what the server says
         } finally {
             Dispatchers.resetMain()
         }

@@ -428,6 +428,19 @@ class ScreensTest {
         assertEquals(listOf("scanner", "attendance/class/1", "attendance/reports"), opened)
     }
 
+    private val nextYear = Session("y", "2027", "2027-01-01", "2027-12-31", true)
+
+    @Test fun attendanceTabBeforeTheSchoolYear() {
+        show("en") { WithTabs(NavRole.ADMIN, Route.AttendanceHome) { AttendanceTabScreen(AttendanceTabState(emptyList(), known = true, year = nextYear), {}, {}, LocalDate.of(2026, 12, 25)) } }
+        compose.onNodeWithText("starts on 1 January 2027", substring = true).assertExists()
+        picture("attendance-tab-before-year-en")
+    }
+
+    @Test fun attendanceTabBeforeTheSchoolYearUrdu() {
+        show("ur") { WithTabs(NavRole.ADMIN, Route.AttendanceHome) { AttendanceTabScreen(AttendanceTabState(emptyList(), known = true, year = nextYear), {}, {}, LocalDate.of(2026, 12, 25)) } }
+        picture("attendance-tab-before-year-ur")
+    }
+
     @Test fun attendanceTabUrduOffline() {
         show("ur") { WithTabs(NavRole.TEACHER, Route.AttendanceHome) { AttendanceTabScreen(AttendanceTabState(rooms().take(3), message = com.school.sms.feature.attendance.R.string.tab_offline), {}, {}, LocalDate.of(2026, 12, 21)) } }
         picture("attendance-tab-offline-ur")

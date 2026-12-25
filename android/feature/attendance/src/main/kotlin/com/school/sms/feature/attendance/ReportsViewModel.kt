@@ -22,6 +22,7 @@ import com.school.sms.core.network.api.SettingsApi
 import com.school.sms.core.network.api.StudentAttendanceReport
 import com.school.sms.core.network.api.StudentsApi
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.fromPhone
 import com.school.sms.core.ui.SchoolTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -119,7 +120,8 @@ class ReportsViewModel @Inject constructor(
     val state: StateFlow<ReportsState> = _state.asStateFlow()
     private var loading: Job? = null
     private var listing: Job? = null
-    private var weeklyOffKnown = false
+    /** The server has said which classes and school days there are. */
+    private var known = false
 
     /** When the screen comes back. If it stayed open overnight, "today" moves on. */
     fun refresh() {
@@ -212,17 +214,13 @@ class ReportsViewModel @Inject constructor(
         loading?.cancel()
         _state.update { it.copy(loading = true, failure = null) }
         loading = viewModelScope.launch {
+            fromPhone {
+                if (!known) schoolDays()
+                fetch()
+            }
             val r = apiCall {
-                if (_state.value.sections.isEmpty()) {
-                    val rooms = attendance.getAttendanceStatus(null).sections
-                    // A teacher with one class starts in it.
-                    _state.update { it.copy(sections = rooms, section = it.section ?: rooms.singleOrNull()) }
-                }
-                if (!weeklyOffKnown) {
-                    val off = settings.getAttendanceSettings().weeklyOff
-                    _state.update { it.copy(weeklyOff = off.map { d -> DayOfWeek.of(if (d == 0) 7 else d) }.toSet()) }
-                    weeklyOffKnown = true
-                }
+                if (!known) schoolDays()
+                known = true
                 fetch()
             }
             // A report that is on the screen stays there when it cannot be fetched again.
@@ -231,6 +229,14 @@ class ReportsViewModel @Inject constructor(
                 it.copy(loading = false, failure = (r as? ApiResult.Failure)?.let { f -> text(f.error) }.takeUnless { shown })
             }
         }
+    }
+
+    private suspend fun schoolDays() {
+        val rooms = attendance.getAttendanceStatus(null).sections
+        // A teacher with one class starts in it.
+        _state.update { it.copy(sections = rooms, section = it.section ?: rooms.singleOrNull()) }
+        val off = settings.getAttendanceSettings().weeklyOff
+        _state.update { it.copy(weeklyOff = off.map { d -> DayOfWeek.of(if (d == 0) 7 else d) }.toSet()) }
     }
 
     private suspend fun fetch() {

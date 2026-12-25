@@ -31,7 +31,7 @@
     <string name="att_change_refused">This entry could not be changed. An admin may have corrected it, or someone changed it just now.</string>
     <string name="att_day_off">This is a weekly holiday, so attendance is not taken.</string>
     <string name="att_no_list">This class is not on this phone yet. Open it once with internet, then it also works without.</string>
-    <string name="att_no_classes">No class to mark. Ask the admin which classes are yours.</string>
+    <string name="att_no_classes">No class with students to mark. The admin chooses which classes a teacher has.</string>
     <string name="att_empty">This class has no students yet.</string>
     <string name="wait_title">Saved on this phone</string>
     <string name="wait_subtitle">Uploads by itself when you are online</string>
@@ -174,7 +174,7 @@
     </plurals>
     <string name="tab_earlier">Earlier days</string>
     <string name="tab_history_detail">By day, by month or for one student</string>
-    <string name="tab_offline">No internet. You can still take attendance; it uploads later.</string>
+    <string name="tab_offline">The server can\'t be reached. You can still take attendance; it uploads later.</string>
     <string name="wait_mark">%1$s in %2$s, %3$s, Term %4$d</string>
     <string name="wait_mark_of">%1$s, %2$s, %3$s, Term %4$d</string>
     <string name="wait_student_add">New student, %1$s</string>
