@@ -176,7 +176,7 @@
     <string name="teacher_create">Add teacher</string>
     <string name="teacher_email">Email for signing in</string>
     <string name="teacher_email_taken">This email is already in use.</string>
-    <string name="teacher_first_password">Tell the teacher this email and password. They sign in with them.</string>
+    <string name="teacher_first_password">Tell the teacher this email and password. They can sign in with them once this phone has uploaded it, right away with internet.</string>
     <string name="teacher_give">Give another class</string>
     <string name="teacher_give_first">Give a class</string>
     <string name="teacher_give_this">Give %1$s</string>

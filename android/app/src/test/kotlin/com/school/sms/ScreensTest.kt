@@ -6,6 +6,7 @@ import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.Correction
 import com.school.sms.core.database.DiaryChange
 import com.school.sms.core.database.MarkChange
+import com.school.sms.core.database.SetupStep
 import com.school.sms.core.database.StudentStep
 import com.school.sms.feature.attendance.WaitingActions
 import java.time.Duration
@@ -1049,6 +1050,23 @@ class ScreensTest {
         compose.onNodeWithText("Keep theirs").performClick()
         assertEquals(listOf<Any?>("s1", "edit"), log)
     }
+
+    private val setupThatWaits by lazy {
+        fun step(path: String, name: String, method: String = SetupStep.POST, problem: String? = null, base: String? = null, body: String? = null, theirs: String? = null, state: String = if (problem == null) ChangeState.WAITING else if (theirs == null) ChangeState.REFUSED else ChangeState.DIFFERS) =
+            SetupStep(userId = "u", changeId = path + name, method = method, path = path, itemId = if (path.startsWith("settings")) path else "i", name = name, body = body, base = base, extra = null, at = "2026-12-24T05:00:00Z", state = state, problem = problem, theirs = theirs)
+        WaitingUiState(setup = listOf(
+            step("classes", "Class 6"), step("teachers", "Nida Aslam"), step("subjects/i", "Science", SetupStep.DELETE), step("settings/attendance", "", SetupStep.PUT),
+            step("classes", "Class 5", problem = "name_taken"), step("teachers", "Bilal Khan", problem = "email_taken"),
+            step("settings/attendance", "", SetupStep.PUT, "stale", """{"late_cutoff":"08:30"}""", """{"late_cutoff":"08:45"}""", """{"late_cutoff":"09:00"}""").copy(changeId = "times"),
+        ), twice = emptyList())
+    }
+    @Test fun setupThatWaitsEnglish() {
+        val log = tapped { log -> WaitingScreen(setupThatWaits, { _, _ -> }, {}, {}, WaitingActions(insistSetup = { log += it.changeId })) }
+        picture("waiting-setup-en")
+        compose.onNodeWithText("Use mine").performScrollTo().performClick()
+        assertEquals(listOf<Any?>("times"), log)
+    }
+    @Test fun setupThatWaitsUrdu() { show("ur") { WaitingScreen(setupThatWaits, { _, _ -> }, {}, {}) }; picture("waiting-setup-ur") }
 
     @Test fun oneStudentUrdu() {
         show("ur") { Page(ayesha, true) }
