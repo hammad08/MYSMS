@@ -57,6 +57,10 @@ export function planHosted(source: Env, caFile: string): HostedPlan {
   const key = get('FIELD_ENC_KEY');
   if (key && !key.includes(':')) env.FIELD_ENC_KEY = `k1:${key}`;
 
+  // So that /health tells which version is running. Render gives the commit by itself.
+  const commit = get('RENDER_GIT_COMMIT');
+  if (commit && !get('APP_VERSION')) env.APP_VERSION = commit.slice(0, 7);
+
   let school: CreateSchoolArgs | undefined;
   const schoolNeeds = SCHOOL_VARIABLES.filter((k) => !get(k));
   if (ownerUrl && !schoolNeeds.length) {

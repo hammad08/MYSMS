@@ -2,9 +2,9 @@ name: Android CI
 
 on:
   push:
-    paths: ["android/**", "openapi/results-cases.json", ".github/workflows/android.yml"]
+    paths: ["android/**", "openapi/results-cases.json", ".github/workflows/android.yml", ".github/scripts/**"]
   pull_request:
-    paths: ["android/**", "openapi/results-cases.json", ".github/workflows/android.yml"]
+    paths: ["android/**", "openapi/results-cases.json", ".github/workflows/android.yml", ".github/scripts/**"]
 
 permissions:
   contents: read
@@ -77,4 +77,6 @@ jobs:
           emulator-boot-timeout: 300
           disable-animations: true
           working-directory: android
-          script: gradle :core:database:connectedDebugAndroidTest --stacktrace
+          script: |
+            gradle :core:database:connectedDebugAndroidTest :app:assembleDemo --stacktrace
+            ../.github/scripts/launch-app.sh app/build/outputs/apk/demo/app-demo.apk
