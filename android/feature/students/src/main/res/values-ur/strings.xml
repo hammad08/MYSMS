@@ -109,4 +109,5 @@
         <item quantity="other">%1$d طلبہ کی اس سال کوئی کلاس نہیں۔ نام سے تلاش کریں۔</item>
     </plurals>
     <string name="students_class">کلاس</string>
+    <string name="student_waiting">ابھی اپ لوڈ نہیں ہوا</string>
 </resources>

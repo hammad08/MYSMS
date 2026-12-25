@@ -177,4 +177,9 @@
     <string name="tab_offline">No internet. You can still take attendance; it uploads later.</string>
     <string name="wait_mark">%1$s in %2$s, %3$s, Term %4$d</string>
     <string name="wait_mark_of">%1$s, %2$s, %3$s, Term %4$d</string>
+    <string name="wait_student_add">New student, %1$s</string>
+    <string name="wait_student_edit">Changed details, %1$s</string>
+    <string name="wait_student_card">New card, %1$s</string>
+    <string name="wait_student_remove">Removed, %1$s</string>
+    <string name="wait_unknown_child">Card of a student this phone does not know</string>
 </resources>

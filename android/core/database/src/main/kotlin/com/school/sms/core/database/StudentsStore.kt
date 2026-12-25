@@ -9,6 +9,8 @@ import com.school.sms.core.network.SessionState
 import com.school.sms.core.network.SessionStore
 import com.school.sms.core.network.api.Enrollment
 import com.school.sms.core.network.api.ErrorCode
+import com.school.sms.core.network.api.MarksSheet
+import com.school.sms.core.network.api.MarksSheetStudent
 import com.school.sms.core.network.api.QRApi
 import com.school.sms.core.network.api.QrRegenerateRequest
 import com.school.sms.core.network.api.Role
@@ -102,6 +104,12 @@ private fun Student.with(p: StudentPatch, step: StudentStep) = copy(
     preferredLanguage = p.preferredLanguage.let { if (it != null) it.value else preferredLanguage }, address = p.address ?: address,
     monthlyFee = p.monthlyFee.let { if (it != null) it.value else monthlyFee }, feeDiscount = p.feeDiscount ?: feeDiscount,
 )
+
+/** The marks sheet with students in it who were added on this phone; the server takes the id of a new student for their place in the class too. */
+fun MarksSheet.with(new: List<Student>): MarksSheet {
+    val more = new.filter { n -> students.none { it.studentId == n.id } }.ifEmpty { return this }
+    return copy(students = (students + more.map { MarksSheetStudent(it.id, it.id, it.name, it.enrollment.rollNo) }).sortedBy { it.rollNo ?: Int.MAX_VALUE })
+}
 
 fun Student.summary() = StudentSummary(id, admissionNo, name, fatherName, enrollment.className, enrollment.sectionName, enrollment.sectionId, enrollment.rollNo, whatsappOptIn, whatsappNumberMasked)
 

@@ -109,4 +109,5 @@
         <item quantity="other">%1$d students have no class this year. Search a name to find them.</item>
     </plurals>
     <string name="students_class">Class</string>
+    <string name="student_waiting">Not uploaded yet</string>
 </resources>

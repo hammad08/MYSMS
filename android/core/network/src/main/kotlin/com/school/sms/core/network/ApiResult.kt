@@ -27,9 +27,19 @@ sealed interface ApiFailure {
     data object Unexpected : ApiFailure
 }
 
+/** Carries a failure that is already understood through code that throws; [apiCall] gives it back as it was. */
+class FailureException(val error: ApiFailure) : Exception()
+
+fun <T> ApiResult<T>.orThrow(): T = when (this) {
+    is ApiResult.Success -> value
+    is ApiResult.Failure -> throw FailureException(error)
+}
+
 /** Runs a call and turns every way it can fail into an [ApiFailure]. Cancellation passes through. */
 suspend fun <T> apiCall(call: suspend () -> T): ApiResult<T> = try {
     ApiResult.Success(call())
+} catch (e: FailureException) {
+    ApiResult.Failure(e.error)
 } catch (e: HttpException) {
     ApiResult.Failure(refusal(e))
 } catch (_: IOException) {

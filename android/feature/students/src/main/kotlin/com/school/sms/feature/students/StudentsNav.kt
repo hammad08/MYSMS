@@ -36,7 +36,7 @@ fun StudentsRoute(route: Route, id: String?, me: Me, onOpen: (String) -> Unit, o
             val model = hiltViewModel<StudentViewModel>()
             val state by model.state.collectAsStateWithLifecycle()
             OnResume(model::refresh)
-            StudentScreen(state, admin, { onOpen(Route.StudentEdit.path(id!!)) }, { onOpen(Route.StudentQrCard.path(id!!)) }, { onOpen(Route.StudentProfile.path(it)) }, onBack, model::refresh)
+            StudentScreen(state, admin, { onOpen(Route.StudentEdit.path(id!!)) }, { onOpen(Route.StudentQrCard.path(id!!)) }, { onOpen(Route.StudentProfile.path(it)) }, onBack, model::refresh, model::drop, model::insist)
         }
         Route.StudentAdd, Route.StudentEdit, Route.StudentContact -> {
             val model = hiltViewModel<StudentFormViewModel>()
@@ -50,7 +50,7 @@ fun StudentsRoute(route: Route, id: String?, me: Me, onOpen: (String) -> Unit, o
             val context = LocalContext.current
             val name = stringResource(R.string.card_title)
             OnResume(model::refresh)
-            CardScreen(state, me.schoolName.orEmpty(), { everyone -> model.sheet(everyone) { context.printPdf(name, it) } }, model::replace, onBack, model::refresh)
+            CardScreen(state, me.schoolName.orEmpty(), { everyone -> model.sheet(everyone, { it.pdf(context) }) { context.printPdf(name, it) } }, model::replace, onBack, model::refresh)
         }
         else -> return false
     }

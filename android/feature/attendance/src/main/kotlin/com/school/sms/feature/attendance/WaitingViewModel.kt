@@ -10,6 +10,8 @@ import com.school.sms.core.database.DiaryChange
 import com.school.sms.core.database.DiaryStore
 import com.school.sms.core.database.MarkChange
 import com.school.sms.core.database.MarksStore
+import com.school.sms.core.database.StudentStep
+import com.school.sms.core.database.StudentsStore
 import com.school.sms.core.database.Uploads
 import com.school.sms.core.database.WaitingEntry
 import com.school.sms.core.database.needsPerson
@@ -32,22 +34,23 @@ data class WaitingUiState(
     val corrections: List<Correction> = emptyList(),
     val marks: List<MarkChange> = emptyList(),
     val homework: List<DiaryChange> = emptyList(),
+    val students: List<StudentStep> = emptyList(),
     /** Null while unknown: loading, or no internet. */
     val twice: List<AttendanceConflict>? = null,
     val twiceFailed: Boolean = false,
     val busy: Boolean = false,
     @StringRes val message: Int? = null,
 ) {
-    val waitingCount get() = waiting.size + corrections.count { it.problem == null } + marks.count { it.state == ChangeState.WAITING } + homework.count { it.state == ChangeState.WAITING }
-    val problemCount get() = problems.size + corrections.count { it.problem != null } + marks.count { it.needsPerson } + homework.count { it.needsPerson }
+    val waitingCount get() = waiting.size + corrections.count { it.problem == null } + marks.count { it.state == ChangeState.WAITING } + homework.count { it.state == ChangeState.WAITING } + students.count { it.state == ChangeState.WAITING }
+    val problemCount get() = problems.size + corrections.count { it.problem != null } + marks.count { it.needsPerson } + homework.count { it.needsPerson } + students.count { it.needsPerson }
 }
 
 @HiltViewModel
-class WaitingViewModel @Inject constructor(private val store: AttendanceStore, private val marks: MarksStore, private val diary: DiaryStore, private val uploads: Uploads) : ViewModel() {
+class WaitingViewModel @Inject constructor(private val store: AttendanceStore, private val marks: MarksStore, private val diary: DiaryStore, private val students: StudentsStore, private val uploads: Uploads) : ViewModel() {
     private val online = MutableStateFlow(WaitingUiState())
     val state: StateFlow<WaitingUiState> = combine(store.waiting, store.corrections, marks.changes, diary.changes, online) { rows, corrections, marks, homework, s ->
         s.copy(waiting = rows.filter { it.problem == null }, problems = rows.filter { it.problem != null }, corrections = corrections, marks = marks, homework = homework)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WaitingUiState())
+    }.combine(students.steps) { s, steps -> s.copy(students = steps) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WaitingUiState())
 
     fun refresh() {
         viewModelScope.launch {
@@ -81,5 +84,7 @@ class WaitingViewModel @Inject constructor(private val store: AttendanceStore, p
     fun drop(change: MarkChange) { viewModelScope.launch { marks.drop(change) } }
     fun insist(change: MarkChange) { viewModelScope.launch { marks.insist(change) } }
     fun drop(change: DiaryChange) { viewModelScope.launch { diary.drop(change) } }
+    fun drop(step: StudentStep) { viewModelScope.launch { students.drop(step) } }
+    fun insist(step: StudentStep) { viewModelScope.launch { students.insist(step) } }
     fun insist(change: DiaryChange) { viewModelScope.launch { diary.insist(change) } }
 }

@@ -1,7 +1,7 @@
 package com.school.sms.feature.students
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,18 +22,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.school.sms.core.database.StudentStep
+import com.school.sms.core.database.differences
+import com.school.sms.core.database.needsPerson
 import com.school.sms.core.network.api.Language
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.PrimaryButton
 import com.school.sms.core.ui.components.SecondaryButton
+import com.school.sms.core.ui.components.StudentProblem
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.page.ConfirmPanel
 import com.school.sms.core.ui.page.DangerButton
@@ -62,13 +67,22 @@ private fun ltr(text: String) = "\u2066$text\u2069"
 /** "Rs 3,500", in every language. */
 internal fun rupees(amount: Int) = ltr("Rs %,d".format(java.util.Locale.ROOT, amount))
 
+/** It is on this phone only so far. */
 @Composable
-fun StudentScreen(state: PageState<StudentPage>, admin: Boolean, onEdit: () -> Unit, onCard: () -> Unit, onSibling: (String) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
+internal fun Waiting(modifier: Modifier = Modifier) = Text(
+    stringResource(R.string.student_waiting), modifier.fillMaxWidth().background(RegisterColors.LightAmber).padding(horizontal = 16.dp, vertical = 10.dp),
+    color = RegisterColors.Amber, style = MaterialTheme.typography.titleSmall,
+)
+
+@Composable
+fun StudentScreen(state: PageState<StudentPage>, admin: Boolean, onEdit: () -> Unit, onCard: () -> Unit, onSibling: (String) -> Unit, onBack: () -> Unit, onRetry: () -> Unit, onDrop: (StudentStep) -> Unit = {}, onInsist: (StudentStep) -> Unit = {}) {
     val s = state.data?.student
     val locale = LocalConfiguration.current.locales[0]
     val room = s?.enrollment?.let { e -> sectionLabel(e.className, e.sectionName).let { if (e.rollNo == null) it else stringResource(R.string.student_roll_in, it, e.rollNo!!) } }
     FormPage(s?.name.orEmpty(), state, onBack, onRetry, subtitle = room, footer = if (!admin) null else ({ PrimaryButton(stringResource(R.string.student_edit), onEdit, Modifier.fillMaxWidth()) })) { page ->
         val student = page.student
+        page.steps.filter { it.needsPerson }.forEach { step -> StudentProblem(step.name, step.problem, step.differences, { onDrop(step) }, { onInsist(step) }, onEdit.takeIf { step.kind == StudentStep.ADD }) }
+        if (page.steps.any { !it.needsPerson }) Waiting()
         page.attendance?.let {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                 Text(ltr("$it%"), style = MaterialTheme.typography.headlineMedium)
@@ -117,18 +131,18 @@ fun StudentScreen(state: PageState<StudentPage>, admin: Boolean, onEdit: () -> U
 @Composable
 fun CardScreen(state: PageState<CardData>, school: String, onPrint: (everyone: Boolean) -> Unit, onReplace: (() -> Unit) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
-    val room = state.data?.card?.let { sectionLabel(it.className, it.sectionName) }
-    FormPage(stringResource(R.string.card_title), state, onBack, onRetry, subtitle = state.data?.card?.studentName) { d ->
+    val room = state.data?.student?.enrollment?.let { sectionLabel(it.className, it.sectionName) }
+    FormPage(stringResource(R.string.card_title), state, onBack, onRetry, subtitle = state.data?.student?.name) { d ->
         Column(Modifier.padding(16.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = Color.White, border = BorderStroke(1.5.dp, RegisterColors.Ink)) {
                 Column {
                     Text(school, Modifier.fillMaxWidth().background(RegisterColors.Blue).padding(horizontal = 14.dp, vertical = 8.dp), color = Color.White, style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Code(d.card.pngBase64)
+                        Code(d.token)
                         Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                            Text(d.card.studentName, style = MaterialTheme.typography.titleLarge)
+                            Text(d.student.name, style = MaterialTheme.typography.titleLarge)
                             Text(room!!, style = MaterialTheme.typography.bodyLarge)
-                            Text(ltr(d.card.admissionNo), style = MaterialTheme.typography.bodyLarge)
+                            Text(ltr(d.student.admissionNo), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
@@ -145,9 +159,11 @@ fun CardScreen(state: PageState<CardData>, school: String, onPrint: (everyone: B
 }
 
 @Composable
-private fun Code(png: String?) {
-    val picture = remember(png) {
-        png?.let { android.util.Base64.decode(it, android.util.Base64.DEFAULT) }?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
-    } ?: return
-    Image(picture, stringResource(R.string.card_code), Modifier.size(170.dp), filterQuality = FilterQuality.None)
+private fun Code(token: String) {
+    val bars = remember(token) { qrBars(token) }
+    val label = stringResource(R.string.card_code)
+    Canvas(Modifier.size(170.dp).semantics { contentDescription = label }) {
+        val unit = size.width / bars.size
+        bars.dark.forEach { (x, y, w) -> drawRect(Color.Black, Offset(x * unit, y * unit), Size(w * unit, unit + 0.5f)) }
+    }
 }

@@ -70,7 +70,7 @@ class MarksTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val owner = ViewModelStore()
         try {
-            val model = MarksViewModel(exams, sections, store, SavedStateHandle(mapOf("sectionId" to "5a", "term" to "1", "classSubjectId" to "m")))
+            val model = MarksViewModel(exams, sections, store, { emptyList() }, SavedStateHandle(mapOf("sectionId" to "5a", "term" to "1", "classSubjectId" to "m")))
             owner.put("m", model)
             model.refresh()
             advanceUntilIdle()
@@ -153,7 +153,7 @@ class MarksTest {
     @Test fun `marks can be entered without internet, and stay when the screen is closed at once`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val owner = ViewModelStore()
-        val m = MarksViewModel(exams, sections, store, SavedStateHandle(mapOf("sectionId" to "5a", "term" to "1", "classSubjectId" to "m")))
+        val m = MarksViewModel(exams, sections, store, { emptyList() }, SavedStateHandle(mapOf("sectionId" to "5a", "term" to "1", "classSubjectId" to "m")))
         owner.put("m", m)
         m.refresh()
         advanceUntilIdle()

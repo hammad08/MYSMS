@@ -6,6 +6,7 @@ import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.Correction
 import com.school.sms.core.database.DiaryChange
 import com.school.sms.core.database.MarkChange
+import com.school.sms.core.database.StudentStep
 import com.school.sms.feature.attendance.WaitingActions
 import java.time.Duration
 import java.time.Instant
@@ -183,11 +184,12 @@ import com.school.sms.core.ui.R as UiR
 import androidx.compose.ui.test.assertIsOff
 import com.school.sms.core.network.api.Enrollment
 import com.school.sms.core.network.api.Gender
-import com.school.sms.core.network.api.QrCard
 import com.school.sms.core.network.api.Student
 import com.school.sms.core.network.api.StudentSummary
 import com.school.sms.feature.students.CardData
 import com.school.sms.feature.students.CardScreen
+import com.school.sms.feature.students.CardSheet
+import com.school.sms.feature.students.PrintedCard
 import com.school.sms.feature.students.FormData
 import com.school.sms.feature.students.StudentForm
 import com.school.sms.feature.students.StudentFormScreen
@@ -1015,6 +1017,26 @@ class ScreensTest {
         assertEquals(listOf<Any?>("card", "edit", "s4"), log)
     }
 
+    private fun step(kind: String, state: String = ChangeState.WAITING, problem: String? = null, base: String? = null, theirs: String? = null, body: String? = null) =
+        StudentStep("u", "s1", kind, "Ayesha Khan", "Class 5-A", body, base, state = state, problem = problem, theirs = theirs, changeId = "$kind$problem", at = "2026-12-24T05:00:00Z")
+    private val clash = step(StudentStep.EDIT, ChangeState.DIFFERS, "stale", """{"address":"Lahore","section_id":"4A","monthly_fee":3500}""", """{"address":"Quetta","section_id":"4B","monthly_fee":3500}""", """{"address":"Multan","section_id":"5A"}""")
+
+    private fun waitingStudent(lang: String) {
+        show(lang) { StudentScreen(PageState(StudentPage(ayesha, steps = listOf(clash, step(StudentStep.EDIT)))), true, {}, {}, {}, {}, {}) }
+        picture("student-waiting-$lang")
+    }
+    @Test fun aStudentWithWorkThatWaits() = waitingStudent("en")
+    @Test fun aStudentWithWorkThatWaitsUrdu() = waitingStudent("ur")
+
+    @Test fun studentsThatWait() {
+        val log = tapped { log -> WaitingScreen(WaitingUiState(students = listOf(clash, step(StudentStep.ADD, ChangeState.REFUSED, "number_taken"), step(StudentStep.CARD), step(StudentStep.REMOVE)), twice = emptyList()), { _, _ -> }, {}, {}, WaitingActions(dropStudent = { log += it.kind }, correctStudent = log::add)) }
+        compose.onNodeWithText("Address: the school has \u2068Quetta\u2069, you entered \u2068Multan\u2069.", substring = true).assertIsDisplayed()
+        picture("waiting-students-en")
+        compose.onNodeWithText("Correct").performClick()
+        compose.onNodeWithText("Keep theirs").performClick()
+        assertEquals(listOf<Any?>("s1", "edit"), log)
+    }
+
     @Test fun oneStudentUrdu() {
         show("ur") { Page(ayesha, true) }
         picture("student-ur")
@@ -1089,13 +1111,20 @@ class ScreensTest {
         assertEquals(listOf<Any?>("removed"), log)
     }
 
-    private val code = java.io.ByteArrayOutputStream().also {
-        android.graphics.Bitmap.createBitmap(29, 29, android.graphics.Bitmap.Config.ARGB_8888).apply { for (x in 0 until 29) for (y in 0 until 29) setPixel(x, y, if ((x * 7 + y * 13 + x * y) % 3 == 0) android.graphics.Color.BLACK else android.graphics.Color.WHITE) }
-            .compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-    }.let { java.util.Base64.getEncoder().encodeToString(it.toByteArray()) }
+    @Test fun printedCards() {
+        val token = "SMS2.AgEBAQEBAQEBAQEBAQEBAQECAgICAgICAgICAgICAgICAAAAAQ.c2lnbmF0dXJlIG9mIHNpeHR5LWZvdXIgYnl0ZXMsIHdoaWNoIG9ubHkgdGhlIHNlcnZlciBjYW4gbWFrZQ"
+        val cards = listOf("Ayesha Khan", "عائشہ خان", "Muhammad Abdul Rehman Siddiqui Khan Bahadur of Multan", "Ali").mapIndexed { i, n -> PrintedCard(n, if (i == 3) null else i + 1, "2026-010$i", token) }
+        for (urdu in listOf(false, true)) {
+            val sheet = CardSheet("Al-Noor Public School", urdu, "Class 5", "A", cards)
+            val picture = android.graphics.Bitmap.createBitmap(794, 1123, android.graphics.Bitmap.Config.ARGB_8888).also { it.eraseColor(android.graphics.Color.WHITE) }
+            sheet.draw(android.graphics.Canvas(picture), 0, org.robolectric.RuntimeEnvironment.getApplication())
+            assertEquals(1, sheet.pages)
+            if (System.getenv("SCREENS") != null) java.io.File("build/screens/cards-printed-${if (urdu) "ur" else "en"}.png").apply { parentFile!!.mkdirs() }.outputStream().use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        }
+    }
 
     @Test fun qrCard() {
-        val log = tapped { log -> CardScreen(PageState(CardData(QrCard("s1", "Ayesha Khan", "2026-0101", "Class 5", "A", 1, "t", code), "5A")), "Al-Noor Public School", log::add, { log += "new" }, {}, {}) }
+        val log = tapped { log -> CardScreen(PageState(CardData(ayesha, "SMS2.AgEBAQEBAQEBAQEBAQEBAQECAgICAgICAgICAgICAgICAAAAAQ.c2lnbmF0dXJlIG9mIHNpeHR5LWZvdXIgYnl0ZXMsIHdoaWNoIG9ubHkgdGhlIHNlcnZlciBjYW4gbWFrZQ")), "Al-Noor Public School", log::add, { log += "new" }, {}, {}) }
         picture("student-card-en")
         compose.onNodeWithText("Print this card").performClick()
         compose.onNodeWithText("Print all cards of ${sectionLabel("Class 5", "A")}").performClick()

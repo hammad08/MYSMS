@@ -42,4 +42,27 @@
     <string name="ui_why_outside_session">اسکول میں محفوظ نہیں ہوا: یہ تاریخ تعلیمی سال سے باہر ہے۔</string>
     <string name="ui_why_other">اسکول میں محفوظ نہیں ہوا۔ دوبارہ درج کریں، یا ایڈمن سے پوچھیں۔</string>
     <string name="ui_saved_copy">انٹرنیٹ نہیں ہے۔ اس فون میں محفوظ معلومات: %1$s۔</string>
+    <string name="ui_correct">درست کریں</string>
+    <string name="ui_student_differs">%1$s: اسکول میں %2$s ہے، آپ نے %3$s لکھا۔</string>
+    <string name="ui_student_differs_field">%1$s: یہ کسی اور نے بھی بدلا ہے۔</string>
+    <string name="ui_field_name">نام</string>
+    <string name="ui_field_admission">داخلہ نمبر</string>
+    <string name="ui_field_gender">جنس</string>
+    <string name="ui_field_born">تاریخ پیدائش</string>
+    <string name="ui_field_class">کلاس</string>
+    <string name="ui_field_roll">رول نمبر</string>
+    <string name="ui_field_father">والد کا نام</string>
+    <string name="ui_field_cnic">والد کا شناختی کارڈ نمبر</string>
+    <string name="ui_field_guardian">سرپرست کا نام</string>
+    <string name="ui_field_whatsapp">واٹس ایپ نمبر</string>
+    <string name="ui_field_permission">پیغام کی اجازت</string>
+    <string name="ui_field_language">پیغام کی زبان</string>
+    <string name="ui_field_fee">ماہانہ فیس</string>
+    <string name="ui_field_discount">رعایت</string>
+    <string name="ui_field_address">پتہ</string>
+    <string name="ui_why_number_taken">اسکول میں محفوظ نہیں ہوا: یہ داخلہ نمبر کسی اور طالب علم کا ہے۔</string>
+    <string name="ui_why_roll_taken">اسکول میں محفوظ نہیں ہوا: یہ رول نمبر اسی کلاس کے کسی اور طالب علم کا ہے۔</string>
+    <string name="ui_why_student_exists">اسکول میں محفوظ نہیں ہوا: یہ طالب علم پہلے سے موجود ہے، اسی نام، تاریخ پیدائش اور والد کے شناختی کارڈ کے ساتھ۔</string>
+    <string name="ui_why_said_stop">اسکول میں محفوظ نہیں ہوا: ان والدین نے STOP لکھ کر بھیجا تھا۔ صرف وہی پیغام دوبارہ شروع کر سکتے ہیں۔</string>
+    <string name="ui_why_card_replaced">اس دوران کسی اور نے نیا کارڈ بنا دیا۔ آپ کا پرنٹ کیا ہوا کارڈ نہیں چلے گا۔ دوبارہ پرنٹ کریں۔</string>
 </resources>

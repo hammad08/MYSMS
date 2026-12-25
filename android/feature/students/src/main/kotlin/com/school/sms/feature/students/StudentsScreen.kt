@@ -146,7 +146,7 @@ private fun ClassFilter(section: Section?, onClick: () -> Unit) {
 @Composable
 private fun StudentLines(state: StudentsState, shown: List<StudentSummary>, act: StudentsActions, modifier: Modifier) = LazyColumn(modifier) {
     val inClass = state.section != null || state.byClass
-    val line: LazyListScope.(List<StudentSummary>) -> Unit = { rows -> items(rows, key = { it.id }) { Line(it, inClass) { act.open(it.id) } } }
+    val line: LazyListScope.(List<StudentSummary>) -> Unit = { rows -> items(rows, key = { it.id }) { Line(it, inClass, it.id in state.waiting) { act.open(it.id) } } }
     if (state.byClass) shown.groupBy { it.sectionId }.forEach { (id, rows) ->
         item(key = "class $id") { ClassTitle(rows) }
         line(rows)
@@ -176,7 +176,7 @@ private fun ClassTitle(rows: List<StudentSummary>) = Row(Modifier.fillMaxWidth()
 }
 
 @Composable
-private fun Line(s: StudentSummary, inClass: Boolean, onClick: () -> Unit) {
+private fun Line(s: StudentSummary, inClass: Boolean, waiting: Boolean, onClick: () -> Unit) {
     val problem = if (s.whatsappNumberMasked.isBlank()) R.string.student_no_number else if (s.unreachable) R.string.student_not_agreed else null
     Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick).then(if (inClass) Modifier.marginLine(46.dp) else Modifier).heightIn(min = 60.dp), verticalAlignment = Alignment.CenterVertically) {
         if (inClass) Text(s.rollNo?.toString() ?: "–", Modifier.width(46.dp), color = RegisterColors.Quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.titleSmall)
@@ -186,6 +186,7 @@ private fun Line(s: StudentSummary, inClass: Boolean, onClick: () -> Unit) {
             val father = s.fatherName
             if (problem != null) Text(stringResource(problem), color = RegisterColors.Red, style = MaterialTheme.typography.bodyMedium)
             else if (inClass && father != null) Hint(stringResource(R.string.student_father_is, father))
+            if (waiting) Text(stringResource(R.string.student_waiting), color = RegisterColors.Amber, style = MaterialTheme.typography.bodyMedium)
         }
         Icon(painterResource(UiR.drawable.ic_chevron), contentDescription = null, Modifier.padding(horizontal = 14.dp).size(20.dp), tint = RegisterColors.Quiet)
     }

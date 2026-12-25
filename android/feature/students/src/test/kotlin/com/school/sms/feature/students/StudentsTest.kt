@@ -1,8 +1,11 @@
 package com.school.sms.feature.students
 
 import androidx.compose.ui.text.AnnotatedString
+import com.school.sms.core.database.StudentRecord
+import com.school.sms.core.database.StudentsStore
 import com.school.sms.core.network.Clearable
 import com.school.sms.core.network.api.ClassesApi
+import com.school.sms.core.network.api.Enrollment
 import com.school.sms.core.network.api.Gender
 import com.school.sms.core.network.api.Language
 import com.school.sms.core.network.api.Pagination
@@ -14,15 +17,18 @@ import com.school.sms.core.network.api.SectionsApi
 import com.school.sms.core.network.api.Session
 import com.school.sms.core.network.api.SessionPage
 import com.school.sms.core.network.api.SessionsApi
+import com.school.sms.core.network.api.Student
 import com.school.sms.core.network.api.StudentPatch
 import com.school.sms.core.network.api.StudentSummary
 import com.school.sms.core.network.api.StudentSummaryPage
 import com.school.sms.core.network.api.StudentsApi
 import io.mockk.coEvery
 import io.mockk.coVerify
+import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -107,19 +113,23 @@ class StudentsTest {
     }
 
     private val api = mockk<StudentsApi>()
+    private val store = mockk<StudentsStore> { every { steps } returns flowOf(emptyList()); coEvery { of(any()) } returns emptyList() }
+    private fun record(n: Int, room: String = "5a", roll: Int? = n) = StudentRecord(Student(
+        "$n", "2026-%04d".format(n), "Child $n", Gender.F, "2015-01-01", Enrollment("e$n", "y", "5", "Class 5", room, "A", roll), "Imran", null, "Multan", null, "+92•••$n", n != 2, false, null, 1, null, null, "", "", null,
+    ))
     private fun summary(n: Int, roll: Int? = n) = StudentSummary("$n", "2026-%04d".format(n), "Child $n", null, "Class 5", "A", "5a", roll, n != 2, "+92•••$n")
     private fun model(vararg rooms: String): StudentsViewModel {
         val one = Pagination(1, 200, 1, 1)
         val sessions = mockk<SessionsApi>().also { coEvery { it.listSessions(any(), any()) } returns SessionPage(listOf(Session("y", "2026-27", "2026-04-01", "2027-03-31", true)), one) }
         val classes = mockk<ClassesApi>().also { coEvery { it.listSchoolClasses(any(), any(), "y") } returns SchoolClassPage(listOf(SchoolClass("5", "y", "Class 5", 1)), one) }
         val sections = mockk<SectionsApi>().also { coEvery { it.listSections(any(), any(), any()) } returns SectionPage(rooms.map { r -> Section(r, "5", "Class 5", r, null) } + Section("old", "4", "Class 4", "A", null), one) }
-        return StudentsViewModel(api, sessions, classes, sections)
+        return StudentsViewModel(api, store, sessions, classes, sections)
     }
 
     @Test fun `a teacher with one class sees it whole, in roll order, and searches inside it`() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         try {
-            coEvery { api.listStudents(any(), any(), sectionId = "5a") } returns StudentSummaryPage(listOf(summary(12), summary(1, null), summary(2)), Pagination(1, 200, 3, 1))
+            coEvery { store.inSection("5a") } returns listOf(record(2), record(12), record(1, roll = null))
             val model = model("5a")
             model.refresh()
             advanceUntilIdle()
@@ -130,7 +140,7 @@ class StudentsTest {
             model.search("child 12")
             advanceUntilIdle()
             assertEquals(listOf("12"), model.state.value.shown.map { it.id })
-            coVerify(exactly = 1) { api.listStudents(any(), any(), any(), any(), any(), any(), any()) }
+            coVerify(exactly = 1) { store.inSection(any()) }
         } finally {
             Dispatchers.resetMain()
         }
@@ -142,7 +152,7 @@ class StudentsTest {
         try {
             coEvery { api.listStudents(1, 1) } returns StudentSummaryPage(listOf(summary(1)), Pagination(1, 1, 120, 120))
             for ((room, ids) in mapOf("5a" to 1..12, "5b" to 21..22, "5c" to 31..31))
-                coEvery { api.listStudents(any(), any(), sectionId = room) } returns StudentSummaryPage(ids.map { summary(it).copy(sectionId = room) }, Pagination(1, 200, ids.count(), 1))
+                coEvery { store.inSection(room) } returns ids.map { record(it, room) }
             val model = model("5a", "5b", "5c")
             model.refresh()
             advanceUntilIdle()
@@ -158,7 +168,7 @@ class StudentsTest {
         assertEquals((1..12).map { "$it" }, first.rows.map { it.id })
         assertTrue(first.more)
         assertEquals(0, first.withoutClass) // not known before the last class is here
-        coVerify(exactly = 0) { api.listStudents(any(), any(), sectionId = "5b") }
+        coVerify(exactly = 0) { store.inSection("5b") }
         model.next()
         advanceUntilIdle()
         val all = model.state.value
@@ -198,5 +208,35 @@ class StudentsTest {
         advanceUntilIdle()
         assertEquals(listOf("2"), model.state.value.shown.map { it.id })
         assertFalse(model.state.value.more)
+    }
+
+    @Test fun `without internet the classes on the phone are searched`() = threeClasses { model ->
+        coEvery { api.listStudents(any(), any(), any(), unreachable = any()) } throws java.io.IOException()
+        coEvery { store.everyone() } returns listOf(record(1), record(21, "5b"), record(2))
+        model.search("child 2")
+        advanceUntilIdle()
+        assertEquals(listOf("2", "21"), model.state.value.shown.map { it.id })
+        assertNull(model.state.value.failure)
+        model.search("")
+        advanceUntilIdle()
+        model.refresh(unreachable = true)
+        advanceUntilIdle()
+        assertEquals(listOf("2"), model.state.value.shown.map { it.id })
+    }
+
+    @Test fun `the code on a card can be read back`() {
+        val token = "SMS2." + "A".repeat(50) + "." + "b".repeat(86)
+        val bars = qrBars(token)
+        val picture = com.google.zxing.common.BitMatrix(bars.size * 4)
+        bars.dark.forEach { (x, y, w) -> picture.setRegion(x * 4, y * 4, w * 4, 4) }
+        val pixels = IntArray(picture.width * picture.height) { if (picture[it % picture.width, it / picture.width]) 0 else 0xFFFFFF }
+        val image = com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(com.google.zxing.RGBLuminanceSource(picture.width, picture.height, pixels)))
+        assertEquals(token, com.google.zxing.qrcode.QRCodeReader().decode(image).text)
+    }
+
+    @Test fun `the printed card is in the language of the school`() {
+        val card = PrintedCard("Ayesha", 4, "2026-0001", "t")
+        assertEquals(listOf("Class \u20665-A\u2069", "Roll 4", "\u20662026-0001\u2069"), CardSheet("S", false, "Class 5", "A", emptyList()).facts(card))
+        assertEquals("جماعت \u2066KG-B\u2069", CardSheet("S", true, "KG", "B", emptyList()).facts(card.copy(rollNo = null)).first())
     }
 }
