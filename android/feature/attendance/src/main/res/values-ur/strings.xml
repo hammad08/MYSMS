@@ -103,7 +103,6 @@
     <string name="why_wrong_school">یہ کسی اور اسکول کا کارڈ ہے۔</string>
     <string name="why_old_card">یہ کارڈ بدل دیا گیا ہے۔ نیا کارڈ استعمال کریں۔</string>
     <string name="why_false_card">یہ کارڈ اصلی نہیں۔ ایڈمن کو بتائیں۔</string>
-    <string name="why_not_in_list">یہ طالب علم اس فون کی کلاس فہرست میں نہیں۔</string>
     <string name="why_signed_out">سکین کرنے کے لیے دوبارہ سائن ان کریں۔</string>
     <string name="scan_hint">کارڈ کو فریم کے اندر رکھیں۔</string>
     <string name="att_day_passed">یہ نشان %1$s کے ہیں، آج کے نہیں۔ پہلے انہیں محفوظ کریں۔</string>
@@ -166,7 +165,6 @@
     <string name="who_everyone">کوئی غیر حاضر نہیں۔</string>
     <string name="who_save">%1$s محفوظ کریں</string>
     <string name="who_more">مزید کارڈ سکین کریں</string>
-    <string name="why_not_on_phone">اس طالب علم کی کلاس ابھی اس فون میں نہیں۔ انٹرنیٹ چلا کر دوبارہ سکین کریں، یا ہاتھ سے حاضری لگائیں۔</string>
     <string name="tab_by_hand">کلاس کی حاضری ہاتھ سے لگائیں</string>
     <string name="tab_not_marked">ابھی نہیں لگی</string>
     <string name="tab_all_here">محفوظ: کوئی غیر حاضر نہیں</string>

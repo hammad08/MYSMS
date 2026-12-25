@@ -61,8 +61,6 @@ internal fun why(reason: String) = when (reason) {
     "wrong_school" -> R.string.why_wrong_school
     "old_version" -> R.string.why_old_card
     "bad_signature" -> R.string.why_false_card
-    "not_on_phone" -> R.string.why_not_on_phone
-    "not_in_list" -> R.string.why_not_in_list
     "signed_out" -> R.string.why_signed_out
     else -> R.string.why_other
 }

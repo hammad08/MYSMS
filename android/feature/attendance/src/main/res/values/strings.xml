@@ -103,7 +103,6 @@
     <string name="why_wrong_school">This card is from another school.</string>
     <string name="why_old_card">This card was replaced. Use the new card.</string>
     <string name="why_false_card">This card is not genuine. Tell the admin.</string>
-    <string name="why_not_in_list">This student is not in the class list on this phone.</string>
     <string name="why_signed_out">Sign in again to scan.</string>
     <string name="scan_hint">Hold the card inside the frame.</string>
     <string name="att_day_passed">These marks are for %1$s, not for today. Save them first.</string>
@@ -166,7 +165,6 @@
     <string name="who_everyone">Nobody is absent.</string>
     <string name="who_save">Save %1$s</string>
     <string name="who_more">Scan more cards</string>
-    <string name="why_not_on_phone">This student’s class is not on this phone yet. Connect to the internet and scan again, or mark by hand.</string>
     <string name="tab_by_hand">Mark a class by hand</string>
     <string name="tab_not_marked">Not marked yet</string>
     <string name="tab_all_here">Saved: nobody is absent</string>

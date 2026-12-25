@@ -76,7 +76,7 @@ class MarksStore @Inject constructor(private val dao: ChangeDao, @Fresh private 
         while (true) {
             val user = session.userId ?: return UploadOutcome.SIGNED_OUT
             val rows = writing.withLock {
-                val waiting = dao.marks(user, ChangeState.WAITING)
+                val waiting = dao.marksToSend(user)
                 val first = waiting.firstOrNull() ?: return@withLock emptyList()
                 // One subject at a time: the server refuses a whole request when one of its subjects is not the teacher's.
                 waiting.filter { it.sectionId == first.sectionId && it.termNo == first.termNo && it.classSubjectId == first.classSubjectId }

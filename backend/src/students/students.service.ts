@@ -21,7 +21,7 @@ import { StudentBaseDto, StudentCreateDto, StudentListQuery, StudentPatchDto } f
 export const CNIC_AAD = 'students.father_cnic';
 
 const fieldErr = (field: string, code: string, message: string) => ApiError.validation([{ field, code, message }]);
-const dupAdmission = () => new ApiError(409, 'duplicate', 'This admission number is already in use (numbers of deleted students stay reserved)');
+const dupAdmission = () => new ApiError(409, 'duplicate', 'This admission number is already in use (numbers of deleted students stay reserved)', [{ field: 'admission_no', code: 'number_taken', message: 'Already in use' }]);
 
 @Injectable()
 export class StudentsService {
@@ -365,7 +365,7 @@ export class StudentsService {
   private async assertRollFree(db: Tx, sectionId: string, rollNo: number | undefined | null, ownEnrollmentId: string | null) {
     if (rollNo == null) return;
     const clash = await db.enrollment.findFirst({ where: { sectionId, rollNo, deletedAt: null, ...(ownEnrollmentId ? { id: { not: ownEnrollmentId } } : {}) }, select: { id: true } });
-    if (clash) throw new ApiError(409, 'duplicate', `Roll number ${rollNo} is already used in this section`);
+    if (clash) throw new ApiError(409, 'duplicate', `Roll number ${rollNo} is already used in this section`, [{ field: 'roll_no', code: 'roll_no_taken', message: 'Already in use' }]);
   }
 
   private assertDiscount(fee: number | null | undefined, discount: number | undefined) {

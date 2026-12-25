@@ -4,6 +4,7 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.nullable
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 
@@ -15,7 +16,9 @@ import kotlinx.serialization.encoding.Encoder
 data class Clearable<T>(val value: T?)
 
 internal class ClearableSerializer<T>(private val inner: KSerializer<T>) : KSerializer<Clearable<T>> {
-    override val descriptor: SerialDescriptor = inner.descriptor
+    /** Nullable, so that a null in a text kept on the phone is read as "cleared" again and not as left out. */
+    @OptIn(ExperimentalSerializationApi::class)
+    override val descriptor: SerialDescriptor = inner.descriptor.nullable
 
     override fun serialize(encoder: Encoder, value: Clearable<T>) {
         val v = value.value
@@ -27,5 +30,8 @@ internal class ClearableSerializer<T>(private val inner: KSerializer<T>) : KSeri
         }
     }
 
-    override fun deserialize(decoder: Decoder): Clearable<T> = Clearable(decoder.decodeSerializableValue(inner))
+    override fun deserialize(decoder: Decoder): Clearable<T> {
+        @OptIn(ExperimentalSerializationApi::class)
+        return if (decoder.decodeNotNullMark()) Clearable(decoder.decodeSerializableValue(inner)) else Clearable(decoder.decodeNull())
+    }
 }

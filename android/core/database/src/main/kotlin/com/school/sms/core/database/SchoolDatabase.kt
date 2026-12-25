@@ -115,12 +115,45 @@ data class DiaryChange(
     val tried: String? = null, val problem: String? = null, val theirs: String? = null,
 )
 
+/**
+ * One thing that was done with a student on this phone, in the order of [seq]. [body] and [base] are JSON as the server takes them:
+ * a StudentCreate or StudentPatch, and what the person saw before (StudentBase). [className] and [sectionName] belong to the class
+ * that the body puts the student in, [fromSection] is the one they were in. [answer]: the student as the server had it after this step.
+ */
+@Entity(tableName = "student_steps", indices = [Index("userId", "studentId"), Index("changeId", unique = true)])
+data class StudentStep(
+    val userId: String, val studentId: String, val kind: String, val name: String, val room: String,
+    val body: String? = null, val base: String? = null, val className: String? = null, val sectionName: String? = null, val fromSection: String? = null,
+    /** The card to print: of a new student, or in the place of a lost one. [cardVersion] is its version. */
+    val card: String? = null, val cardVersion: Int? = null,
+    val changeId: String, val at: String, val state: String = ChangeState.WAITING, val tried: Boolean = false, val problem: String? = null, val theirs: String? = null, val answer: String? = null,
+    @PrimaryKey(autoGenerate = true) val seq: Long = 0,
+) {
+    companion object {
+        const val ADD = "add"
+        const val EDIT = "edit"
+        const val CARD = "card"
+        const val REMOVE = "remove"
+    }
+}
+
+/** An admission number that the server gives to nobody else. */
+@Entity(tableName = "reserved_numbers", primaryKeys = ["userId", "number"])
+data class ReservedNumber(val userId: String, val number: String, val sessionId: String, val position: Long)
+
+/** The id for a student who is still to be added, with the card that the server signed for it. */
+@Entity(tableName = "reserved_cards", primaryKeys = ["userId", "studentId"])
+data class ReservedStudent(val userId: String, val studentId: String, val token: String)
+
 internal class Converters {
     @TypeConverter fun status(value: String?) = value?.let { v -> AttendanceStatus.entries.first { it.value == v } }
     @TypeConverter fun text(status: AttendanceStatus?) = status?.value
     @TypeConverter fun source(value: String) = AttendanceSource.entries.first { it.value == value }
     @TypeConverter fun text(source: AttendanceSource) = source.value
 }
+
+/** What is about a student the server has not got yet waits for the student. */
+private const val ARRIVED = "studentId NOT IN (SELECT studentId FROM student_steps WHERE userId = :user AND kind = 'add' AND state != 'sent')"
 
 @Dao
 abstract class AttendanceDao {
@@ -137,7 +170,7 @@ abstract class AttendanceDao {
     @Query("SELECT * FROM days_to_save WHERE userId = :user") abstract suspend fun daysToSave(user: String): List<DayToSave>
 
     @Query("SELECT * FROM waiting WHERE userId = :user ORDER BY date, sectionId, rollNo, studentName") abstract fun watchAll(user: String): Flow<List<WaitingEntry>>
-    @Query("SELECT * FROM waiting WHERE userId = :user AND problem IS NULL ORDER BY recordedAt LIMIT :limit") abstract suspend fun toSend(user: String, limit: Int): List<WaitingEntry>
+    @Query("SELECT * FROM waiting WHERE userId = :user AND problem IS NULL AND $ARRIVED ORDER BY recordedAt LIMIT :limit") abstract suspend fun toSend(user: String, limit: Int): List<WaitingEntry>
     @Query("SELECT COUNT(*) FROM waiting WHERE userId = :user AND problem IS NULL") abstract suspend fun countToSend(user: String): Int
 
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putSections(rows: List<SectionRow>)
@@ -247,6 +280,9 @@ interface AnswerDao {
     @Query("SELECT * FROM answers WHERE userId = :user AND question = :question") fun read(user: String, question: String): AnswerRow?
     @Insert(onConflict = OnConflictStrategy.REPLACE) fun write(row: AnswerRow)
     @Query("DELETE FROM answers WHERE userId = :user AND question = :question") fun delete(user: String, question: String)
+    @Query("SELECT body FROM answers WHERE userId = :user AND question = :question") suspend fun body(user: String, question: String): String?
+    @Query("SELECT question FROM answers WHERE userId = :user AND question LIKE 'sections/%/students' AND body LIKE '%' || :text || '%'") suspend fun classesWith(user: String, text: String): List<String>
+    @Query("DELETE FROM answers WHERE userId = :user AND question = :question") suspend fun drop(user: String, question: String)
     @Query("DELETE FROM answers WHERE userId = :user") suspend fun forget(user: String)
     @Query("DELETE FROM answers") suspend fun forgetAll()
     @Query("DELETE FROM answers WHERE at < :before") suspend fun forgetOlder(before: Long)
@@ -257,6 +293,7 @@ abstract class ChangeDao {
     @Query("SELECT * FROM mark_changes WHERE userId = :user ORDER BY termNo, room, subject, rollNo, studentName") abstract fun watchMarks(user: String): Flow<List<MarkChange>>
     @Query("SELECT * FROM mark_changes WHERE userId = :user AND enrollmentId = :enrollment AND classSubjectId = :subject AND termNo = :term") abstract suspend fun mark(user: String, enrollment: String, subject: String, term: Int): MarkChange?
     @Query("SELECT * FROM mark_changes WHERE userId = :user AND state = :state ORDER BY at") abstract suspend fun marks(user: String, state: String): List<MarkChange>
+    @Query("SELECT * FROM mark_changes WHERE userId = :user AND state = 'waiting' AND $ARRIVED ORDER BY at") abstract suspend fun marksToSend(user: String): List<MarkChange>
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putMark(row: MarkChange)
     @Query("UPDATE mark_changes SET tried = :tried WHERE changeId = :id") abstract suspend fun markTried(id: String, tried: String)
     @Query("UPDATE mark_changes SET state = 'sent', tried = '' WHERE changeId = :id") abstract suspend fun markSent(id: String): Int
@@ -278,10 +315,43 @@ abstract class ChangeDao {
     @Query("DELETE FROM diary_changes WHERE state = 'sent'") abstract suspend fun forgetSentDiary()
 }
 
-@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class, Correction::class, AnswerRow::class, MarkChange::class, DiaryChange::class], version = 3, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3)])
+@Dao
+abstract class StudentDao {
+    @Query("SELECT * FROM student_steps WHERE userId = :user ORDER BY seq") abstract fun watch(user: String): Flow<List<StudentStep>>
+    @Query("SELECT * FROM student_steps WHERE userId = :user ORDER BY seq") abstract suspend fun steps(user: String): List<StudentStep>
+    @Query("SELECT * FROM student_steps WHERE userId = :user AND studentId = :student ORDER BY seq") abstract suspend fun steps(user: String, student: String): List<StudentStep>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun put(step: StudentStep)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun put(steps: List<StudentStep>)
+    @Query("UPDATE student_steps SET tried = 1 WHERE changeId = :id") abstract suspend fun tried(id: String): Int
+    @Query("UPDATE student_steps SET state = 'sent', answer = :answer WHERE changeId = :id") abstract suspend fun sent(id: String, answer: String?)
+    @Query("UPDATE student_steps SET state = :state, problem = :problem, theirs = :theirs, tried = 0 WHERE changeId = :id") abstract suspend fun problem(id: String, state: String, problem: String, theirs: String?)
+    @Query("DELETE FROM student_steps WHERE changeId = :id") abstract suspend fun remove(id: String)
+    @Query("DELETE FROM student_steps WHERE userId = :user AND studentId = :student") abstract suspend fun removeAll(user: String, student: String)
+    @Query("DELETE FROM student_steps WHERE state = 'sent'") abstract suspend fun forgetSent()
+
+    @Query("SELECT * FROM reserved_numbers WHERE userId = :user AND sessionId = :session ORDER BY position") abstract suspend fun numbers(user: String, session: String): List<ReservedNumber>
+    @Query("SELECT * FROM reserved_cards WHERE userId = :user LIMIT :limit") abstract suspend fun cards(user: String, limit: Int): List<ReservedStudent>
+    @Query("SELECT COUNT(*) FROM reserved_cards WHERE userId = :user") abstract suspend fun countCards(user: String): Int
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putNumbers(rows: List<ReservedNumber>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putCards(rows: List<ReservedStudent>)
+    @Query("DELETE FROM reserved_numbers WHERE userId = :user AND number = :number") abstract suspend fun useNumber(user: String, number: String)
+    @Query("DELETE FROM reserved_numbers WHERE userId = :user AND sessionId != :session") abstract suspend fun dropOtherSessions(user: String, session: String)
+    @Query("DELETE FROM reserved_cards WHERE studentId = :student") abstract suspend fun useCard(student: String)
+
+    /** New students with what was taken for them out of the store: all or nothing. */
+    @Transaction
+    open suspend fun add(steps: List<StudentStep>, numbers: List<String>) {
+        put(steps)
+        steps.forEach { useCard(it.studentId) }
+        numbers.forEach { useNumber(steps.first().userId, it) }
+    }
+}
+
+@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class, Correction::class, AnswerRow::class, MarkChange::class, DiaryChange::class, StudentStep::class, ReservedNumber::class, ReservedStudent::class], version = 4, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4)])
 @TypeConverters(Converters::class)
 abstract class SchoolDatabase : RoomDatabase() {
     abstract fun attendance(): AttendanceDao
     abstract fun answers(): AnswerDao
     abstract fun changes(): ChangeDao
+    abstract fun students(): StudentDao
 }
