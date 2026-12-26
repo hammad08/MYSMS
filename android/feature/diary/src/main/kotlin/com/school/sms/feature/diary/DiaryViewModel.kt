@@ -28,6 +28,7 @@ import com.school.sms.core.network.api.DiaryEntry
 import com.school.sms.core.network.api.DiaryLine
 import com.school.sms.core.network.api.DiarySendRequest
 import com.school.sms.core.network.api.Section
+import com.school.sms.core.network.api.Session
 import com.school.sms.core.network.api.SectionsApi
 import com.school.sms.core.network.api.SendAccepted
 import com.school.sms.core.network.api.SessionsApi
@@ -84,6 +85,8 @@ data class DiaryState(
     /** Why the last change or sending did not go through. */
     @StringRes val message: Int? = null,
     val sent: SendAccepted? = null,
+    /** The school year, only when today is outside it. */
+    val notRunning: Session? = null,
 ) {
     fun mayWrite(subjectId: String) = mine == null || subjectId in mine
 
@@ -159,14 +162,15 @@ class DiaryViewModel @Inject constructor(
                 val times = async { settings.getAttendanceSettings() }
                 val year = async { sessions.all().find { it.isCurrent } }
                 val rooms = currentClasses(sessions, classes, sections).flatMap { it.second }
-                val session = year.await()?.let { LocalDate.parse(it.startDate)..LocalDate.parse(it.endDate) }
+                val current = year.await()
+                val session = current?.let { LocalDate.parse(it.startDate)..LocalDate.parse(it.endDate) }
                 val off = daysOff(times.await().weeklyOff)
                 _state.update { s ->
                     val today = SchoolTime.today()
                     val section = rooms.find { it.id == (s.section?.id ?: saved.get<String>("sectionId")) } ?: rooms.singleOrNull()
                     // Left open overnight, the screen moves on to the new day, unless something is being written.
                     val date = (if (s.date == s.today && s.draft == null) today else s.date).let { d -> if (session == null) d else d.coerceIn(session) }
-                    val next = s.copy(today = today, session = session ?: today..today, off = off, sections = rooms, choosing = s.choosing && rooms.size > 1 || section == null && rooms.isNotEmpty())
+                    val next = s.copy(today = today, session = session ?: today..today, notRunning = current?.takeIf { today !in session!! }, off = off, sections = rooms, choosing = s.choosing && rooms.size > 1 || section == null && rooms.isNotEmpty())
                     if (section?.id == s.section?.id && date == s.date) next.copy(section = section) else next.emptied(section, date)
                 }
             }

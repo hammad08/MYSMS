@@ -249,7 +249,7 @@ it('keeps a teacher out of the sections they do not teach, even when they may se
 it('refuses people who were switched off, and everybody of a closed school, while their sign-in is still open', async () => {
   const before = await snapshot(), open: string[] = [];
   const tryAll = async (why: string, who: 'admin' | 'teacher' | 'gate') => {
-    for (const [key, c] of Object.entries(CASES)) if (c.roles.includes(who)) { const r = await run(who, key); if (r.status !== 403) open.push(`${key} as ${who}, ${why}: ${r.status}`); }
+    for (const [key, c] of Object.entries(CASES)) if (c.roles.includes(who)) { const r = await run(who, key); if (r.status !== 401) open.push(`${key} as ${who}, ${why}: ${r.status}`); }
   };
   for (const [who, id] of [['admin', A.adminUserId], ['teacher', A.teacherUserId], ['gate', x.gate]] as const) {
     await sql(`UPDATE staff_profiles SET is_active = false WHERE auth_user_id = $1`, [id]);

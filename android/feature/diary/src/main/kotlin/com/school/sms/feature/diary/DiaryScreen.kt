@@ -77,6 +77,7 @@ import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.besideCutout
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.messageText
+import com.school.sms.core.ui.notRunningText
 import com.school.sms.core.ui.page.CancelButton
 import com.school.sms.core.ui.page.ConfirmPanel
 import com.school.sms.core.ui.page.DangerButton
@@ -129,6 +130,7 @@ fun DiaryScreen(state: DiaryState, act: DiaryActions, onBack: () -> Unit) {
                     val foot: @Composable () -> Unit = { if (state.draft == null && state.entry != null) Send(state, act) }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         if (low) days()
+                        state.notRunning?.let { Note(notRunningText(it, state.today), RegisterColors.Amber) }
                         state.problems.forEach { HomeworkProblem(it.subject, it.mine?.homework, it.theirHomework?.homework, it.problem, { act.drop(it) }, { act.insist(it) }) }
                         Lines(state, act, ::leave)
                         if (low) foot()

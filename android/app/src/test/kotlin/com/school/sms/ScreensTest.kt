@@ -89,6 +89,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -1100,6 +1101,10 @@ class ScreensTest {
         type("Discount", "500")
         compose.onNodeWithText("To pay each month:", substring = true).assertIsDisplayed()
         picture("student-add-fee-en")
+        compose.onNodeWithText("Hiba Khan").performScrollTo()
+        compose.onNodeWithText("WhatsApp number").assertIsNotDisplayed()
+        compose.onNodeWithText("Save student").performClick() // goes to what is still missing
+        compose.onNodeWithText("WhatsApp number").assertIsDisplayed()
         type("WhatsApp number", "03001234567")
         compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
         picture("student-add-en")
