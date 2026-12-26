@@ -203,6 +203,7 @@
     <string name="wait_send_notice_out">Notice to parents</string>
     <string name="wait_send_diary">Diary to parents</string>
     <string name="wait_send_waits">Goes out when the phone is online</string>
+    <string name="wait_send_notice_waits">Only the text. It has not been sent to parents.</string>
     <string name="wait_send_not_sent">Not done</string>
     <string name="wait_send_again">Try again</string>
     <string name="wait_send_changed">Something changed at the school since you sent this. Remove it here, look at it again, then send.</string>

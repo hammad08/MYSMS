@@ -1340,13 +1340,14 @@ class ScreensTest {
     private val sendsThatWait by lazy {
         fun step(kind: String, name: String, problem: String? = null) = SendStep("u", kind + name, kind, "$name:1", name, "", "2026-12-24T05:00:00Z", if (problem == null) ChangeState.WAITING else ChangeState.REFUSED, problem)
         WaitingUiState(sends = listOf(
-            step(SendStep.REPORTS, "5-A"), step(SendStep.NOTICE_SEND, "Winter holidays, 5-A"), step(SendStep.DIARY, "5-A, 2026-12-24"),
+            step(SendStep.REPORTS, "5-A"), step(SendStep.NOTICE, "Winter holidays"), step(SendStep.NOTICE_SEND, "Winter holidays, 5-A"), step(SendStep.DIARY, "5-A, 2026-12-24"),
             step(SendStep.REPORTS, "4-A", "changed"), step(SendStep.LOCK, "4-A", "incomplete"),
         ), twice = emptyList())
     }
     @Test fun sendsThatWaitEnglish() {
         val log = tapped { log -> WaitingScreen(sendsThatWait, { _, _ -> }, {}, {}, WaitingActions(dropSend = { log += it.name }, sendAgain = { log += "again" })) }
         picture("waiting-sends-en")
+        compose.onNodeWithText("Only the text. It has not been sent to parents.").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf<Any?>("again"), log)
     }

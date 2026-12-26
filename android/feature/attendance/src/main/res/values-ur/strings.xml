@@ -203,6 +203,7 @@
     <string name="wait_send_notice_out">والدین کو نوٹس</string>
     <string name="wait_send_diary">والدین کو ڈائری</string>
     <string name="wait_send_waits">انٹرنیٹ آنے پر چلا جائے گا</string>
+    <string name="wait_send_notice_waits">صرف تحریر۔ یہ والدین کو نہیں بھیجا گیا۔</string>
     <string name="wait_send_not_sent">نہیں ہوا</string>
     <string name="wait_send_again">دوبارہ کوشش کریں</string>
     <string name="wait_send_changed">آپ کے بھیجنے کے بعد اسکول میں کچھ بدل گیا۔ اسے یہاں سے ہٹائیں، دوبارہ دیکھیں، پھر بھیجیں۔</string>

@@ -102,6 +102,8 @@ export class MessagesService {
 
   async listBatches(q: BatchListQuery) {
     const params: unknown[] = [], seen = await this.seen(params), where = [seen?.batch ?? 'true'];
+    // The same send again, after its answer was lost: it brought nobody anything.
+    where.push('NOT (b.duplicates > 0 AND b.duplicates = b.total)');
     if (q.kind) { params.push(q.kind); where.push(`b.kind = $${params.length}`); }
     const w = where.join(' AND ');
     return this.tenant.run(async (db) => {

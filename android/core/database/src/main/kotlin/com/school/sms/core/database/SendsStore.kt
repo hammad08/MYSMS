@@ -224,11 +224,16 @@ class SendsStore @Inject constructor(
 
     private suspend fun send(id: String, b: NoticeSendBody): String? {
         if (notices.getNotice(id).text() != b.text) return "changed"
-        val now = notices.previewNoticeAudience(id, NoticePreviewRequest(b.type, b.ref?.let { Clearable(it) }))
+        suspend fun audience() = notices.previewNoticeAudience(id, NoticePreviewRequest(b.type, b.ref?.let { Clearable(it) }))
+        val now = audience()
         // Fewer parents than shown is fine, more is not.
         if (now.recipients.any { it.disposition == NoticeRecipientDisposition.WILL_SEND && it.student.id !in b.children }) return "changed"
-        if (now.counts.willSend > 0) notices.sendNotice(id, NoticeSendRequest(Audience(b.type, b.ref?.let { Clearable(it) }), now.counts.willSend))
-        return null
+        if (now.counts.willSend == 0) return null
+        val r = apiCall { notices.sendNotice(id, NoticeSendRequest(Audience(b.type, b.ref?.let { Clearable(it) }), now.counts.willSend)) }
+        val e = (r as? ApiResult.Failure)?.error ?: return null
+        // The connection repeats a request by itself when it breaks. The school then says no to the second one, although the first one went out.
+        if (e is ApiFailure.Refused && e.status == 409 && audience().counts.willSend == 0) return null
+        throw FailureException(e)
     }
 
     private suspend fun send(b: DiarySendBody): String? {

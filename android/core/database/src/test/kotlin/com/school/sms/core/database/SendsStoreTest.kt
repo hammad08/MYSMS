@@ -183,6 +183,24 @@ class SendsStoreTest {
         coVerify(exactly = 1) { notices.sendNotice("n", match { it.confirmRecipientCount == 1 && it.audience?.audienceType == AudienceType.ALL }) }
     }
 
+    @Test fun `a notice whose first request went out is done, also when the school refuses the second one`() = runBlocking {
+        school["n"] = Notice("n", holiday)
+        val will = NoticeRecipientDisposition.WILL_SEND
+        var to = audience("ali" to will)
+        coEvery { notices.getNotice("n") } answers { school.getValue("n") }
+        coEvery { notices.previewNoticeAudience("n", any()) } answers { to }
+        coEvery { notices.sendNotice("n", any()) } answers { to = audience("ali" to NoticeRecipientDisposition.ALREADY_SENT); throw refusal(409) }
+        store.notice("n", holiday, Audience(AudienceType.ALL), "Holiday", setOf("ali"))
+        assertEquals(UploadOutcome.DONE, store.upload())
+        assertEquals(emptyList<Any>(), store.steps.first())
+        // Refused for another reason: nobody has it, so a person has to look.
+        to = audience("ali" to will)
+        coEvery { notices.sendNotice("n", any()) } throws refusal(409)
+        store.notice("n", holiday, Audience(AudienceType.ALL), "Holiday", setOf("ali"))
+        store.upload()
+        assertEquals(listOf("changed"), problems())
+    }
+
     @Test fun `a notice goes to nobody whom the person was not told of, and not with another text`() = runBlocking {
         school["n"] = Notice("n", holiday)
         coEvery { notices.getNotice("n") } answers { school.getValue("n") }

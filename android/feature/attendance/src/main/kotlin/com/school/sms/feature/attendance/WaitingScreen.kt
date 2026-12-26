@@ -158,7 +158,7 @@ fun WaitingScreen(
             if (state.waitingCount > 0) {
                 item { Section(pluralStringResource(R.plurals.wait_count, state.waitingCount, state.waitingCount), RegisterColors.Ink, RegisterColors.Ground) }
                 // What goes to parents can still be taken back.
-                items(state.sends.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { s -> Line(null, sendText(s), stringResource(R.string.wait_send_waits)) { more.dropSend(s) } }
+                items(state.sends.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { s -> Line(null, sendText(s), stringResource(if (s.kind == SendStep.NOTICE) R.string.wait_send_notice_waits else R.string.wait_send_waits)) { more.dropSend(s) } }
                 items(state.setup.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, setupText(it), stringResource(when (it.method) { SetupStep.POST -> if (it.itemId == it.path) R.string.wait_setup_changed else R.string.wait_setup_new; SetupStep.DELETE -> R.string.wait_setup_removed; else -> R.string.wait_setup_changed })) }
                 items(state.students.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, it.name, stringResource(stepText(it.kind), it.room)) }
                 items(state.waiting, key = { it.clientUuid }) { EntryRow(it) }
