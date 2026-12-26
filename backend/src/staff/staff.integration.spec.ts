@@ -169,7 +169,7 @@ describe('staff, assignments and can_send_diary (PGlite)', () => {
     it('the flag of one school does not help a teacher of another, and a disabled teacher loses it', async () => {
       expect((await send('teacher', env.B)).status).toBe(403);
       await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { is_active: false });
-      expect((await send('teacher', env.A)).status).toBe(403);
+      expect((await send('teacher', env.A)).status).toBe(401);
       await as('admin', env.A, 'patch', `/teachers/${teacherId()}`, { is_active: true, can_send_diary: false });
     });
 
