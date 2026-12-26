@@ -64,7 +64,7 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     /** The same form, opened at the parent's number. */
     data object StudentContact : Route("students/profile/{studentId}/contact", "Parent's number", Access.ADMIN_ONLY)
     data object StudentGuardians : Route("students/profile/{studentId}/guardians", "Guardians", Access.STAFF)
-    data object StudentQrCard : Route("students/profile/{studentId}/card", "QR card", Access.ADMIN_ONLY)
+    data object StudentQrCard : Route("students/profile/{studentId}/card", "Student card", Access.ADMIN_ONLY)
 
     // Examinations
     data object ExamsTermPicker : Route("exams", "Examinations", Access.STAFF)

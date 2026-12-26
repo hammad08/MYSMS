@@ -10,7 +10,7 @@ import retrofit2.http.Query
 import retrofit2.http.Streaming
 
 interface QRApi {
-    /** QR card data for a student. Roles: admin. */
+    /** Student card data for a student. Roles: admin. */
     @GET("students/{id}/qr")
     suspend fun getStudentQr(@Path("id") id: String): QrCard
 
@@ -21,7 +21,7 @@ interface QRApi {
         @Body body: QrRegenerateRequest,
     ): QrCard
 
-    /** Printable QR cards for a section. Roles: admin. */
+    /** Printable student cards for a section. Roles: admin. */
     @Streaming
     @GET("sections/{id}/qr-cards.pdf")
     suspend fun getSectionQrCards(

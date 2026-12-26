@@ -366,7 +366,7 @@ class DemoAppTest {
         see(hasText("Bilal Ahmed", substring = true))
         compose.onNodeWithText("Bilal Ahmed", substring = true).performClick()
         see(hasText("****", substring = true))
-        for (hidden in listOf("Father's CNIC", "Edit student", "QR card")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        for (hidden in listOf("Father's CNIC", "Edit student", "Student card")) compose.onNodeWithText(hidden).assertDoesNotExist()
     }
 
     @Test fun `a class and a teacher set up without internet arrive later, and the teacher signs in`() {
@@ -470,7 +470,7 @@ class DemoAppTest {
         see(hasText("0300 7654322", substring = true))
         see(hasText("Not yet, so nothing is sent")) // another number has not agreed
 
-        compose.onNodeWithText("QR card").performClick()
+        compose.onNodeWithText("Student card").performClick()
         see(hasText("Print this card"))
         val id = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Hiba", adminToken))!!.groupValues[1]
         fun version() = Regex("\"qr_version\":(\\d+)").find(call("/students/$id/qr", adminToken))!!.groupValues[1]
@@ -536,7 +536,7 @@ class DemoAppTest {
         see(hasText("Mina Shah", substring = true))
         compose.onNodeWithText("Mina Shah", substring = true).performClick()
         see(hasText("Not uploaded yet", substring = true))
-        compose.onNodeWithText("QR card").performClick()
+        compose.onNodeWithText("Student card").performClick()
         see(hasText("Print this card"))
         assertTrue("\"total\":0" in call("/students?q=Mina", adminToken))
 

@@ -54,7 +54,7 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
   The app chooses the id of a new thing, and the server returns the first one when it is sent twice. When a class is refused, only what
   belongs to it waits. A new teacher's password stays in the encrypted database only until the teacher is uploaded, and only then can the
   teacher sign in. With internet a refusal is shown at once and nothing is kept.
-- QR cards are drawn and printed on the phone (`CardSheet.kt`). When the phone does not have every card of a class, the server makes the PDF.
+- Student cards are drawn and printed on the phone (`CardSheet.kt`). When the phone does not have every card of a class, the server makes the PDF.
 - An Excel file is checked by the server, or on the phone when there is no answer or when students still wait here (`ImportFile.kt`,
   `ImportRows.kt`, `ImportTemplate.kt`). Both are tested with `openapi/import-cases.json`. The phone does not know the numbers of removed
   students or whole CNICs, so the server can still refuse a student later; that student then waits for an admin.

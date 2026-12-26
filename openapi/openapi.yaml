@@ -3365,7 +3365,7 @@ paths:
   /students/{id}/qr:
     get:
       operationId: getStudentQr
-      summary: QR card data for a student
+      summary: Student card data for a student
       tags:
       - QR
       x-roles:
@@ -3471,7 +3471,7 @@ paths:
   /sections/{id}/qr-cards.pdf:
     get:
       operationId: getSectionQrCards
-      summary: Printable QR cards for a section
+      summary: Printable student cards for a section
       tags:
       - QR
       x-roles:

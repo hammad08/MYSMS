@@ -71,7 +71,7 @@
     <string name="log_staff_delete">استاد ہٹایا</string>
     <string name="log_staff_password">استاد کو نیا پاس ورڈ دیا</string>
     <string name="log_staff_update">استاد کی تفصیلات بدلیں</string>
-    <string name="log_student_card">نیا QR کارڈ بنایا</string>
+    <string name="log_student_card">نیا طالب علم کارڈ بنایا</string>
     <string name="log_student_create">طالب علم شامل کیا</string>
     <string name="log_student_delete">طالب علم ہٹایا</string>
     <string name="log_student_guardians">طالب علم کے سرپرست بدلے</string>

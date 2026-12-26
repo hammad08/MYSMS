@@ -71,7 +71,7 @@
     <string name="log_staff_delete">Removed a teacher</string>
     <string name="log_staff_password">Gave a teacher a new password</string>
     <string name="log_staff_update">Changed a teacher\'s details</string>
-    <string name="log_student_card">Made a new QR card</string>
+    <string name="log_student_card">Made a new student card</string>
     <string name="log_student_create">Added a student</string>
     <string name="log_student_delete">Removed a student</string>
     <string name="log_student_guardians">Changed a student\'s guardians</string>

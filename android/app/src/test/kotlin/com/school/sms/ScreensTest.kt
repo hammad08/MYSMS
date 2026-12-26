@@ -1028,7 +1028,7 @@ class ScreensTest {
         val log = tapped { log -> Page(ayesha, true, log) }
         compose.onNodeWithText("Yes, 6 April 2026").assertIsDisplayed()
         picture("student-en")
-        compose.onNodeWithText("QR card").performClick()
+        compose.onNodeWithText("Student card").performClick()
         compose.onNodeWithText("Edit student").performClick()
         compose.onNodeWithText("Hamza Ali").performScrollTo()
         compose.onNodeWithText("Rs 3,000", substring = true).assertIsDisplayed()
@@ -1096,7 +1096,7 @@ class ScreensTest {
     @Test fun oneStudentForATeacher() {
         show("en") { Page(ayesha.copy(whatsappNumber = null, fatherCnicMasked = null, familyId = null, whatsappOptIn = false, optedOutByStop = true), false) }
         compose.onNodeWithText("No, the parent replied STOP").assertIsDisplayed()
-        for (text in listOf("Edit student", "QR card", "Father's CNIC", "Monthly fee")) compose.onNodeWithText(text).assertDoesNotExist()
+        for (text in listOf("Edit student", "Student card", "Father's CNIC", "Monthly fee")) compose.onNodeWithText(text).assertDoesNotExist()
         picture("student-teacher-en")
     }
 

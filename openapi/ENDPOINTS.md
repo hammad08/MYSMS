@@ -72,9 +72,9 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | POST | `/students/import/commit` | A | Import the previewed rows |
 | GET | `/students/import/jobs/{id}` | A | Import job status and counts |
 | GET | `/students/import/jobs/{id}/errors.csv` | A | Download the row error report |
-| GET | `/students/{id}/qr` | A | QR card data for a student |
+| GET | `/students/{id}/qr` | A | Student card data for a student |
 | POST | `/students/{id}/qr/regenerate` | A | Reissue a lost card (old one stops working) |
-| GET | `/sections/{id}/qr-cards.pdf` | A | Printable QR cards for a section |
+| GET | `/sections/{id}/qr-cards.pdf` | A | Printable student cards for a section |
 | POST | `/qr/verify` | A, T | Verify a QR token on the server |
 | GET | `/qr/public-key` | A, T | School public key for offline QR verification |
 | GET | `/exams/terms` | A, T | Entry progress and publication state per term |

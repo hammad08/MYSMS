@@ -55,7 +55,7 @@ private fun ConfirmDialogPreview() {
 private fun DestructiveConfirmDialogPreview() {
     PreviewHost {
         ConfirmDialog(
-            title = "Revoke QR card?",
+            title = "Revoke student card?",
             message = "The printed card will stop working immediately.",
             confirmLabel = "Revoke",
             destructive = true,
