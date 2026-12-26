@@ -60,7 +60,7 @@ internal fun StudentForm.toPay(): Int? = fee.toIntOrNull()?.minus(rupeesOff())?.
 
 private fun StudentForm.rupeesOff() = discount.toIntOrNull() ?: 0
 
-/** What is still wrong. Of a saved student only the last part of the CNIC is known, so there it may stay empty. */
+/** What is still wrong, in the order of the page. Of a saved student only the last part of the CNIC is known, so there it may stay empty. */
 internal fun StudentForm.problems(new: Boolean, today: LocalDate): Set<Field> = buildSet {
     if (name.isBlank()) add(Field.NAME)
     if (gender == null) add(Field.GENDER)
@@ -69,9 +69,9 @@ internal fun StudentForm.problems(new: Boolean, today: LocalDate): Set<Field> = 
     if (father.isBlank()) add(Field.FATHER)
     if (cnic.length != 13 && (new || cnic.isNotEmpty())) add(Field.CNIC)
     if (address.isBlank()) add(Field.ADDRESS)
+    if (rupeesOff() > (fee.toIntOrNull() ?: 0)) add(Field.DISCOUNT)
     if (roll.isNotEmpty() && (roll.toIntOrNull() ?: 0) < 1) add(Field.ROLL)
     if (fullPhone(phone) == null) add(Field.PHONE)
-    if (rupeesOff() > (fee.toIntOrNull() ?: 0)) add(Field.DISCOUNT)
 }
 
 internal fun StudentForm.toCreate() = StudentCreate(

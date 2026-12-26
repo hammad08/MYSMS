@@ -77,6 +77,7 @@ import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.besideCutout
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.messageText
+import com.school.sms.core.ui.notRunningText
 import com.school.sms.core.ui.page.CancelButton
 import com.school.sms.core.ui.page.ConfirmPanel
 import com.school.sms.core.ui.page.DangerButton
@@ -129,6 +130,7 @@ fun DiaryScreen(state: DiaryState, act: DiaryActions, onBack: () -> Unit) {
                     val foot: @Composable () -> Unit = { if (state.draft == null && state.entry != null) Send(state, act) }
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         if (low) days()
+                        state.notRunning?.let { Note(notRunningText(it, state.today), RegisterColors.Amber) }
                         state.problems.forEach { HomeworkProblem(it.subject, it.mine?.homework, it.theirHomework?.homework, it.problem, { act.drop(it) }, { act.insist(it) }) }
                         Lines(state, act, ::leave)
                         if (low) foot()
@@ -272,6 +274,7 @@ private fun Send(state: DiaryState, act: DiaryActions) {
         Problem(state.message)
         if (state.waiting > 0) Note(stringResource(R.string.diary_waiting), RegisterColors.Amber)
         state.sent?.let { Result(it) }
+        if (state.queued) return@Column Note(stringResource(R.string.diary_send_queued), RegisterColors.Amber)
         val batch = state.sent?.takeIf { it.queued + it.skipped > 0 }?.batchId
         if (batch != null && act.status != null) SecondaryButton(stringResource(R.string.diary_who_got_it), { act.status.invoke(batch) }, Modifier.fillMaxWidth())
         when {

@@ -62,16 +62,17 @@ fun ExamsRoute(route: Route, me: Me, onOpen: (String) -> Unit, onBack: () -> Uni
             val model = hiltViewModel<ResultsViewModel>()
             val state by model.state.collectAsStateWithLifecycle()
             val waiting by model.waiting.collectAsStateWithLifecycle()
+            val locking by model.locking.collectAsStateWithLifecycle()
             val context = LocalContext.current
             val name = stringResource(R.string.results_title)
             OnResume(model::refresh)
             ResultsScreen(
                 state, admin,
                 ResultsActions(
-                    { onOpen(Route.ExamsStudentReport.path("${state.data!!.termNo}", it)) }, { model.pdf { context.printPdf(name, it) } }, model::lock, model::unlock, model::clearMessage, model::refresh,
+                    { onOpen(Route.ExamsStudentReport.path("${state.data!!.termNo}", it)) }, { model.pdf({ it.pdf(context) }) { context.printPdf(name, it) } }, model::lock, model::unlock, model::clearMessage, model::refresh,
                     { onOpen(Route.SendReportsOf.path("${state.data!!.termNo}", state.data!!.sectionId)) }.takeIf { admin || "results.send_scoped" in me.permissions },
                 ),
-                waiting, onBack,
+                waiting, locking, onBack,
             )
         }
         Route.ExamsStudentReport -> {
@@ -81,7 +82,7 @@ fun ExamsRoute(route: Route, me: Me, onOpen: (String) -> Unit, onBack: () -> Uni
             val context = LocalContext.current
             val name = state.data?.firstOrNull()?.student?.name.orEmpty()
             OnResume(model::refresh)
-            StudentResultScreen(state, model.term, admin, { term -> model.pdf(term) { context.printPdf(name, it) } }, onBack, model::refresh, waiting)
+            StudentResultScreen(state, model.term, admin, { term -> model.pdf(term, { it.pdf(context) }) { context.printPdf(name, it) } }, onBack, model::refresh, waiting)
         }
         else -> return false
     }

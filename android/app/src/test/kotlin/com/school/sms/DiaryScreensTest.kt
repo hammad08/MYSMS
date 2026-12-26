@@ -34,6 +34,7 @@ import com.school.sms.core.network.api.ClassSubject
 import com.school.sms.core.network.api.DiaryEntry
 import com.school.sms.core.network.api.DiaryLine
 import com.school.sms.core.network.api.Section
+import com.school.sms.core.network.api.Session
 import com.school.sms.core.network.api.SendAccepted
 import com.school.sms.core.ui.AppLanguage
 import com.school.sms.core.ui.components.sectionLabel
@@ -116,6 +117,11 @@ class DiaryScreensTest {
         ShadowSystemClock.advanceBy(Duration.ofSeconds(1))
         compose.onNodeWithText("Yes, send to 28 parents").performClick()
         assertEquals(listOf<Any?>("send"), log)
+    }
+
+    @Test fun `before the school year it says when that starts`() {
+        show("en", written.copy(notRunning = Session("s", "2027-28", "2027-04-01", "2028-03-31", true)))
+        compose.onNodeWithText("starts on 1 April 2027", substring = true).assertIsDisplayed()
     }
 
     @Test fun `a teacher who may not send has no button for it`() {

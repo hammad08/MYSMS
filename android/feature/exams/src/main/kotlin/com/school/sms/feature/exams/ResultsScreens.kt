@@ -81,7 +81,7 @@ class ResultsActions(
     val send: (() -> Unit)?,
 )
 
-private val StudentResult.label get() = sectionLabel(student.className, student.sectionName)
+internal val StudentResult.label get() = sectionLabel(student.className, student.sectionName)
 
 /** "84.00% A", or that the student fails, or that marks are missing. */
 @Composable
@@ -95,7 +95,7 @@ private fun tone(outcome: Outcome?) = when (outcome) {
 }
 
 @Composable
-fun ResultsScreen(state: PageState<SectionResult>, admin: Boolean, act: ResultsActions, waiting: Int = 0, onBack: () -> Unit) {
+fun ResultsScreen(state: PageState<SectionResult>, admin: Boolean, act: ResultsActions, waiting: Int = 0, locking: Boolean = false, onBack: () -> Unit) {
     var asking by remember { mutableStateOf(false) }
     val data = state.data
     val failure = state.failure
@@ -111,16 +111,16 @@ fun ResultsScreen(state: PageState<SectionResult>, admin: Boolean, act: ResultsA
                 else -> {
                     val end: @Composable () -> Unit = {
                         if (waiting > 0) WaitingMarks(waiting)
-                        Band(lockText(data.publication), RegisterColors.Ground)
+                        if (locking) Band(stringResource(R.string.results_lock_waits), RegisterColors.LightAmber, RegisterColors.Amber) else Band(lockText(data.publication), RegisterColors.Ground)
                         if (admin || act.send != null) {
                             HorizontalDivider(color = RegisterColors.Rule)
                             Column(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
                                 if (!asking) Problem(state.message)
-                                act.send?.let { send -> PrimaryButton(stringResource(R.string.results_send), send, Modifier.fillMaxWidth(), enabled = data.complete && waiting == 0 && !state.busy) }
+                                act.send?.let { send -> PrimaryButton(stringResource(R.string.results_send), send, Modifier.fillMaxWidth(), enabled = data.complete && !state.busy) }
                                 if (admin) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    SecondaryButton(stringResource(R.string.results_pdf), act.pdf, Modifier.weight(1f), enabled = data.complete && waiting == 0 && !state.busy)
+                                    SecondaryButton(stringResource(R.string.results_pdf), act.pdf, Modifier.weight(1f), enabled = data.complete && !state.busy)
                                     val locked = data.publication.status == PublicationStatusStatus.PUBLISHED
-                                    SecondaryButton(stringResource(if (locked) R.string.results_unlock else R.string.results_lock), { act.clear(); asking = true }, Modifier.weight(1f), enabled = (locked || data.complete && waiting == 0) && !state.busy)
+                                    SecondaryButton(stringResource(if (locked) R.string.results_unlock else R.string.results_lock), { act.clear(); asking = true }, Modifier.weight(1f), enabled = (locked || data.complete && !locking) && !state.busy)
                                 }
                             }
                         } else Box(Modifier.navigationBarsPadding())
@@ -242,7 +242,7 @@ fun StudentResultScreen(state: PageState<List<StudentResult>>, first: Int, admin
     val subtitle = state.data?.first()?.let { r -> student!!.rollNo?.let { stringResource(R.string.result_roll, r.label, it) } ?: r.label }
     FormPage(
         student?.name ?: " ", state, onBack, onRetry, subtitle = subtitle ?: " ",
-        footer = if (!admin || result?.complete != true || waiting > 0) null else ({ PrimaryButton(stringResource(R.string.result_pdf), { onPdf(term) }, Modifier.fillMaxWidth(), loading = state.busy) }),
+        footer = if (!admin || result?.complete != true) null else ({ PrimaryButton(stringResource(R.string.result_pdf), { onPdf(term) }, Modifier.fillMaxWidth(), loading = state.busy) }),
     ) {
         TermChoice(term) { term = it }
         val r = result ?: return@FormPage

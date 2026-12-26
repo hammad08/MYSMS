@@ -1,3 +1,4 @@
+import { lockId, removedSince } from '../common/http/changes';
 import { Injectable } from '@nestjs/common';
 import { SCHOOL_TZ } from '../attendance/dates';
 import { AuditService } from '../audit/audit.service';
@@ -50,8 +51,15 @@ export class NoticesService {
     return this.tx.run(async (db) => {
       const auth = this.ctx.auth!, { lang } = await this.pdfs.school(db, auth.schoolId!);
       const audience = b.audience_type || b.audience_ref ? await this.audience.check(db, { audience_type: b.audience_type, audience_ref: b.audience_ref }) : null;
+      if (b.id) {
+        await lockId(db, b.id);
+        const old = await db.notice.findFirst({ where: { id: b.id } });
+        if (old?.deletedAt || old && old.createdBy !== auth.userId) throw removedSince();
+        if (old) return noticeView(old);
+      }
       const n = await db.notice.create({
         data: {
+          ...(b.id ? { id: b.id } : {}),
           schoolId: auth.schoolId!, title: b.title, body: b.body, language: b.language ?? lang, translationTitle: b.translation?.title ?? null, translationBody: b.translation?.body ?? null,
           audienceType: audience?.type ?? null, audienceRef: audience?.ref ?? null, asPdf: !!b.as_pdf || tooLong(b.body, b.translation?.body), createdBy: auth.userId, createdByName: auth.displayName ?? null,
         },

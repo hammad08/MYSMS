@@ -30,6 +30,8 @@ export class NoticePatchDto {
 export class NoticeWriteDto extends NoticePatchDto {
   @trimmed() @IsString() @IsNotEmpty() @MaxLength(MAX_TITLE) declare title: string;
   @trimmed() @IsString() @IsNotEmpty() @MaxLength(MAX_BODY) declare body: string;
+  /** Chosen by a phone that worked without internet: the same id again is the same notice. */
+  @IsOptional() @IsUUID() id?: string;
 }
 export class AudienceDto {
   @IsIn(AUDIENCES) audience_type!: AudienceType;

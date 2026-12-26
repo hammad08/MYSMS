@@ -89,6 +89,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -185,6 +186,9 @@ import com.school.sms.core.ui.R as UiR
 import androidx.compose.ui.test.assertIsOff
 import com.school.sms.core.network.api.Enrollment
 import com.school.sms.core.network.api.Gender
+import com.school.sms.feature.exams.ResultPaper
+import com.school.sms.feature.exams.ResultPages
+import com.school.sms.core.database.SendStep
 import com.school.sms.core.network.api.Student
 import com.school.sms.core.network.api.StudentSummary
 import com.school.sms.feature.students.CardData
@@ -1100,6 +1104,10 @@ class ScreensTest {
         type("Discount", "500")
         compose.onNodeWithText("To pay each month:", substring = true).assertIsDisplayed()
         picture("student-add-fee-en")
+        compose.onNodeWithText("Hiba Khan").performScrollTo()
+        compose.onNodeWithText("WhatsApp number").assertIsNotDisplayed()
+        compose.onNodeWithText("Save student").performClick() // goes to what is still missing
+        compose.onNodeWithText("WhatsApp number").assertIsDisplayed()
         type("WhatsApp number", "03001234567")
         compose.onNodeWithText("Parent agrees to get messages").performScrollTo().performClick()
         picture("student-add-en")
@@ -1281,6 +1289,53 @@ class ScreensTest {
     @Test fun classResultsUrdu() { show("ur") { ResultsScreen(results(3, true), true, resultsActions()) {} }; picture("results-term3-ur") }
     @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
     @Test fun classResultsSideways() { show("en") { ResultsScreen(results(3, true), true, resultsActions()) {} }; picture("results-sideways-en") }
+
+    @Test fun classResultsThatWaitToBeLocked() {
+        val all = results(1, true).data!!
+        show("en") { ResultsScreen(PageState(all.copy(publication = open())), true, resultsActions(), 2, true) {} }
+        picture("results-locking-en")
+        compose.onNodeWithText("Lock marks").assertIsNotEnabled()
+    }
+
+    /** Drawn on the phone when there is no internet. To be compared by eye with the server's pages. */
+    @Test fun printedResults() {
+        val app = org.robolectric.RuntimeEnvironment.getApplication()
+        val bands = listOf(GradeBand("A", "80.00", "100.00", false), GradeBand("B", "70.00", "79.99", false), GradeBand("C", "40.00", "69.99", false), GradeBand("F", "0.00", "39.99", true))
+        for (urdu in listOf(false, true)) {
+            fun paper(provisional: Boolean) = ResultPaper(if (urdu) "النور پبلک اسکول" else "Al-Noor Public School", urdu, 40, bands, provisional)
+            for ((name, pages, wide) in listOf(
+                Triple("card", ResultPages.card(paper(true), result(3, listOf("35.00", "0", "31.00", "38.00")), "Imran Khan"), false),
+                Triple("card-term3", ResultPages.card(paper(false), result(1, listOf("72.00", "68.00", "81.00", "76.00"), 3), "Imran Khan"), false),
+                Triple("class", ResultPages.sheet(paper(true), results(1, true).data!!.students), false),
+                Triple("class-term3", ResultPages.sheet(paper(false), results(3, true).data!!.students), true),
+            )) {
+                val picture = android.graphics.Bitmap.createBitmap(if (wide) 1123 else 794, if (wide) 794 else 1123, android.graphics.Bitmap.Config.ARGB_8888).also { it.eraseColor(android.graphics.Color.WHITE) }
+                assertEquals(name, 1, pages.draw(app, android.graphics.Canvas(picture), 0))
+                if (System.getenv("SCREENS") != null) java.io.File("build/screens/print-$name-${if (urdu) "ur" else "en"}.png").apply { parentFile!!.mkdirs() }.outputStream().use { picture.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            }
+        }
+    }
+    @Test fun aLongClassGoesOnToTheNextPage() {
+        val many = (0 until 70).map { result(1 + it % 3, listOf("42.00", "40.50", "45.00", "41.00")) }
+        val picture = android.graphics.Bitmap.createBitmap(794, 1123, android.graphics.Bitmap.Config.ARGB_8888)
+        val pages = ResultPages.sheet(ResultPaper("Al-Noor", false, 40, emptyList(), false), many).draw(org.robolectric.RuntimeEnvironment.getApplication(), android.graphics.Canvas(picture), 1)
+        assertTrue("$pages", pages in 2..3)
+    }
+
+    private val sendsThatWait by lazy {
+        fun step(kind: String, name: String, problem: String? = null) = SendStep("u", kind + name, kind, "$name:1", name, "", "2026-12-24T05:00:00Z", if (problem == null) ChangeState.WAITING else ChangeState.REFUSED, problem)
+        WaitingUiState(sends = listOf(
+            step(SendStep.REPORTS, "5-A"), step(SendStep.NOTICE_SEND, "Winter holidays, 5-A"), step(SendStep.DIARY, "5-A, 2026-12-24"),
+            step(SendStep.REPORTS, "4-A", "changed"), step(SendStep.LOCK, "4-A", "incomplete"),
+        ), twice = emptyList())
+    }
+    @Test fun sendsThatWaitEnglish() {
+        val log = tapped { log -> WaitingScreen(sendsThatWait, { _, _ -> }, {}, {}, WaitingActions(dropSend = { log += it.name }, sendAgain = { log += "again" })) }
+        picture("waiting-sends-en")
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(listOf<Any?>("again"), log)
+    }
+    @Test fun sendsThatWaitUrdu() { show("ur") { WaitingScreen(sendsThatWait, { _, _ -> }, {}, {}) }; picture("waiting-sends-ur") }
 
     @Test fun unlockNeedsAReason() {
         val log = tapped { log -> ResultsScreen(results(locked = true), true, resultsActions(log)) {} }

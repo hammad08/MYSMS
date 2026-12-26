@@ -4,9 +4,13 @@ import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.school.sms.core.database.SendsStore
+import com.school.sms.core.database.isPassing
+import com.school.sms.core.database.shownResult
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.Clearable
+import com.school.sms.core.network.FailureException
 import com.school.sms.core.network.all
 import com.school.sms.core.network.api.ClassesApi
 import com.school.sms.core.network.api.Message
@@ -27,6 +31,7 @@ import com.school.sms.core.network.apiCall
 import com.school.sms.core.network.of
 import com.school.sms.core.ui.page.textFor
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,7 +39,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 private const val SECTION_ID = "sectionId"
 private const val TERM = "term"
@@ -62,6 +66,8 @@ data class SendReportsState(
     @StringRes val message: Int? = null,
     /** Children named in a send whose answer was lost, until the list has been read again. Nothing can be sent while the list may be wrong. */
     val unsure: Set<String>? = null,
+    /** [preview] was worked out on the phone: the server cannot be reached. What is sent waits. */
+    val onPhone: Boolean = false,
 ) {
     val ready: List<ResultRecipient> get() = preview?.recipients.orEmpty().filter { it.selectable }
     val chosen get() = ready.filter { it.student.id !in off }
@@ -89,7 +95,9 @@ private fun ResultSendPreview.allHaveIt(ids: Set<String>) = ids.isNotEmpty() && 
 private fun ResultSendPreview.promise(ids: List<String>) = willLockOnSend to recipients.filter { it.student.id in ids }.associate { it.student.id to listOf(it.student.name, it.selectable, it.percentage, it.outcome, it.language, it.recipientMasked) }
 
 @HiltViewModel
-class SendReportsViewModel @Inject constructor(saved: SavedStateHandle, private val messages: MessagingApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi) : ViewModel() {
+class SendReportsViewModel @Inject constructor(
+    saved: SavedStateHandle, private val messages: MessagingApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, private val phone: PhonePreviews, private val sends: SendsStore,
+) : ViewModel() {
     /** The class to start with, when the screen was opened from its results. */
     private var first: String? = saved[SECTION_ID]
     private val _state = MutableStateFlow(SendReportsState(term = saved.get<String>(TERM)?.toIntOrNull()))
@@ -128,7 +136,8 @@ class SendReportsViewModel @Inject constructor(saved: SavedStateHandle, private 
         }
     }
 
-    private suspend fun read() {
+    /** While it is not known whether a send arrived, only the server can tell. */
+    private suspend fun read(mayUsePhone: Boolean = _state.value.unsure == null) {
         if (_state.value.session == null) {
             val all = sessions.all()
             _state.update { it.copy(sessions = all, session = all.find { s -> s.isCurrent } ?: all.firstOrNull()) }
@@ -144,20 +153,33 @@ class SendReportsViewModel @Inject constructor(saved: SavedStateHandle, private 
         val s = _state.value
         val section = s.section ?: return
         val term = s.term ?: return
-        val preview = messages.previewResultMessages(ResultSendPreviewRequest(session.id, section.id, term))
+        var onPhone = false
+        val preview = when (val r = apiCall { messages.previewResultMessages(ResultSendPreviewRequest(session.id, section.id, term)) }) {
+            is ApiResult.Success -> r.value
+            is ApiResult.Failure -> (if (mayUsePhone && r.error.isPassing) phone.reports(section.id, term) else null)?.also { onPhone = true } ?: throw FailureException(r.error)
+        }
         val failed = if (preview.recipients.any { ResultRecipientBlocker.SEND_FAILED in it.blockers }) messages.failed(MessageKind.RESULT) else emptyMap()
-        _state.update { now -> now.copy(preview = preview, failed = failed, unsure = null, message = now.unsure?.let { sent -> if (preview.allHaveIt(sent)) R.string.wa_all_have_it else R.string.wa_no_answer } ?: now.message).let { it.copy(checking = it.checking && it.chosen.isNotEmpty()) } }
+        _state.update { now -> now.copy(preview = preview, onPhone = onPhone, failed = failed, unsure = null, message = now.unsure?.let { sent -> if (preview.allHaveIt(sent)) R.string.wa_all_have_it else R.string.wa_no_answer } ?: now.message).let { it.copy(checking = it.checking && it.chosen.isNotEmpty()) } }
     }
 
-    /** Sends what the check step shows, unless a result or number changed since; [then] gets the batch. Whatever goes wrong, the list is read again first, so that it shows who has the report. */
-    fun send(then: (String) -> Unit) {
+    /** Sends what the check step shows, unless a result or number changed since; [then] gets the batch, or null when it waits for internet. Whatever goes wrong, the list is read again first, so that it shows who has the report. */
+    fun send(then: (String?) -> Unit) {
         val s = _state.value
         val preview = s.preview ?: return
         if (s.chosen.isEmpty() || !s.checking || s.unsure != null) return
-        change(then, sent = s.chosen.map { it.student.id }.toSet()) {
-            val now = messages.previewResultMessages(ResultSendPreviewRequest(s.session!!.id, preview.sectionId, preview.termNo))
+        change({ then(it.takeIf { it != WAITS }) }, sent = s.chosen.map { it.student.id }.toSet()) {
+            suspend fun later(): String {
+                val shown = preview.recipients.filter { it.student.id in s.toSend() }.associate { it.student.id to shownResult(it.outcome.value, it.percentage) }
+                sends.reports(s.session!!.id, preview.sectionId, preview.termNo, s.section!!.label, shown)
+                return WAITS
+            }
+            if (s.onPhone) return@change later()
+            val now = when (val r = apiCall { messages.previewResultMessages(ResultSendPreviewRequest(s.session!!.id, preview.sectionId, preview.termNo)) }) {
+                is ApiResult.Success -> r.value
+                is ApiResult.Failure -> if (r.error.isPassing) return@change later() else throw FailureException(r.error) // nothing was sent yet
+            }
             if (now.promise(s.toSend()) != preview.promise(s.toSend())) null
-            else messages.sendResultMessages(ResultSendRequest(s.session.id, preview.sectionId, preview.termNo, Clearable(s.toSend()), confirmLock = preview.willLockOnSend)).batchId
+            else messages.sendResultMessages(ResultSendRequest(s.session!!.id, preview.sectionId, preview.termNo, Clearable(s.toSend()), confirmLock = preview.willLockOnSend)).batchId
         }
     }
 
@@ -173,7 +195,7 @@ class SendReportsViewModel @Inject constructor(saved: SavedStateHandle, private 
             val done = (r as? ApiResult.Success)?.value
             val error = (r as? ApiResult.Failure)?.error
             val lost = error != null && !error.refused
-            val again = if (done == null || refused == R.string.wa_retry_refused) apiCall { read() } else null
+            val again = if (done == null || refused == R.string.wa_retry_refused) apiCall { read(mayUsePhone = !lost) } else null
             _state.update { s ->
                 val message = when {
                     done != null -> null
@@ -190,6 +212,9 @@ class SendReportsViewModel @Inject constructor(saved: SavedStateHandle, private 
         }
     }
 }
+
+/** In place of a batch: it goes when there is internet. */
+private const val WAITS = ""
 
 /** The server looked at it and said no, so nothing was sent. Without that, it may have been. */
 internal val ApiFailure.refused get() = this is ApiFailure.Refused && status in 400..499

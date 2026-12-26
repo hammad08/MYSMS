@@ -31,7 +31,9 @@ import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.Correction
 import com.school.sms.core.database.DiaryChange
 import com.school.sms.core.database.MarkChange
+import com.school.sms.core.database.SendStep
 import com.school.sms.core.database.SetupStep
+import com.school.sms.core.database.canTryAgain
 import com.school.sms.core.database.StudentStep
 import com.school.sms.core.database.WaitingEntry
 import com.school.sms.core.database.differences
@@ -90,11 +92,34 @@ private fun setupText(s: SetupStep): String {
     return if (s.name.isEmpty()) what else "$what: \u2068${s.name}\u2069"
 }
 
+/** "Results to parents: 5-A, Term 1" */
+@Composable
+private fun sendText(s: SendStep): String {
+    val what = stringResource(when (s.kind) {
+        SendStep.LOCK -> R.string.wait_send_lock
+        SendStep.REPORTS -> R.string.wait_send_reports
+        SendStep.NOTICE -> R.string.wait_send_notice
+        SendStep.NOTICE_SEND -> R.string.wait_send_notice_out
+        else -> R.string.wait_send_diary
+    })
+    val term = if (s.kind == SendStep.LOCK || s.kind == SendStep.REPORTS) s.itemId.substringAfterLast(':').toIntOrNull() else null
+    return "$what: \u2068${s.name}\u2069" + term?.let { stringResource(R.string.wait_send_term, it) }.orEmpty()
+}
+
+private fun whySend(s: SendStep) = when (s.problem) {
+    "changed" -> if (s.kind == SendStep.NOTICE) R.string.wait_send_notice_changed else R.string.wait_send_changed
+    "incomplete" -> R.string.wait_send_incomplete
+    "not_allowed" -> R.string.wait_send_not_allowed
+    "gone" -> R.string.wait_send_gone
+    else -> R.string.wait_send_other
+}
+
 class WaitingActions(
     val remove: (Correction) -> Unit = {}, val dropMark: (MarkChange) -> Unit = {}, val insistMark: (MarkChange) -> Unit = {},
     val dropHomework: (DiaryChange) -> Unit = {}, val insistHomework: (DiaryChange) -> Unit = {},
     val dropStudent: (StudentStep) -> Unit = {}, val insistStudent: (StudentStep) -> Unit = {}, val correctStudent: (String) -> Unit = {},
     val dropSetup: (SetupStep) -> Unit = {}, val insistSetup: (SetupStep) -> Unit = {},
+    val dropSend: (SendStep) -> Unit = {}, val sendAgain: (SendStep) -> Unit = {},
 )
 
 @Composable
@@ -113,6 +138,9 @@ fun WaitingScreen(
             // What a person has to decide comes first; the rest goes by itself.
             if (state.problemCount > 0) {
                 item { Section(pluralStringResource(R.plurals.wait_problems, state.problemCount, state.problemCount), RegisterColors.Red, RegisterColors.LightRed) }
+                items(state.sends.filter { it.needsPerson }, key = { it.changeId }) { s ->
+                    Line(null, sendText(s), stringResource(R.string.wait_send_not_sent), stringResource(whySend(s)), if (s.canTryAgain) ({ more.sendAgain(s) }) else null) { more.dropSend(s) }
+                }
                 items(state.students.filter { it.needsPerson }, key = { it.changeId }) {
                     StudentProblem("${it.name}, ${it.room}", it.problem, it.differences, { more.dropStudent(it) }, { more.insistStudent(it) }, if (it.kind == StudentStep.ADD) ({ more.correctStudent(it.studentId) }) else null)
                 }
@@ -128,6 +156,8 @@ fun WaitingScreen(
             }
             if (state.waitingCount > 0) {
                 item { Section(pluralStringResource(R.plurals.wait_count, state.waitingCount, state.waitingCount), RegisterColors.Ink, RegisterColors.Ground) }
+                // What goes to parents can still be taken back.
+                items(state.sends.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { s -> Line(null, sendText(s), stringResource(R.string.wait_send_waits)) { more.dropSend(s) } }
                 items(state.setup.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, setupText(it), stringResource(when (it.method) { SetupStep.POST -> if (it.itemId == it.path) R.string.wait_setup_changed else R.string.wait_setup_new; SetupStep.DELETE -> R.string.wait_setup_removed; else -> R.string.wait_setup_changed })) }
                 items(state.students.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, it.name, stringResource(stepText(it.kind), it.room)) }
                 items(state.waiting, key = { it.clientUuid }) { EntryRow(it) }
@@ -163,11 +193,11 @@ private fun day(date: String) = SchoolTime.shortDate(LocalDate.parse(date), Loca
 @Composable
 private fun EntryRow(entry: WaitingEntry, onRemove: (() -> Unit)? = null) {
     val at = SchoolTime.clock(entry.recordedAt, LocalConfiguration.current.locales[0])
-    Line(entry.rollNo, entry.studentName.ifEmpty { stringResource(R.string.wait_unknown_child) }, "${stringResource(look(entry.status).label)}, ${day(entry.date)}, $at", entry.problem?.let { stringResource(why(it)) }, onRemove)
+    Line(entry.rollNo, entry.studentName.ifEmpty { stringResource(R.string.wait_unknown_child) }, "${stringResource(look(entry.status).label)}, ${day(entry.date)}, $at", entry.problem?.let { stringResource(why(it)) }, onRemove = onRemove)
 }
 
 @Composable
-private fun Line(rollNo: Int?, title: String, detail: String, problem: String? = null, onRemove: (() -> Unit)? = null) {
+private fun Line(rollNo: Int?, title: String, detail: String, problem: String? = null, onAgain: (() -> Unit)? = null, onRemove: (() -> Unit)? = null) {
     Column(Modifier.marginLine(47.dp)) {
         Row(Modifier.heightIn(min = 60.dp).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(rollNo?.toString().orEmpty(), Modifier.width(47.dp), color = RegisterColors.Quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
@@ -176,7 +206,10 @@ private fun Line(rollNo: Int?, title: String, detail: String, problem: String? =
                 Text(detail, color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium)
                 if (problem != null) Text(problem, color = RegisterColors.Red, style = MaterialTheme.typography.bodyMedium)
             }
-            if (onRemove != null) TextButton(onRemove) { Text(stringResource(R.string.wait_remove)) }
+            Column(horizontalAlignment = Alignment.End) {
+                if (onAgain != null) TextButton(onAgain) { Text(stringResource(R.string.wait_send_again)) }
+                if (onRemove != null) TextButton(onRemove) { Text(stringResource(R.string.wait_remove)) }
+            }
         }
         HorizontalDivider(color = RegisterColors.Rule)
     }

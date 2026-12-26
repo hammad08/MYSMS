@@ -11104,6 +11104,10 @@ components:
         as_pdf:
           type: boolean
           description: Long notices use the PDF template; server may force true above the text limit.
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time.
       additionalProperties: false
       required:
       - title
