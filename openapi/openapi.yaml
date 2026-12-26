@@ -7449,6 +7449,11 @@ components:
           type: string
         default_language:
           $ref: '#/components/schemas/Language'
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
     AdminCreate:
       type: object
@@ -7561,6 +7566,10 @@ components:
         can_send_notices:
           type: boolean
           description: May send their own notices to their own sections. Off unless set.
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time.
       additionalProperties: false
       required:
       - name
@@ -7592,6 +7601,11 @@ components:
         can_send_notices:
           type: boolean
           description: May send their own notices to their own sections. Off unless set.
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
     AdmissionNumbering:
       type: object
@@ -7606,6 +7620,11 @@ components:
           type: integer
           minimum: 1
           maximum: 10
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
       required:
       - prefix
@@ -7645,6 +7664,11 @@ components:
             type: integer
             minimum: 0
             maximum: 6
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
       required:
       - late_cutoff
@@ -7699,6 +7723,10 @@ components:
           format: date
         is_current:
           type: boolean
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time.
       additionalProperties: false
       required:
       - name
@@ -7717,6 +7745,11 @@ components:
           format: date
         is_current:
           type: boolean
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
     SchoolClass:
       type: object
@@ -7760,6 +7793,10 @@ components:
           type: string
         display_order:
           type: integer
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time.
       additionalProperties: false
       required:
       - session_id
@@ -7771,6 +7808,11 @@ components:
           type: string
         display_order:
           type: integer
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
     Section:
       type: object
@@ -7817,6 +7859,10 @@ components:
           format: uuid
         name:
           type: string
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time.
       additionalProperties: false
       required:
       - class_id
@@ -7826,6 +7872,11 @@ components:
       properties:
         name:
           type: string
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
     Subject:
       type: object
@@ -7862,6 +7913,10 @@ components:
           type: string
         display_order:
           type: integer
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time.
       additionalProperties: false
       required:
       - name
@@ -7872,6 +7927,11 @@ components:
           type: string
         display_order:
           type: integer
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
     ClassSubject:
       type: object
@@ -7920,6 +7980,10 @@ components:
           format: uuid
         display_order:
           type: integer
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time.
       additionalProperties: false
       required:
       - class_id
@@ -7990,6 +8054,10 @@ components:
           - string
           - 'null'
           format: uuid
+        id:
+          type: string
+          format: uuid
+          description: Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time.
       additionalProperties: false
       required:
       - user_id
@@ -8893,6 +8961,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GradeBand'
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
       required:
       - pass_mark
@@ -8907,6 +8980,11 @@ components:
           - 33
           - 40
           - 50
+        base:
+          type: object
+          additionalProperties: true
+          writeOnly: true
+          description: What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field).
       additionalProperties: false
       required:
       - pass_mark
@@ -8980,6 +9058,11 @@ components:
                 $ref: '#/components/schemas/TermNo'
               max_marks:
                 $ref: '#/components/schemas/Decimal'
+              base:
+                type:
+                - string
+                - 'null'
+                description: The maximum that the person saw before, null when there was none. When somebody else changed it meanwhile, nothing is saved (409, code changed).
             additionalProperties: false
             required:
             - class_subject_id

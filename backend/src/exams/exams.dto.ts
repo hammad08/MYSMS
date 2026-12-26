@@ -17,6 +17,8 @@ export class MaxMarkItemDto {
   @IsUUID() class_subject_id!: string;
   @IsInt() @IsIn([1, 2, 3]) term_no!: TermNo;
   @IsString() @Matches(DECIMAL_2, { message: 'max_marks must be a decimal string with at most 2 decimals (0.01 to 9999.99)' }) max_marks!: string;
+  /** What the person saw before; null when it was not set. Somebody else's change is then not overwritten. */
+  @IsOptional() @IsString() @Matches(DECIMAL_2) base?: string | null;
 }
 
 export class MaxMarksUpdateDto {

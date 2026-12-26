@@ -32,11 +32,15 @@ data class AdmissionNumbering(
     val prefix: String?,
     @SerialName("include_year") val includeYear: Boolean,
     val digits: Int,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 @Serializable
 data class ApplyPresetRequest(
     @SerialName("pass_mark") val passMark: Int,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 @Serializable
@@ -50,6 +54,8 @@ data class AssignmentWrite(
     @SerialName("user_id") val userId: String,
     @SerialName("section_id") val sectionId: String,
     @SerialName("subject_id") val subjectId: Clearable<String>? = null,
+    /** Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time. */
+    val id: String? = null,
 )
 
 @Serializable
@@ -104,6 +110,8 @@ data class AttendanceEntry(
 data class AttendanceSettings(
     @SerialName("late_cutoff") val lateCutoff: String,
     @SerialName("weekly_off") val weeklyOff: List<Int>,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 @Serializable
@@ -220,6 +228,8 @@ enum class BatchStatus(val value: String) {
 data class ClassPatch(
     val name: String? = null,
     @SerialName("display_order") val displayOrder: Int? = null,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 @Serializable
@@ -249,6 +259,8 @@ data class ClassSubjectWrite(
     @SerialName("class_id") val classId: String,
     @SerialName("subject_id") val subjectId: String,
     @SerialName("display_order") val displayOrder: Int? = null,
+    /** Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time. */
+    val id: String? = null,
 )
 
 @Serializable
@@ -256,6 +268,8 @@ data class ClassWrite(
     @SerialName("session_id") val sessionId: String,
     val name: String,
     @SerialName("display_order") val displayOrder: Int? = null,
+    /** Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time. */
+    val id: String? = null,
 )
 
 /** base_status is the status that the person saw. With it, the same correction may be sent again, and it is refused (409) when somebody else changed the entry meanwhile. */
@@ -482,6 +496,8 @@ data class GradingUpdate(
     val name: String? = null,
     @SerialName("pass_mark") val passMark: Int,
     val bands: List<GradeBand>,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 /** Contact for a student. Messages go to the primary guardian number only. */
@@ -825,6 +841,8 @@ data class MaxMarksUpdateItem(
     @SerialName("class_subject_id") val classSubjectId: String,
     @SerialName("term_no") val termNo: Int,
     @SerialName("max_marks") val maxMarks: String,
+    /** The maximum that the person saw before, null when there was none. When somebody else changed it meanwhile, nothing is saved (409, code changed). */
+    val base: String? = null,
 )
 
 /** Current user. school_id is null for super_admin. assignments is empty for admins. */
@@ -1535,6 +1553,8 @@ enum class SchoolPublicKeyAlgorithm(val value: String) {
 data class SchoolSettingsUpdate(
     val name: String? = null,
     @SerialName("default_language") val defaultLanguage: Language? = null,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 @Serializable
@@ -1572,6 +1592,8 @@ data class SectionPage(
 @Serializable
 data class SectionPatch(
     val name: String? = null,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 @Serializable
@@ -1610,6 +1632,8 @@ data class SectionStudents(
 data class SectionWrite(
     @SerialName("class_id") val classId: String,
     val name: String,
+    /** Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time. */
+    val id: String? = null,
 )
 
 @Serializable
@@ -1642,6 +1666,8 @@ data class SessionPatch(
     @SerialName("start_date") val startDate: String? = null,
     @SerialName("end_date") val endDate: String? = null,
     @SerialName("is_current") val isCurrent: Boolean? = null,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 @Serializable
@@ -1650,6 +1676,8 @@ data class SessionWrite(
     @SerialName("start_date") val startDate: String,
     @SerialName("end_date") val endDate: String,
     @SerialName("is_current") val isCurrent: Boolean? = null,
+    /** Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time. */
+    val id: String? = null,
 )
 
 @Serializable
@@ -1888,6 +1916,8 @@ data class SubjectPage(
 data class SubjectPatch(
     val name: String? = null,
     @SerialName("display_order") val displayOrder: Int? = null,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 /** obtained, percentage, passed and display are null until the mark is entered. */
@@ -1908,6 +1938,8 @@ data class SubjectResult(
 data class SubjectWrite(
     val name: String,
     @SerialName("display_order") val displayOrder: Int? = null,
+    /** Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time. */
+    val id: String? = null,
 )
 
 @Serializable
@@ -2000,6 +2032,8 @@ data class TeacherCreate(
     @SerialName("can_send_diary") val canSendDiary: Boolean? = null,
     /** May send their own notices to their own sections. Off unless set. */
     @SerialName("can_send_notices") val canSendNotices: Boolean? = null,
+    /** Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time. */
+    val id: String? = null,
 )
 
 @Serializable
@@ -2016,6 +2050,8 @@ data class TeacherUpdate(
     @SerialName("can_send_diary") val canSendDiary: Boolean? = null,
     /** May send their own notices to their own sections. Off unless set. */
     @SerialName("can_send_notices") val canSendNotices: Boolean? = null,
+    /** What the person saw before, with the same field names. When somebody else changed one of the sent fields meanwhile, nothing is saved (409 with code changed for each field). */
+    val base: JsonObject? = null,
 )
 
 @Serializable

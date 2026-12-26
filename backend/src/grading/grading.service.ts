@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/errors/api-error';
+import { assertUnchanged } from '../common/http/changes';
 import { D } from '../exams/decimal';
 import { locked } from '../exams/errors';
 import type { Tx } from '../tenancy/prisma-client';
@@ -41,18 +42,20 @@ export class GradingService {
     return this.tx.run(async (db) => {
       const issues = [...validateBands(dto.bands), ...validateFailBands(dto.bands, dto.pass_mark)];
       if (issues.length) throw ApiError.validation(issues.map(({ field, code, message }) => ({ field, code, message })), 'Grade bands must cover 0 to 100 with no gaps or overlaps, and the fail band must end just below the pass mark');
-      return this.replace(db, dto.pass_mark as PassMark, dto.bands, dto.name, 'grading.update');
+      return this.replace(db, dto.pass_mark as PassMark, dto.bands, dto.name, 'grading.update', dto.base);
     });
   }
 
   applyPreset(dto: ApplyPresetDto): Promise<SchemeView> {
-    return this.tx.run((db) => this.replace(db, dto.pass_mark as PassMark, presetBands(dto.pass_mark as PassMark), `Pass ${dto.pass_mark}%`, 'grading.apply_preset'));
+    return this.tx.run((db) => this.replace(db, dto.pass_mark as PassMark, presetBands(dto.pass_mark as PassMark), `Pass ${dto.pass_mark}%`, 'grading.apply_preset', dto.base));
   }
 
-  private async replace(db: Tx, passMark: PassMark, bands: BandInput[], name: string | undefined, action: string): Promise<SchemeView> {
+  private async replace(db: Tx, passMark: PassMark, bands: BandInput[], name: string | undefined, action: string, base?: Record<string, unknown>): Promise<SchemeView> {
     const cur = await this.ensureActive(db, this.schoolId);
     if (await this.anyPublished(db, this.schoolId)) throw locked('The grading scheme is locked while results are published. Unpublish them first.');
     const before = await this.view(db, cur);
+    const wanted = bands.map((b) => ({ grade: b.grade.trim(), min_pct: f2(b.min_pct), max_pct: f2(b.max_pct), is_fail: !!b.is_fail })).sort(byMinDesc);
+    assertUnchanged(base, { pass_mark: before.pass_mark, bands: before.bands }, { pass_mark: passMark, bands: wanted });
     await db.gradingScheme.update({ where: { id: cur.id }, data: { passMark, ...(name ? { name: name.trim() } : {}) } });
     await db.gradeBand.deleteMany({ where: { schemeId: cur.id } });
     await db.gradeBand.createMany({ data: bands.map((b, i) => ({ schoolId: this.schoolId, schemeId: cur.id, grade: b.grade.trim(), minPct: f2(b.min_pct), maxPct: f2(b.max_pct), isFail: !!b.is_fail, sortOrder: i })) });

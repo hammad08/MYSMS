@@ -19,6 +19,7 @@ export interface SupabaseAuthClient {
 }
 
 export interface CreateUserInput {
+  id?: string;
   email: string;
   password?: string;
   appMetadata: { role: 'super_admin' | 'admin' | 'teacher' | 'gate'; school_id?: string | null };

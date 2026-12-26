@@ -22,7 +22,6 @@ import com.school.sms.core.network.api.GradingPreset
 import com.school.sms.core.network.api.GradingScheme
 import com.school.sms.core.network.api.GradingUpdate
 import com.school.sms.core.network.api.MarksSheet
-import com.school.sms.core.network.api.MaxMarksUpdate
 import com.school.sms.core.network.api.MaxMarksUpdateItem
 import com.school.sms.core.network.api.Outcome
 import com.school.sms.core.network.api.PublicationStatusStatus
@@ -36,6 +35,15 @@ import com.school.sms.core.network.api.StudentResult
 import com.school.sms.core.network.api.TermStatus
 import com.school.sms.core.network.api.UnpublishRequest
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.database.SetupChange.Companion.settings
+import com.school.sms.core.database.SetupStep
+import com.school.sms.core.database.SetupStore
+import com.school.sms.core.database.fields
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import com.school.sms.core.network.currentClasses
 import com.school.sms.core.network.fromPhone
 import com.school.sms.core.ui.components.sectionLabel
@@ -144,7 +152,7 @@ data class MaxMarks(val className: String, val subjects: List<ClassSubject>, val
 }
 
 @HiltViewModel
-class MaxMarksViewModel @Inject constructor(private val exams: ExamsApi, private val classes: ClassesApi, private val classSubjects: ClassSubjectsApi, handle: SavedStateHandle) : PageViewModel<MaxMarks>() {
+class MaxMarksViewModel @Inject constructor(private val exams: ExamsApi, private val classes: ClassesApi, private val classSubjects: ClassSubjectsApi, private val setup: SetupStore, handle: SavedStateHandle) : PageViewModel<MaxMarks>() {
     override val phoneFirst get() = false
 
     private val classId: String = handle["classId"]!!
@@ -168,7 +176,12 @@ class MaxMarksViewModel @Inject constructor(private val exams: ExamsApi, private
                 ErrorCode.CONFLICT -> R.string.max_below
                 else -> UiR.string.ui_unexpected
             }
-        }, then) { exams.putMaxMarks(MaxMarksUpdate(changes.map { (cell, text) -> MaxMarksUpdateItem(cell.subject, cell.term, text.trimEnd('.')) })) }
+        }, then) {
+            val shown = state.value.data!!
+            // What was there before goes along, also when there was nothing.
+            val items = changes.map { (cell, text) -> JsonObject(MaxMarksUpdateItem(cell.subject, cell.term, text.trimEnd('.')).fields() + ("base" to JsonPrimitive(shown.saved[cell]))) }
+            setup.save(settings(SetupStep.PUT, "exams/max-marks", shown.className, null, buildJsonObject { put("items", JsonArray(items)) }, buildJsonObject { put("class_id", classId) }))
+        }
     }
 }
 
@@ -177,16 +190,20 @@ class MaxMarksViewModel @Inject constructor(private val exams: ExamsApi, private
 data class Grading(val scheme: GradingScheme, val presets: List<GradingPreset>)
 
 @HiltViewModel
-class GradingViewModel @Inject constructor(private val api: GradingApi) : PageViewModel<Grading>() {
+class GradingViewModel @Inject constructor(private val api: GradingApi, private val setup: SetupStore) : PageViewModel<Grading>() {
     override val phoneFirst get() = false
 
     override suspend fun fetch() = Grading(api.getGrading(), api.listGradingPresets().data)
 
-    fun passMark(percent: Int, then: () -> Unit) = change(R.string.grade_locked, then = then) { api.applyGradingPreset(ApplyPresetRequest(percent)) }
+    fun passMark(percent: Int, then: () -> Unit) = change(R.string.grade_locked, then = then) {
+        val now = state.value.data!!
+        val extra = buildJsonObject { put("bands", now.presets.first { it.passMark == percent }.fields().getValue("bands")) }
+        setup.save(settings(SetupStep.POST, "grading/apply-preset", "$percent%", now.scheme.fields(), ApplyPresetRequest(percent).fields(), extra))
+    }
 
     fun limits(bands: List<GradeBand>, then: () -> Unit) {
         val scheme = state.value.data?.scheme ?: return
-        change(R.string.grade_locked, R.string.grade_limits_wrong, then) { api.putGrading(GradingUpdate(passMark = scheme.passMark, bands = bands)) }
+        change(R.string.grade_locked, R.string.grade_limits_wrong, then) { setup.save(settings(SetupStep.PUT, "grading", "", scheme.fields(), GradingUpdate(passMark = scheme.passMark, bands = bands).fields())) }
     }
 }
 

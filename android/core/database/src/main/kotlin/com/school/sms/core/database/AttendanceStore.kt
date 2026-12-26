@@ -79,7 +79,13 @@ class AttendanceStore @Inject constructor(
     val corrections: Flow<List<Correction>> = session.forUser(dao::watchCorrections)
 
     /** The classes the person may mark, from the last time there was internet. */
-    suspend fun sections(): List<SectionRow> = session.userId?.let { dao.sections(it) }.orEmpty()
+    suspend fun sections(): List<SectionRow> {
+        val user = session.userId ?: return emptyList()
+        val known = dao.sections(user)
+        // A class that was made here a moment ago, with its first children.
+        val new = newcomers.of(null).map { it.enrollment }.filter { e -> known.none { it.sectionId == e.sectionId } }.distinctBy { it.sectionId }
+        return known + new.mapIndexed { i, e -> SectionRow(user, e.sectionId, known.size + i, e.className, e.sectionName) }
+    }
 
     suspend fun loadDayStatus(date: String? = null): ApiResult<AttendanceDayStatus> {
         val user = session.userId

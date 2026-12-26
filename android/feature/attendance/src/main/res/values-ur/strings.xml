@@ -182,4 +182,19 @@
     <string name="wait_student_card">نیا کارڈ، %1$s</string>
     <string name="wait_student_remove">ہٹایا گیا، %1$s</string>
     <string name="wait_unknown_child">ایسے طالب علم کا کارڈ جسے یہ فون نہیں جانتا</string>
+    <string name="wait_setup_new">نیا</string>
+    <string name="wait_setup_changed">بدلا گیا</string>
+    <string name="wait_setup_removed">ہٹایا گیا</string>
+    <string name="wait_setup_session">تعلیمی سال</string>
+    <string name="wait_setup_class">کلاس</string>
+    <string name="wait_setup_section">سیکشن</string>
+    <string name="wait_setup_subject">مضمون</string>
+    <string name="wait_setup_studied">کلاس کا مضمون</string>
+    <string name="wait_setup_teacher">ٹیچر</string>
+    <string name="wait_setup_given">ٹیچر کی کلاس</string>
+    <string name="wait_setup_grades">گریڈ</string>
+    <string name="wait_setup_max">زیادہ سے زیادہ نمبر</string>
+    <string name="wait_setup_times">حاضری کے اوقات</string>
+    <string name="wait_setup_school">اسکول کا نام اور زبان</string>
+    <string name="wait_setup_numbers">داخلہ نمبر</string>
 </resources>

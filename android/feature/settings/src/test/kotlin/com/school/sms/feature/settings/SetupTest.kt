@@ -15,7 +15,12 @@ import com.school.sms.core.network.api.TeacherAssignmentPage
 import com.school.sms.core.network.api.TeacherUpdate
 import com.school.sms.core.network.all
 import androidx.lifecycle.SavedStateHandle
+import com.school.sms.core.database.SetupStore
+import io.mockk.Runs
 import io.mockk.coEvery
+import io.mockk.just
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import io.mockk.coVerify
 import io.mockk.mockk
 import kotlinx.coroutines.Dispatchers
@@ -107,15 +112,15 @@ class SetupTest {
             val staff = mockk<StaffApi> {
                 coEvery { getTeacher("t") } returns sara
                 coEvery { listTeacherAssignments(any(), any(), userId = any()) } returns TeacherAssignmentPage(emptyList(), end)
-                coEvery { updateTeacher(any(), any()) } returns sara
             }
             val sessions = mockk<SessionsApi> { coEvery { listSessions(any(), any()) } returns SessionPage(emptyList(), end) }
             val subjects = mockk<ClassSubjectsApi> { coEvery { listClassSubjects(any(), any()) } returns ClassSubjectPage(emptyList(), end) }
-            val model = TeacherViewModel(SavedStateHandle(mapOf(TeacherViewModel.ID to "t")), sessions, mockk(), mockk(), subjects, staff)
+            val setup = mockk<SetupStore> { coEvery { save(*anyVararg(), at = any()) } just Runs }
+            val model = TeacherViewModel(SavedStateHandle(mapOf(TeacherViewModel.ID to "t")), sessions, mockk(), mockk(), subjects, staff, setup)
             model.refresh()
             assertEquals(MaySend(results = true), model.state.value.data?.teacher?.maySend)
             model.allowSending(MaySend(results = true, diary = true))
-            coVerify(exactly = 1) { staff.updateTeacher("t", TeacherUpdate(canSendDiary = true)) }
+            coVerify(exactly = 1) { setup.save(match { it.id == "t" && it.body == buildJsonObject { put("can_send_diary", true) } && it.base == buildJsonObject { put("can_send_diary", false) } }, at = any()) }
         } finally {
             Dispatchers.resetMain()
         }
@@ -125,23 +130,24 @@ class SetupTest {
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
         try {
             val api = mockk<SessionsApi>()
+            val setup = mockk<SetupStore>()
             var rows = listOf(session("a", "2026-04-01", "2027-03-31", true))
             coEvery { api.listSessions(any(), any()) } answers { SessionPage(rows, Pagination(1, 200, rows.size, 1)) }
-            val model = SessionsViewModel(api)
+            val model = SessionsViewModel(api, setup)
             model.refresh()
             assertEquals(rows, model.state.value.data)
 
-            coEvery { api.deleteSession("a") } throws refused(409)
+            coEvery { setup.save(any(), at = any()) } throws refused(409)
             var closed = false
             model.delete("a") { closed = true }
             assertEquals(R.string.session_in_use, model.state.value.message)
             assertFalse(closed || model.state.value.busy)
 
-            coEvery { api.deleteSession("a") } throws IOException()
+            coEvery { setup.save(any(), at = any()) } throws IOException()
             model.delete("a") { closed = true }
             assertEquals(UiR.string.ui_offline, model.state.value.message)
 
-            coEvery { api.updateSession("a", any()) } answers { rows = listOf(rows[0].copy(name = "new")); rows[0] }
+            coEvery { setup.save(any(), at = any()) } answers { rows = listOf(rows[0].copy(name = "new")) }
             model.makeCurrent("a") { closed = true }
             assertTrue(closed)
             assertEquals("new", model.state.value.data!!.single().name)

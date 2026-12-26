@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/errors/api-error';
+import { assertUnchanged, lockId, removedSince } from '../common/http/changes';
 import { paginate, skipTake } from '../common/http/pagination';
 import type { Tx } from '../tenancy/prisma-client';
 import { RequestContext } from '../tenancy/request-context';
@@ -40,8 +41,14 @@ export class StaffService {
   createTeacher(dto: TeacherCreateDto) {
     return this.tx.run(async (db) => {
       const schoolId = this.ctx.auth!.schoolId!;
+      if (dto.id) {
+        await lockId(db, dto.id);
+        const sent = await db.staffProfile.findFirst({ where: { authUserId: dto.id } });
+        if (sent?.deletedAt || (sent && sent.role !== 'teacher')) throw removedSince();
+        if (sent) return toStaffUser(sent);
+      }
       const t = await this.accounts.create(db, {
-        schoolId, role: 'teacher', name: dto.name, email: dto.email, phone: dto.phone, preferredLanguage: dto.preferred_language,
+        id: dto.id, schoolId, role: 'teacher', name: dto.name, email: dto.email, phone: dto.phone, preferredLanguage: dto.preferred_language,
         temporaryPassword: dto.temporary_password, canSendResults: dto.can_send_results, canSendDiary: dto.can_send_diary, canSendNotices: dto.can_send_notices,
       });
       await this.audit.log('staff.create', 'staff', t.authUserId, { after: { name: t.name, email: t.email, role: 'teacher', phone: t.phone, ...canSend(t), invite: !dto.temporary_password } });
@@ -52,6 +59,7 @@ export class StaffService {
   updateTeacher(id: string, dto: TeacherUpdateDto) {
     return this.tx.run(async (db) => {
       const cur = await this.teacher(db, id);
+      assertUnchanged(dto.base, { name: cur.name, is_active: cur.isActive, ...canSend(cur) }, dto);
       const data = {
         ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.phone !== undefined ? { phone: dto.phone } : {}),
         ...(dto.preferred_language !== undefined ? { preferredLanguage: dto.preferred_language } : {}),
@@ -112,12 +120,18 @@ export class StaffService {
 
   createAssignment(dto: AssignmentWriteDto) {
     return this.tx.run(async (db) => {
+      if (dto.id) {
+        await lockId(db, dto.id);
+        const sent = await db.teacherAssignment.findFirst({ where: { id: dto.id }, include: ASSIGN_INCLUDE });
+        if (sent?.deletedAt) throw removedSince();
+        if (sent) return assignmentDto(sent);
+      }
       const t = await db.staffProfile.findFirst({ where: { authUserId: dto.user_id, role: 'teacher', deletedAt: null, isActive: true } });
       if (!t) throw ApiError.validation([{ field: 'user_id', code: 'not_found', message: 'Active teacher not found' }]);
       await this.checkTarget(db, dto.section_id, dto.subject_id);
       const a = await db.teacherAssignment.findFirst({ where: { staffId: t.id, sectionId: dto.section_id, subjectId: dto.subject_id ?? null, deletedAt: null } });
       if (a) throw ApiError.conflict('This teacher already has this assignment');
-      const row = await this.withDuplicateCheck(() => db.teacherAssignment.create({ data: { schoolId: t.schoolId, staffId: t.id, sectionId: dto.section_id, subjectId: dto.subject_id ?? null }, include: ASSIGN_INCLUDE }));
+      const row = await this.withDuplicateCheck(() => db.teacherAssignment.create({ data: { ...(dto.id ? { id: dto.id } : {}), schoolId: t.schoolId, staffId: t.id, sectionId: dto.section_id, subjectId: dto.subject_id ?? null }, include: ASSIGN_INCLUDE }));
       await this.audit.log('assignment.create', 'teacher_assignment', row.id, { after: { teacher: t.authUserId, ...assignmentNames(row) } });
       return assignmentDto(row);
     });

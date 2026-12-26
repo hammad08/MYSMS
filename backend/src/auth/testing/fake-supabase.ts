@@ -58,7 +58,7 @@ export class FakeSupabaseAdminClient implements SupabaseAdminClient {
   async createUser(input: CreateUserInput) {
     this.store.calls.push('createUser');
     if (this.store.byEmail(input.email)) throw new SupabaseError('conflict', 'Email already registered');
-    const id = this.store.addUser({ email: input.email, password: input.password ?? randomUUID(), appMetadata: { ...input.appMetadata }, name: input.userMetadata?.name });
+    const id = this.store.addUser({ id: input.id, email: input.email, password: input.password ?? randomUUID(), appMetadata: { ...input.appMetadata }, name: input.userMetadata?.name });
     return { id };
   }
   private user(id: string) { const u = this.store.users.get(id); if (!u) throw new SupabaseError('not_found', 'User not found'); return u; }

@@ -67,4 +67,21 @@
     <string name="ui_why_student_exists">Not saved at the school: this student is already there, with the same name, date of birth and father’s CNIC.</string>
     <string name="ui_why_said_stop">Not saved at the school: this parent replied STOP. Only they can turn messages on again.</string>
     <string name="ui_why_card_replaced">Someone else made a new card in the meantime. The card you printed does not work. Print it again.</string>
+    <string name="ui_changed_now">Somebody else changed this a moment ago. You see it now; save again if you want yours.</string>
+    <string name="ui_field_max">%1$s, Term %2$s</string>
+    <string name="ui_field_starts">Starts</string>
+    <string name="ui_field_ends">Ends</string>
+    <string name="ui_field_late">Late after</string>
+    <string name="ui_field_days_off">Weekly holidays</string>
+    <string name="ui_field_pass">Pass mark</string>
+    <string name="ui_field_grades">Grades</string>
+    <string name="ui_field_numbers">Admission numbers</string>
+    <string name="ui_field_sign_in">Sign-in</string>
+    <string name="ui_field_current">Current school year</string>
+    <string name="ui_field_sending">Permission to send</string>
+    <string name="ui_why_name_taken">Not saved at the school: the school already has one like this.</string>
+    <string name="ui_why_email_taken">Not saved at the school: another account already uses this email.</string>
+    <string name="ui_why_weak_password">Not saved at the school: the password is too easy to guess. Add the teacher again with another one.</string>
+    <string name="ui_why_in_use">Not deleted at the school: something still belongs to it, such as students or sections.</string>
+    <string name="ui_why_max_below">Not saved at the school: a student already has more marks than this maximum.</string>
 </resources>

@@ -11,12 +11,16 @@ import com.school.sms.core.network.api.ClassSubjectsApi
 import com.school.sms.core.network.api.ClassesApi
 import com.school.sms.core.network.api.DiaryApi
 import com.school.sms.core.network.api.ExamsApi
+import com.school.sms.core.network.api.GradingApi
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.ResultsApi
+import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SectionsApi
 import com.school.sms.core.network.api.SessionsApi
 import com.school.sms.core.network.api.SettingsApi
+import com.school.sms.core.network.api.StaffApi
 import com.school.sms.core.network.api.StudentsApi
+import com.school.sms.core.network.api.SubjectsApi
 import com.school.sms.core.network.apiCall
 import com.school.sms.core.network.currentClasses
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +46,7 @@ class Keeper @Inject constructor(
     private val session: SessionStore, private val connection: Connection, private val answers: AnswerDao, private val attendance: AttendanceStore,
     private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, private val classSubjects: ClassSubjectsApi, private val students: StudentsApi,
     private val settings: SettingsApi, private val exams: ExamsApi, private val results: ResultsApi, private val reports: AttendanceReportsApi, private val diary: DiaryApi,
-    private val store: StudentsStore,
+    private val store: StudentsStore, private val setup: SetupDao, private val subjects: SubjectsApi, private val grading: GradingApi, private val staff: StaffApi,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -57,6 +61,7 @@ class Keeper @Inject constructor(
         val me = (session.state.value as? SessionState.SignedIn)?.me ?: return
         forgetOthers(me)
         answers.forgetOlder(connection.now().minus(OLD).toEpochMilli())
+        setup.forgetSent(connection.now().minus(OLD).toEpochMilli())
         val list = currentClasses(sessions, classes, sections)
         settings.getAttendanceSettings()
         settings.getSchoolSettings()
@@ -72,6 +77,19 @@ class Keeper @Inject constructor(
         try {
             // The names first, for all classes: that is what people look for.
             for (room in rooms) if (!isKept(me, room.id, often)) apiCall { ask { students.getSectionStudents(room.id) } }
+            if (me.role == Role.ADMIN && !isKept(me, SCHOOL, often)) {
+                val done = apiCall {
+                    ask { subjects.all() }
+                    ask { all({ classSubjects.listClassSubjects(it, PAGE) }, { it.data }, { it.pagination }) }
+                    for ((c) in list) ask { exams.getMaxMarks(c.id) }
+                    ask { grading.getGrading() }
+                    ask { grading.listGradingPresets() }
+                    ask { settings.getAdmissionNumbering() }
+                    ask { staff.all() }
+                    ask { all({ staff.listTeacherAssignments(it, PAGE) }, { it.data }, { it.pagination }) }
+                }
+                if (done is ApiResult.Success) answers.write(AnswerRow(me.id, KEPT + SCHOOL, "", null, connection.now().toEpochMilli()))
+            }
             for ((c, own) in list) {
                 val due = own.filter { !isKept(me, it.id, often) }
                 if (due.isEmpty()) continue
@@ -118,6 +136,7 @@ class Keeper @Inject constructor(
 
     internal companion object {
         const val KEPT = "#kept "
+        private const val SCHOOL = "school"
         private const val ASSIGNED = "#assigned"
         private const val FEW = 8
         private const val PAUSE_MS = 900L

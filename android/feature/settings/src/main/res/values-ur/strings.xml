@@ -176,7 +176,7 @@
     <string name="teacher_create">استاد شامل کریں</string>
     <string name="teacher_email">سائن ان کا ای میل</string>
     <string name="teacher_email_taken">یہ ای میل پہلے سے استعمال میں ہے۔</string>
-    <string name="teacher_first_password">استاد کو یہ ای میل اور پاس ورڈ بتا دیں۔ وہ انہی سے سائن ان کریں گے۔</string>
+    <string name="teacher_first_password">استاد کو یہ ای میل اور پاس ورڈ بتا دیں۔ انٹرنیٹ ہو تو وہ فوراً سائن ان کر سکتے ہیں، ورنہ اس فون سے اپ لوڈ ہونے کے بعد۔</string>
     <string name="teacher_give">ایک اور کلاس دیں</string>
     <string name="teacher_give_first">کلاس دیں</string>
     <string name="teacher_give_this">%1$s دیں</string>

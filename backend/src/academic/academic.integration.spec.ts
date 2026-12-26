@@ -184,4 +184,33 @@ describe('academic structure (PGlite)', () => {
       expect(ids).toEqual(expect.arrayContaining([env.A.sectionA, env.A.sectionB, otherSection]));
     });
   });
+
+  describe('sent by a phone that worked without internet', () => {
+    const id = (n: number) => `7b1f0000-0000-4000-8000-00000000000${n}`;
+    it('a class with its section and subject, chosen ids: twice sent is once saved, and removed ones do not come back', async () => {
+      const session = (await admin('get', '/sessions')).body.data.find((s: any) => s.is_current).id;
+      const steps: [string, any][] = [
+        ['/classes', { id: id(1), session_id: session, name: 'Phone class' }], ['/sections', { id: id(2), class_id: id(1), name: 'A' }],
+        ['/subjects', { id: id(3), name: 'Phone subject' }], ['/class-subjects', { id: id(4), class_id: id(1), subject_id: id(3) }],
+      ];
+      for (const [path, body] of steps) {
+        const [a, b] = [await admin('post', path, body), await admin('post', path, body)];
+        expect([a.status, b.status, a.body.id]).toEqual([201, 201, body.id]);
+        expect(b.body).toEqual(a.body);
+      }
+      expect((await admin('get', `/sections?classId=${id(1)}`)).body.data).toHaveLength(1);
+      expect((await as('admin', env.B, 'post', '/subjects', { id: id(3), name: 'Other school' })).status).toBe(409);
+      await admin('delete', `/class-subjects/${id(4)}`);
+      expect((await admin('post', ...steps[3])).status).toBe(409);
+    });
+    it('two admins change the same name: the second is asked; another field, or the same value, is fine', async () => {
+      const p = (body: object) => admin('patch', `/classes/${id(1)}`, body);
+      expect((await p({ name: 'First', base: { name: 'Phone class' } })).status).toBe(200);
+      const second = await p({ name: 'Second', base: { name: 'Phone class' } });
+      expect(second.status).toBe(409);
+      expect(second.body.error.details).toEqual([expect.objectContaining({ field: 'name', code: 'changed' })]);
+      expect((await p({ name: 'First', base: { name: 'Phone class' } })).status).toBe(200);
+      expect((await p({ display_order: 7, base: { display_order: 0 } })).body).toMatchObject({ name: 'First', display_order: 7 });
+    });
+  });
 });

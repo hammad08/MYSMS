@@ -1,4 +1,4 @@
-import { IsBoolean, IsEmail, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateIf } from 'class-validator';
 import { PaginationQuery } from '../common/http/pagination';
 import { IsPkMobile, lowered, trimmed } from './dto.helpers';
 
@@ -14,6 +14,8 @@ export class AdminCreateDto {
 }
 
 export class TeacherCreateDto extends AdminCreateDto {
+  /** Chosen by a phone that worked without internet. Sent again, the account is not made twice. */
+  @IsOptional() @IsUUID() id?: string;
   /** What the teacher may send to the parents of their own classes. Each is off unless an admin turns it on. */
   @IsOptional() @IsBoolean() can_send_results?: boolean;
   @IsOptional() @IsBoolean() can_send_diary?: boolean;
@@ -21,6 +23,7 @@ export class TeacherCreateDto extends AdminCreateDto {
 }
 
 export class TeacherUpdateDto {
+  @IsOptional() @IsObject() base?: Record<string, unknown>;
   @IsOptional() @trimmed() @IsString() @MinLength(1) @MaxLength(120) name?: string;
   @IsOptional() @IsPkMobile() phone?: string;
   @IsOptional() @IsIn(LANGS) preferred_language?: 'en' | 'ur';
@@ -37,6 +40,7 @@ export class TeacherListQuery extends PaginationQuery {
 }
 
 export class AssignmentWriteDto {
+  @IsOptional() @IsUUID() id?: string;
   @IsUUID() user_id!: string;
   @IsUUID() section_id!: string;
   @IsOptional() @IsUUID() subject_id?: string | null;

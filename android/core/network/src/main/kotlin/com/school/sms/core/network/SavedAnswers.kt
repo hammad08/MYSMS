@@ -23,6 +23,9 @@ interface AnswerStore {
     fun read(user: String, question: String): SavedAnswer?
     fun write(user: String, question: String, answer: SavedAnswer)
     fun delete(user: String, question: String)
+
+    /** What a screen gets to see: [answer] with what was changed on this phone and is not at the school yet. Without an answer, what the phone can say by itself, or null. */
+    fun shown(user: String, question: String, answer: SavedAnswer?): String? = answer?.body
 }
 
 /** For calls that need the server itself and not what the phone remembers of it: uploads, and what is read to upload. */
@@ -80,32 +83,58 @@ internal class SavedAnswersInterceptor(private val answers: AnswerStore, private
         val request = chain.request()
         val user = tokens.read()?.user
         val question = question(request)
-        if (request.tag(OnlySaved::class.java) != null) return answer(request, (if (question == null || user == null || !fallback) null else answers.read(user, question)) ?: throw NotOnPhone())
+        if (request.tag(OnlySaved::class.java) != null) return (if (question == null || user == null || !fallback) null else own(request, user, question, answers.read(user, question))) ?: throw NotOnPhone()
         if (question == null || user == null) return chain.proceed(request).also { if (it.code < 500 && it.body?.contentType()?.subtype != "html") connection.answered() }
         val saved = answers.read(user, question)
         val asked = if (saved?.tag == null) request else request.newBuilder().header("If-None-Match", saved.tag).build()
-        if (saved == null || !fallback) return keep(user, question, saved, asked, request, chain.proceed(asked))
-        if (connection.justFailed) return fromPhone(request, saved)
+        if (!fallback) return keep(user, question, saved, asked, request, chain.proceed(asked))
+        if (saved == null) return first(chain, request, user, question)
+        if (connection.justFailed) return fromPhone(request, user, question, saved)
         val hurried = chain.withConnectTimeout(PATIENCE_S, TimeUnit.SECONDS).withReadTimeout(PATIENCE_S, TimeUnit.SECONDS)
         val response = try {
             hurried.proceed(asked)
         } catch (e: IOException) {
             if (chain.call().isCanceled()) throw e
             connection.failed()
-            return fromPhone(request, saved)
+            return fromPhone(request, user, question, saved)
         }
         if (response.code >= 500 || response.code == 429) {
             response.close()
-            return fromPhone(request, saved)
+            return fromPhone(request, user, question, saved)
         }
         return try {
-            keep(user, question, saved, asked, request, response)
+            withOwn(keep(user, question, saved, asked, request, response), user, question)
         } catch (e: IOException) { // the connection broke in the middle of the answer
             if (chain.call().isCanceled()) throw e
             connection.failed()
-            fromPhone(request, saved)
+            fromPhone(request, user, question, saved)
         }
     }
+
+    /** The phone has no answer to this yet, but the question may be about something that was made on it. */
+    private fun first(chain: Interceptor.Chain, request: Request, user: String, question: String): Response {
+        val own = own(request, user, question, null)
+        if (own != null && connection.justFailed) return own
+        val response = try {
+            chain.proceed(request)
+        } catch (e: IOException) {
+            if (own == null || chain.call().isCanceled()) throw e
+            connection.failed()
+            return own
+        }
+        if (own != null && (response.code >= 500 || response.code == 429 || response.code == 404)) return own.also { response.close() }
+        return withOwn(keep(user, question, null, request, request, response), user, question)
+    }
+
+    /** Puts what was changed on this phone and is not at the school yet into an answer that has just been kept. */
+    private fun withOwn(response: Response, user: String, question: String): Response {
+        if (response.code != 200) return response
+        val kept = answers.read(user, question) ?: return response
+        val shown = answers.shown(user, question, kept) ?: return response
+        return if (shown == kept.body) response else response.newBuilder().body(shown.toResponseBody(JSON)).build()
+    }
+
+    private fun own(request: Request, user: String, question: String, saved: SavedAnswer?): Response? = answers.shown(user, question, saved)?.let { answer(request, it) }
 
     private fun keep(user: String, question: String, saved: SavedAnswer?, asked: Request, request: Request, response: Response): Response {
         // Signed out, or somebody else signed in, while the server was answering: this must not stay.
@@ -115,7 +144,7 @@ internal class SavedAnswersInterceptor(private val answers: AnswerStore, private
             response.code == 304 && saved != null && asked !== request -> {
                 response.close()
                 if (mine) answers.write(user, question, saved.copy(at = connection.now()))
-                answer(request, saved)
+                answer(request, saved.body)
             }
             response.code == 403 || response.code == 404 -> response.also { answers.delete(user, question) }
             response.code == 200 -> {
@@ -134,15 +163,17 @@ internal class SavedAnswersInterceptor(private val answers: AnswerStore, private
         }
     }
 
-    private fun fromPhone(request: Request, saved: SavedAnswer): Response {
+    private fun fromPhone(request: Request, user: String, question: String, saved: SavedAnswer): Response {
         connection.shown(saved.at)
-        return answer(request, saved)
+        return own(request, user, question, saved) ?: answer(request, saved.body)
     }
 
-    private fun answer(request: Request, saved: SavedAnswer) =
-        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(saved.body.toResponseBody("application/json; charset=utf-8".toMediaType())).build()
+    private fun answer(request: Request, body: String) =
+        Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(200).message("OK").body(body.toResponseBody(JSON)).build()
 
     companion object {
+        private val JSON = "application/json; charset=utf-8".toMediaType()
+
         /** Somebody stands in front of the screen; the server may need a minute to wake up. */
         private const val PATIENCE_S = 4
 
@@ -154,7 +185,7 @@ internal class SavedAnswersInterceptor(private val answers: AnswerStore, private
          * may see, and never a whole CNIC. Never a file, or anything about messages: those are not for keeping.
          */
         private val KEPT = Regex(
-            "(home|sessions|classes|sections|sections/[^/]+|sections/[^/]+/students|settings/school|subjects|class-subjects|settings/attendance|exams/terms|exams/max-marks|exams/marks|" +
+            "(home|sessions|classes|classes/[^/]+|grading|grading/presets|teachers|teachers/[^/]+|teacher-assignments|settings/admission-numbering|sections|sections/[^/]+|sections/[^/]+/students|settings/school|subjects|class-subjects|settings/attendance|exams/terms|exams/max-marks|exams/marks|" +
                 "results/section/[^/]+|results/student/[^/]+|attendance/status|attendance/daily|attendance/monthly|attendance/student/[^/.]+|diary|students)",
         )
 

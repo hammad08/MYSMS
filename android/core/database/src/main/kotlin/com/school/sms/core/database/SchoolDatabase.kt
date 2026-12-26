@@ -137,6 +137,28 @@ data class StudentStep(
     }
 }
 
+/**
+ * One thing that an admin did with the setup of the school on this phone, in the order of [seq]: what is sent to [path]. A new thing
+ * has its [itemId] from here; for settings that is the path. [extra]: fields that the server adds by itself. [sentAt]: answers of the
+ * server that are younger have it already.
+ */
+@Entity(tableName = "setup_steps", indices = [Index("userId", "itemId"), Index("changeId", unique = true)])
+data class SetupStep(
+    val userId: String, val changeId: String, val method: String, val path: String, val itemId: String, val name: String,
+    val body: String?, val base: String?, val extra: String?, val at: String,
+    val state: String = ChangeState.WAITING, val problem: String? = null, val theirs: String? = null, val sentAt: Long? = null,
+    @PrimaryKey(autoGenerate = true) val seq: Long = 0,
+) {
+    val kind get() = path.substringBefore('/')
+
+    companion object {
+        const val POST = "POST"
+        const val PATCH = "PATCH"
+        const val PUT = "PUT"
+        const val DELETE = "DELETE"
+    }
+}
+
 /** An admission number that the server gives to nobody else. */
 @Entity(tableName = "reserved_numbers", primaryKeys = ["userId", "number"])
 data class ReservedNumber(val userId: String, val number: String, val sessionId: String, val position: Long)
@@ -152,8 +174,11 @@ internal class Converters {
     @TypeConverter fun text(source: AttendanceSource) = source.value
 }
 
+/** New classes, subjects and so on that the server has not got yet. */
+private const val NOT_THERE = "SELECT itemId FROM setup_steps WHERE userId = :user AND method = 'POST' AND state != 'sent'"
+
 /** What is about a student the server has not got yet waits for the student. */
-private const val ARRIVED = "studentId NOT IN (SELECT studentId FROM student_steps WHERE userId = :user AND kind = 'add' AND state != 'sent')"
+private const val ARRIVED = "studentId NOT IN (SELECT studentId FROM student_steps WHERE userId = :user AND kind = 'add' AND state != 'sent') AND sectionId NOT IN ($NOT_THERE)"
 
 @Dao
 abstract class AttendanceDao {
@@ -293,7 +318,7 @@ abstract class ChangeDao {
     @Query("SELECT * FROM mark_changes WHERE userId = :user ORDER BY termNo, room, subject, rollNo, studentName") abstract fun watchMarks(user: String): Flow<List<MarkChange>>
     @Query("SELECT * FROM mark_changes WHERE userId = :user AND enrollmentId = :enrollment AND classSubjectId = :subject AND termNo = :term") abstract suspend fun mark(user: String, enrollment: String, subject: String, term: Int): MarkChange?
     @Query("SELECT * FROM mark_changes WHERE userId = :user AND state = :state ORDER BY at") abstract suspend fun marks(user: String, state: String): List<MarkChange>
-    @Query("SELECT * FROM mark_changes WHERE userId = :user AND state = 'waiting' AND $ARRIVED ORDER BY at") abstract suspend fun marksToSend(user: String): List<MarkChange>
+    @Query("SELECT * FROM mark_changes WHERE userId = :user AND state = 'waiting' AND $ARRIVED AND classSubjectId NOT IN ($NOT_THERE) ORDER BY at") abstract suspend fun marksToSend(user: String): List<MarkChange>
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putMark(row: MarkChange)
     @Query("UPDATE mark_changes SET tried = :tried WHERE changeId = :id") abstract suspend fun markTried(id: String, tried: String)
     @Query("UPDATE mark_changes SET state = 'sent', tried = '' WHERE changeId = :id") abstract suspend fun markSent(id: String): Int
@@ -304,6 +329,7 @@ abstract class ChangeDao {
     @Query("SELECT * FROM diary_changes WHERE userId = :user ORDER BY date, room, subject") abstract fun watchDiary(user: String): Flow<List<DiaryChange>>
     @Query("SELECT * FROM diary_changes WHERE userId = :user AND sectionId = :section AND date = :date AND subjectId = :subject") abstract suspend fun homework(user: String, section: String, date: String, subject: String): DiaryChange?
     @Query("SELECT * FROM diary_changes WHERE userId = :user AND state = :state ORDER BY at") abstract suspend fun diary(user: String, state: String): List<DiaryChange>
+    @Query("SELECT * FROM diary_changes WHERE userId = :user AND state = 'waiting' AND sectionId NOT IN ($NOT_THERE) AND subjectId NOT IN ($NOT_THERE) ORDER BY at") abstract suspend fun diaryToSend(user: String): List<DiaryChange>
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun putDiary(row: DiaryChange)
     @Query("UPDATE diary_changes SET tried = :tried WHERE changeId = :id") abstract suspend fun diaryTried(id: String, tried: String): Int
     @Query("UPDATE diary_changes SET state = 'sent', tried = NULL WHERE changeId = :id") abstract suspend fun diarySent(id: String): Int
@@ -322,6 +348,7 @@ abstract class StudentDao {
     @Query("SELECT * FROM student_steps WHERE userId = :user AND studentId = :student ORDER BY seq") abstract suspend fun steps(user: String, student: String): List<StudentStep>
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun put(step: StudentStep)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun put(steps: List<StudentStep>)
+    @Query(NOT_THERE) abstract suspend fun notThere(user: String): List<String>
     @Query("UPDATE student_steps SET tried = 1 WHERE changeId = :id") abstract suspend fun tried(id: String): Int
     @Query("UPDATE student_steps SET state = 'sent', answer = :answer WHERE changeId = :id") abstract suspend fun sent(id: String, answer: String?)
     @Query("UPDATE student_steps SET state = :state, problem = :problem, theirs = :theirs, tried = 0 WHERE changeId = :id") abstract suspend fun problem(id: String, state: String, problem: String, theirs: String?)
@@ -347,11 +374,33 @@ abstract class StudentDao {
     }
 }
 
-@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class, Correction::class, AnswerRow::class, MarkChange::class, DiaryChange::class, StudentStep::class, ReservedNumber::class, ReservedStudent::class], version = 4, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4)])
+@Dao
+abstract class SetupDao {
+    @Query("SELECT * FROM setup_steps WHERE userId = :user ORDER BY seq") abstract fun watch(user: String): Flow<List<SetupStep>>
+    @Query("SELECT * FROM setup_steps WHERE userId = :user ORDER BY seq") abstract suspend fun steps(user: String): List<SetupStep>
+    /** For network threads. */
+    @Query("SELECT * FROM setup_steps WHERE userId = :user ORDER BY seq") abstract fun now(user: String): List<SetupStep>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun put(steps: List<SetupStep>)
+    @Query("UPDATE setup_steps SET state = 'sent', sentAt = :at, body = :body WHERE changeId = :id") abstract suspend fun sent(id: String, at: Long, body: String?)
+    @Query("UPDATE setup_steps SET state = :state, problem = :problem, theirs = :theirs WHERE changeId = :id") abstract suspend fun problem(id: String, state: String, problem: String, theirs: String?)
+    @Query("DELETE FROM setup_steps WHERE changeId = :id") abstract suspend fun remove(id: String)
+    @Query("DELETE FROM setup_steps WHERE state = 'sent'") abstract suspend fun forgetSent()
+    @Query("DELETE FROM setup_steps WHERE state = 'sent' AND sentAt < :before") abstract suspend fun forgetSent(before: Long)
+
+    /** In the same place of the order. */
+    @Transaction
+    open suspend fun replace(id: String, step: SetupStep) {
+        remove(id)
+        put(listOf(step))
+    }
+}
+
+@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class, Correction::class, AnswerRow::class, MarkChange::class, DiaryChange::class, StudentStep::class, SetupStep::class, ReservedNumber::class, ReservedStudent::class], version = 5, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)])
 @TypeConverters(Converters::class)
 abstract class SchoolDatabase : RoomDatabase() {
     abstract fun attendance(): AttendanceDao
     abstract fun answers(): AnswerDao
     abstract fun changes(): ChangeDao
     abstract fun students(): StudentDao
+    abstract fun setup(): SetupDao
 }

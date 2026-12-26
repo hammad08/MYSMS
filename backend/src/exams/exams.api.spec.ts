@@ -83,6 +83,16 @@ describe('grading', () => {
     expect(ok.status).toBe(200); expect(ok.body.name).toBe('Our scale'); expect(ok.body.bands[0].grade).toBe('Dist');
     await call.post('admin', '/grading/apply-preset', { pass_mark: 33 });
   });
+
+  it('refuses to write over grades that somebody else changed after they were shown', async () => {
+    const shown = (await call.get('admin', '/grading')).body;
+    const base = { pass_mark: shown.pass_mark, bands: shown.bands };
+    expect((await call.post('admin', '/grading/apply-preset', { pass_mark: 40, base })).status).toBe(200);
+    const late = await call.put('admin', '/grading', { pass_mark: 33, bands: shown.bands.map((b: any) => (b.grade === 'A+' ? { ...b, grade: 'Top' } : b)), base });
+    expect(late.status).toBe(409); expect(late.body.error.details.map((d: any) => d.code)).toContain('changed');
+    expect((await call.get('admin', '/grading')).body.pass_mark).toBe(40);
+    await call.post('admin', '/grading/apply-preset', { pass_mark: 33 });
+  });
 });
 
 describe('max marks', () => {
@@ -98,6 +108,16 @@ describe('max marks', () => {
     const again = await call.put('admin', '/exams/max-marks', { items });
     expect(again.status).toBe(200);
     expect((await auditRows('exams.max_marks_update'))).toHaveLength(1); // the repeat changed nothing
+  });
+
+  it('refuses to write over a maximum that somebody else changed after it was shown', async () => {
+    const put = (base: string | null, max_marks: string) => call.put('admin', '/exams/max-marks', { items: [{ class_subject_id: FA.csMaths, term_no: 3, max_marks, base }] });
+    expect((await put('100', '90')).status).toBe(200);
+    const late = await put('100.00', '80');
+    expect(late.status).toBe(409); expect(late.body.error.details.map((d: any) => d.code)).toEqual(['changed']);
+    expect((await put(null, '80')).status).toBe(409); // it was shown as not set
+    expect((await put('100', '90.00')).status).toBe(200); // both want the same
+    expect((await put('90', '100')).status).toBe(200);
   });
 
   it('rejects bad values, duplicates and unknown subjects', async () => {
