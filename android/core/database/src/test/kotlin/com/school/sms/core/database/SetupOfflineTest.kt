@@ -11,9 +11,13 @@ import com.school.sms.core.network.FailureException
 import com.school.sms.core.network.SavedAnswer
 import com.school.sms.core.network.SecretStore
 import com.school.sms.core.network.SessionStore
+import com.school.sms.core.network.api.DiaryEntryPage
 import com.school.sms.core.network.api.Language
+import com.school.sms.core.network.api.MarksSheet
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.Role
+import com.school.sms.core.network.api.StudentSummaryPage
+import com.school.sms.core.network.api.TermStatusList
 import com.school.sms.core.network.api.TokenPair
 import com.school.sms.core.network.api.TokenPairTokenType
 import kotlinx.coroutines.flow.first
@@ -120,6 +124,13 @@ class SetupOfflineTest {
         assertEquals("Maths" to "50", sheet.text("name") to sheet.text("max_marks"))
         assertEquals("50", a.see("exams/max-marks?classId=${made.id}")!!["data"]!!.jsonArray.single().jsonObject.text("max_marks"))
         assertNull(a.see("sections/unknown"))
+        // The answers are what the exams and the diary can read, not only something.
+        val terms = ApiJson.decodeFromString<TermStatusList>(a.see("exams/terms?sectionId=${room.id}")!!.toString())
+        assertEquals(room.id to listOf(1, 2, 3), terms.sectionId to terms.terms.map { it.termNo })
+        assertEquals(0, ApiJson.decodeFromString<MarksSheet>(a.see("exams/marks?sectionId=${room.id}&term=1")!!.toString()).students.size)
+        assertTrue(ApiJson.decodeFromString<DiaryEntryPage>(a.see("diary?page=1&page_size=200&sectionId=${room.id}&from=2026-12-01&to=2026-12-31")!!.toString()).data.isEmpty())
+        assertTrue(ApiJson.decodeFromString<StudentSummaryPage>(a.see("students?page=1&pageSize=200&sectionId=${room.id}")!!.toString()).data.isEmpty())
+        assertNull(a.see("diary?page=1&page_size=200&sectionId=unknown"))
 
         school["exams/max-marks"] = JsonObject(emptyMap())
         assertEquals(UploadOutcome.OFFLINE, a.online(Net.ANSWER_LOST))
@@ -128,6 +139,23 @@ class SetupOfflineTest {
         assertEquals(listOf("Class 5", "Class 6"), a.names(CLASSES)) // the kept list is older than the upload
         a.keep(CLASSES, a.page("classes/5"), at = Long.MAX_VALUE)
         assertEquals(listOf("Class 5"), a.names(CLASSES)) // a younger answer of the school counts
+    }
+
+    @Test fun `a class that was only read in the list of its year opens too`() {
+        val a = phone("a")
+        assertNull(a.see("classes/5"))
+        a.keep("sessions?page=1&pageSize=200", """{"data":[{"id":"now","name":"2026"}],"pagination":{"page":1,"page_size":200,"total":1,"total_pages":1}}""")
+        assertEquals("Class 5", a.see("classes/5")!!.text("name"))
+        assertNull(a.see("classes/6"))
+    }
+
+    @Test fun `two admins choose other days off, and both are shown`() = runBlocking {
+        val (a, b) = phone("a") to phone("b")
+        val shown = school.getValue("settings/attendance")
+        a.store.save(settings(SetupStep.PUT, "settings/attendance", "", shown, obj("""{"weekly_off":[0,6]}""")))
+        b.store.save(settings(SetupStep.PUT, "settings/attendance", "", shown, obj("""{"weekly_off":[5]}""")))
+        a.online(); b.online()
+        assertEquals(listOf(Triple("weekly_off", "[0,6]", "[5]")), b.steps().single().differences)
     }
 
     @Test fun `two admins rename the same class, and a person chooses`() = runBlocking {

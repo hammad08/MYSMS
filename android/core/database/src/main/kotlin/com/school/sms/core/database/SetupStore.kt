@@ -16,6 +16,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonArray
@@ -54,8 +56,14 @@ val SetupStep.differences: List<Triple<String, String?, String?>> get() {
                 ?.let { Triple("$MAX_OF${it.text("subject_name")}:${it.text("term_no")}", MarkText.of(it.text("max_marks"), false), m.text("max_marks")) }?.takeIf { it.second != it.third }
         }
     }
-    return parse(theirs).filterKeys { it in mine }.filter { (f, v) -> v != mine[f] }.map { (f, v) -> Triple(f, (v as? JsonPrimitive)?.content, mine.text(f)) }
+    return parse(theirs).filterKeys { it in mine }.filter { (f, v) -> v != mine[f] }.map { (f, v) -> Triple(f, v.shown(), mine[f]?.shown()) }
 }
+
+/** Lists too, such as the days off: "[0,6]". */
+private fun JsonElement.shown() = if (this is JsonPrimitive) contentOrNull else "$this"
+
+/** Removing this takes along what was added to it on this phone, or loses a new teacher. */
+val SetupStep.isNew get() = method == SetupStep.POST && itemId != path
 
 private const val MAX = "exams/max-marks"
 

@@ -16,8 +16,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import com.school.sms.core.network.SessionState
 import com.school.sms.core.ui.AppLanguage
 import com.school.sms.core.ui.components.ConfirmDialog
@@ -25,6 +28,7 @@ import com.school.sms.core.ui.hasNetwork
 import com.school.sms.core.ui.theme.SchoolTheme
 import com.school.sms.nav.AppNavHost
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -39,6 +43,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)) // every header is blue or green
+        lifecycleScope.launch { repeatOnLifecycle(Lifecycle.State.STARTED) { session.keepUploading() } }
         setContent {
             SchoolTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {

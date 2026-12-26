@@ -84,4 +84,9 @@
     <string name="ui_why_weak_password">Not saved at the school: the password is too easy to guess. Add the teacher again with another one.</string>
     <string name="ui_why_in_use">Not deleted at the school: something still belongs to it, such as students or sections.</string>
     <string name="ui_why_max_below">Not saved at the school: a student already has more marks than this maximum.</string>
+    <string name="ui_yes">Yes</string>
+    <string name="ui_no">No</string>
+    <string name="ui_why_no_class">Not saved at the school: this class is not there. Tap “Correct” and choose a class.</string>
+    <string name="ui_remove_new_asks">It was not saved at the school. Removing it also removes the sections, subjects and other setup you added to it on this phone. Students you added stay here, and you can choose another class for them.</string>
+    <string name="ui_remove_student_asks">This student was not saved at the school. What you entered will be gone from this phone.</string>
 </resources>

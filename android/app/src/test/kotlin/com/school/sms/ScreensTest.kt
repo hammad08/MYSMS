@@ -141,6 +141,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performTextReplacement
@@ -1052,7 +1054,10 @@ class ScreensTest {
         picture("waiting-students-en")
         compose.onNodeWithText("Correct").performClick()
         compose.onNodeWithText("Keep theirs").performClick()
-        assertEquals(listOf<Any?>("s1", "edit"), log)
+        compose.onNodeWithText("Remove").performClick()
+        compose.onNodeWithText("What you entered will be gone", substring = true).assertIsDisplayed()
+        tap("Remove")
+        assertEquals(listOf<Any?>("s1", "edit", "add"), log)
     }
 
     private val setupThatWaits by lazy {
@@ -1062,13 +1067,23 @@ class ScreensTest {
             step("classes", "Class 6"), step("teachers", "Nida Aslam"), step("subjects/i", "Science", SetupStep.DELETE), step("settings/attendance", "", SetupStep.PUT),
             step("classes", "Class 5", problem = "name_taken"), step("teachers", "Bilal Khan", problem = "email_taken"),
             step("settings/attendance", "", SetupStep.PUT, "stale", """{"late_cutoff":"08:30"}""", """{"late_cutoff":"08:45"}""", """{"late_cutoff":"09:00"}""").copy(changeId = "times"),
+            step("settings/attendance", "", SetupStep.PUT, "stale", """{"weekly_off":[0]}""", """{"weekly_off":[5]}""", """{"weekly_off":[0,6]}""").copy(changeId = "days"),
         ), twice = emptyList())
     }
     @Test fun setupThatWaitsEnglish() {
-        val log = tapped { log -> WaitingScreen(setupThatWaits, { _, _ -> }, {}, {}, WaitingActions(insistSetup = { log += it.changeId })) }
+        val log = tapped { log -> WaitingScreen(setupThatWaits, { _, _ -> }, {}, {}, WaitingActions(insistSetup = { log += it.changeId }, dropSetup = { log += "drop ${it.name}" })) }
         picture("waiting-setup-en")
-        compose.onNodeWithText("Use mine").performScrollTo().performClick()
-        assertEquals(listOf<Any?>("times"), log)
+        compose.onAllNodesWithText("Remove").onFirst().performClick()
+        compose.onNodeWithText("Removing it also removes", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList<Any?>(), log)
+        compose.onAllNodesWithText("Remove").onFirst().performClick()
+        tap("Remove")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Weekly holidays", substring = true))
+        compose.onNodeWithText("Weekly holidays: the school has \u2068Sunday, Saturday\u2069, you entered \u2068Friday\u2069.").performScrollTo().assertIsDisplayed()
+        picture("waiting-setup-days-en")
+        compose.onAllNodesWithText("Use mine").onLast().performScrollTo().performClick()
+        assertEquals(listOf<Any?>("drop Class 5", "days"), log)
     }
     @Test fun setupThatWaitsUrdu() { show("ur") { WaitingScreen(setupThatWaits, { _, _ -> }, {}, {}) }; picture("waiting-setup-ur") }
 

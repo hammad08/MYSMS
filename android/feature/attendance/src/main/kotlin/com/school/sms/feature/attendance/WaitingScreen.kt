@@ -37,6 +37,7 @@ import com.school.sms.core.database.canTryAgain
 import com.school.sms.core.database.StudentStep
 import com.school.sms.core.database.WaitingEntry
 import com.school.sms.core.database.differences
+import com.school.sms.core.database.isNew
 import com.school.sms.core.database.mine
 import com.school.sms.core.database.needsPerson
 import com.school.sms.core.database.theirHomework
@@ -144,7 +145,7 @@ fun WaitingScreen(
                 items(state.students.filter { it.needsPerson }, key = { it.changeId }) {
                     StudentProblem("${it.name}, ${it.room}", it.problem, it.differences, { more.dropStudent(it) }, { more.insistStudent(it) }, if (it.kind == StudentStep.ADD) ({ more.correctStudent(it.studentId) }) else null)
                 }
-                items(state.setup.filter { it.needsPerson }, key = { it.changeId }) { SetupProblem(setupText(it), it.problem, it.differences, { more.dropSetup(it) }, { more.insistSetup(it) }) }
+                items(state.setup.filter { it.needsPerson }, key = { it.changeId }) { SetupProblem(setupText(it), it.problem, it.differences, { more.dropSetup(it) }, { more.insistSetup(it) }, it.isNew) }
                 items(state.marks.filter { it.needsPerson }, key = { it.changeId }) {
                     MarkProblem(stringResource(R.string.wait_mark_of, it.studentName, it.subject, it.room, it.termNo), it.value, it.theirs, it.theirName, it.problem, { more.dropMark(it) }, { more.insistMark(it) })
                 }

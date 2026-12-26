@@ -43,6 +43,8 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
   with `retrofit.api()`, because `retrofit.create()` does not know about `fromPhone`.
 - Writing: `SetupStore`, `StudentsStore`, `AttendanceStore`, `MarksStore` and `DiaryStore` keep what was entered and `Uploads` sends it. A change goes with what the
   person saw before (`base`). When the school has something else by then, both are shown and a person chooses. No clock decides.
+- `WorkManager` uploads in the background, but only on a network that Android has found to reach the internet. While the app is open and something
+  waits, `SessionViewModel.keepUploading` tries too: after 30 seconds, then less often, at most every five minutes.
 - What the server refuses stays in the list "Saved on this phone" with the reason until a person removes it.
 - New students (`StudentsStore`): the server hands out admission numbers, ids and signed cards in advance (`POST /students/reserve`), so a
   student has all three at once. They are uploaded first, because marks and attendance may be about them. The father's CNIC stays in the

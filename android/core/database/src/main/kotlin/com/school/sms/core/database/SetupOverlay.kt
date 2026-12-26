@@ -35,9 +35,10 @@ internal class SetupOverlay(private val steps: List<SetupStep>, private val kept
             path in FILTERS -> list(path, asked, body)
             parts.size == 2 && parts[0] in FILTERS -> item(parts[0], parts[1], body)
             parts.size == 3 && parts[0] == "sections" && parts[2] == "students" -> body ?: added("sections", parts[1])?.let { """{"data":[]}""" }
+            path == "diary" || path == "students" -> body ?: added("sections", asked["sectionId"])?.let { EMPTY }
             path == "exams/max-marks" -> maxMarks(asked["classId"], body)
             path == "exams/marks" -> marks(asked["sectionId"], asked["term"]?.toIntOrNull(), body)
-            path == "exams/terms" -> body ?: added("sections", asked["sectionId"])?.let { TERMS }
+            path == "exams/terms" -> body ?: added("sections", asked["sectionId"])?.let { """{"section_id":"${it.itemId}","terms":$TERMS}""" }
             else -> body?.let { settings(path, parse(it)).toString() }
         }
     }
@@ -73,11 +74,15 @@ internal class SetupOverlay(private val steps: List<SetupStep>, private val kept
     private fun onlyCurrent(rows: MutableMap<String, JsonObject>, id: String?) = rows.entries.forEach { if (it.key != id) it.setValue(it.value.with("is_current", JsonPrimitive(false))) }
 
     private fun item(kind: String, id: String, body: String?): String? {
-        val before = body?.let(::parse) ?: kept(whole(kind))?.let { parse(it).list("data") }?.find { it.text("id") == id }
+        val before = body?.let(::parse) ?: listed(kind, whole(kind), id)
+            // Classes are only asked for by year.
+            ?: if (kind == "classes") kept(whole("sessions"))?.let { parse(it).list("data") }?.firstNotNullOfOrNull { listed(kind, "${whole(kind)}&sessionId=${it.text("id")}", id) } else null
         val own = steps.filter { it.kind == kind && it.itemId == id }
         val now = own.fold(before) { r, s -> when (s.method) { SetupStep.POST -> r ?: made(s, first = false); SetupStep.DELETE -> null; else -> r?.changed(s) } }
         return now?.let { renamed(it).toString() }
     }
+
+    private fun listed(kind: String, question: String, id: String) = kept(question)?.let { parse(it).list("data") }?.find { it.text("id") == id }
 
     /** What the server makes of a new one. The fields that the phone does not send are in [SetupStep.extra]. */
     private fun made(s: SetupStep, first: Boolean): JsonObject {
@@ -155,7 +160,7 @@ internal class SetupOverlay(private val steps: List<SetupStep>, private val kept
         const val PASSWORD = "temporary_password"
         private val TRUE = JsonPrimitive(true)
         private const val EMPTY = """{"data":[],"pagination":{"page":1,"page_size":200,"total":0,"total_pages":1}}"""
-        private val TERMS = (1..3).joinToString(",", """{"data":[""", "]}") { """{"term_no":$it,"entered_cells":0,"total_cells":0,"complete":false,"publication":{"status":"draft","version":0,"published_at":null,"published_by":null,"scheme_id":null}}""" }
+        private val TERMS = (1..3).joinToString(",", "[", "]") { """{"term_no":$it,"entered_cells":0,"total_cells":0,"complete":false,"publication":{"status":"draft","version":0,"published_at":null,"published_by":null,"scheme_id":null}}""" }
 
         /** The lists, and what they can be asked for: the name in the question and the field. */
         private val FILTERS = mapOf(
