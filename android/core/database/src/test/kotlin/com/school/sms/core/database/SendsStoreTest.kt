@@ -35,9 +35,11 @@ import com.school.sms.core.network.api.ResultRecipientPreviousSend
 import com.school.sms.core.network.api.ResultRecipientResultStatus
 import com.school.sms.core.network.api.ResultSendPreview
 import com.school.sms.core.network.api.ResultSendPreviewCounts
+import com.school.sms.core.network.api.ResultsApi
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SendAccepted
 import com.school.sms.core.network.api.StudentSummary
+import com.school.sms.core.network.api.TermStatusList
 import com.school.sms.core.network.api.TokenPair
 import com.school.sms.core.network.api.TokenPairTokenType
 import io.mockk.coEvery
@@ -67,11 +69,12 @@ class SendsStoreTest {
         override fun read(): String? = null
         override fun write(value: String?) = Unit
     }).also { it.signIn(TokenPair("a", "r", TokenPairTokenType.BEARER, 1, Me("u", "Sara", null, Role.ADMIN, "s", "S", Language.EN, emptyList(), emptyList()))) }
-    private val exams = mockk<ExamsApi>()
+    private val exams = mockk<ExamsApi> { coEvery { listTermStatus(any()) } returns TermStatusList("5a", emptyList()) }
     private val messages = mockk<MessagingApi>()
+    private val results = mockk<ResultsApi>(relaxed = true)
     private val notices = mockk<NoticesApi>()
     private val diary = mockk<DiaryApi>()
-    private val store = SendsStore(db.sends(), db.changes(), session, { }, exams, messages, notices, diary)
+    private val store = SendsStore(db.sends(), db.changes(), session, { }, exams, messages, notices, diary, results, db.answers())
     @After fun close() = db.close()
 
     private suspend fun problems() = store.steps.first().map { it.problem }
@@ -148,6 +151,22 @@ class SendsStoreTest {
         store.again(step)
         store.upload()
         assertEquals(emptyList<Any>(), problems())
+    }
+
+    @Test fun `after a lock has arrived the phone reads the locked results, or does it later`() = runBlocking {
+        fun kept(question: String) = db.answers().read("u", question) != null
+        for (q in listOf("results/student/ali?term=3", "results/section/5a?term=3", Keeper.KEPT + "5a")) db.answers().write(AnswerRow("u", q, "", null, 1))
+        coEvery { exams.publishResults(any()) } returns PublicationStatus(PublicationStatusStatus.PUBLISHED, 1, null, null, null)
+        store.lock("5a", 3, "5-A")
+        assertEquals(UploadOutcome.DONE, store.upload())
+        for (term in 1..3) coVerify(exactly = 1) { results.getSectionResults("5a", term) }
+        assertEquals(listOf(false, true, true), listOf(kept("results/student/ali?term=3"), kept("results/section/5a?term=3"), kept(Keeper.KEPT + "5a")))
+        // The lock counts, also when there is no answer to this.
+        coEvery { results.getSectionResults(any(), any()) } throws IOException()
+        store.lock("5a", 1, "5-A")
+        assertEquals(UploadOutcome.DONE, store.upload())
+        assertEquals(emptyList<Any>(), store.steps.first())
+        assertEquals(false, kept(Keeper.KEPT + "5a"))
     }
 
     // ------------------------------------------------------------- notices

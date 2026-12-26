@@ -29,6 +29,7 @@ import com.school.sms.core.network.api.PublishRequest
 import com.school.sms.core.network.api.ResultRecipientBlocker
 import com.school.sms.core.network.api.ResultSendPreviewRequest
 import com.school.sms.core.network.api.ResultSendRequest
+import com.school.sms.core.network.api.ResultsApi
 import com.school.sms.core.network.apiCall
 import java.time.Instant
 import java.time.YearMonth
@@ -86,6 +87,7 @@ val SendStep.canTryAgain get() = needsPerson && problem in setOf("incomplete", "
 class SendsStore @Inject constructor(
     private val dao: SendDao, private val changes: ChangeDao, private val session: SessionStore, private val scheduler: UploadScheduler,
     @Fresh private val exams: ExamsApi, @Fresh private val messages: MessagingApi, @Fresh private val notices: NoticesApi, @Fresh private val diary: DiaryApi,
+    @Fresh private val results: ResultsApi, private val answers: AnswerDao,
 ) {
     private val uploading = Mutex()
 
@@ -190,11 +192,22 @@ class SendsStore @Inject constructor(
 
     /** Does it. Null when it is done, else why a person has to look. */
     private suspend fun problemOf(s: SendStep): String? = when (s.kind) {
-        SendStep.LOCK -> ApiJson.decodeFromString<LockBody>(s.body).let { exams.publishResults(PublishRequest(it.section, it.term)); null }
+        SendStep.LOCK -> ApiJson.decodeFromString<LockBody>(s.body).let { exams.publishResults(PublishRequest(it.section, it.term)); readBack(s.userId, it); null }
         SendStep.REPORTS -> reports(ApiJson.decodeFromString(s.body))
         SendStep.NOTICE -> write(s.itemId, ApiJson.decodeFromString(s.body))
         SendStep.NOTICE_SEND -> send(s.itemId.substringBefore(':'), ApiJson.decodeFromString(s.body))
         else -> send(ApiJson.decodeFromString<DiarySendBody>(s.body))
+    }
+
+    /** The results on the phone still say that they are not locked, and so would a page printed from them. */
+    private suspend fun readBack(user: String, b: LockBody) {
+        answers.dropChildResults(user) // those of the class serve for them
+        val r = apiCall {
+            // The third term locks all three.
+            for (term in if (b.term == 3) 1..3 else b.term..b.term) results.getSectionResults(b.section, term)
+            exams.listTermStatus(b.section)
+        }
+        if (r is ApiResult.Failure) answers.drop(user, Keeper.KEPT + b.section) // read ahead again later
     }
 
     private suspend fun reports(b: ReportsBody): String? {
