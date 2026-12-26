@@ -169,6 +169,6 @@ internal class SetupOverlay(private val steps: List<SetupStep>, private val kept
         )
         private val OWNER = mapOf("session_id" to "sessions", "class_id" to "classes", "section_id" to "sections", "subject_id" to "subjects", "user_id" to "teachers")
         private val NAMES = listOf(Triple("class_id", "class_name", "classes"), Triple("subject_id", "subject_name", "subjects"), Triple("user_id", "teacher_name", "teachers"))
-        private fun whole(kind: String) = "$kind?page=1&pageSize=200"
+        private fun whole(kind: String) = "$kind?page=1&page_size=200"
     }
 }

@@ -107,8 +107,8 @@ class SetupOfflineTest {
 
     @Test fun `a class made offline is on the screens at once with its section and subjects, and arrives once`() = runBlocking {
         val a = phone("a")
-        a.keep("sections?page=1&pageSize=200", a.page())
-        a.keep("class-subjects?page=1&pageSize=200", a.page())
+        a.keep("sections?page=1&page_size=200", a.page())
+        a.keep("class-subjects?page=1&page_size=200", a.page())
         val made = add("classes", "Class 6", body("Class 6", "session_id" to "now"))
         val room = add("sections", "Class 6 A", body("A", "class_id" to made.id), buildJsonObject { put("class_name", "Class 6") })
         a.store.save(made, room)
@@ -117,7 +117,7 @@ class SetupOfflineTest {
         a.store.save(settings(SetupStep.PUT, "exams/max-marks", "Class 6", null, obj("""{"items":[{"class_subject_id":"${maths.id}","term_no":1,"max_marks":"50","base":null}]}"""), buildJsonObject { put("class_id", made.id) }))
 
         assertEquals(listOf("Class 5", "Class 6"), a.names(CLASSES))
-        assertEquals(listOf("A"), a.names("sections?page=1&pageSize=200&classId=${made.id}"))
+        assertEquals(listOf("A"), a.names("sections?page=1&page_size=200&classId=${made.id}"))
         assertEquals("Class 6", a.see("sections/${room.id}")!!.text("class_name"))
         assertEquals("[]", a.see("sections/${room.id}/students")!!["data"].toString())
         val sheet = a.see("exams/marks?sectionId=${room.id}&term=1")!!["subjects"]!!.jsonArray.single().jsonObject
@@ -129,7 +129,7 @@ class SetupOfflineTest {
         assertEquals(room.id to listOf(1, 2, 3), terms.sectionId to terms.terms.map { it.termNo })
         assertEquals(0, ApiJson.decodeFromString<MarksSheet>(a.see("exams/marks?sectionId=${room.id}&term=1")!!.toString()).students.size)
         assertTrue(ApiJson.decodeFromString<DiaryEntryPage>(a.see("diary?page=1&page_size=200&sectionId=${room.id}&from=2026-12-01&to=2026-12-31")!!.toString()).data.isEmpty())
-        assertTrue(ApiJson.decodeFromString<StudentSummaryPage>(a.see("students?page=1&pageSize=200&sectionId=${room.id}")!!.toString()).data.isEmpty())
+        assertTrue(ApiJson.decodeFromString<StudentSummaryPage>(a.see("students?page=1&page_size=200&sectionId=${room.id}")!!.toString()).data.isEmpty())
         assertNull(a.see("diary?page=1&page_size=200&sectionId=unknown"))
 
         school["exams/max-marks"] = JsonObject(emptyMap())
@@ -144,7 +144,7 @@ class SetupOfflineTest {
     @Test fun `a class that was only read in the list of its year opens too`() {
         val a = phone("a")
         assertNull(a.see("classes/5"))
-        a.keep("sessions?page=1&pageSize=200", """{"data":[{"id":"now","name":"2026"}],"pagination":{"page":1,"page_size":200,"total":1,"total_pages":1}}""")
+        a.keep("sessions?page=1&page_size=200", """{"data":[{"id":"now","name":"2026"}],"pagination":{"page":1,"page_size":200,"total":1,"total_pages":1}}""")
         assertEquals("Class 5", a.see("classes/5")!!.text("name"))
         assertNull(a.see("classes/6"))
     }
@@ -209,7 +209,7 @@ class SetupOfflineTest {
 
     @Test fun `a password leaves the phone with the teacher`() = runBlocking {
         val a = phone("a")
-        a.keep("teachers?page=1&pageSize=200", a.page())
+        a.keep("teachers?page=1&page_size=200", a.page())
         val sara = add("teachers", "Sara", body("Sara", "email" to "s@x.test", "temporary_password" to "secret-word"))
         a.store.save(sara)
         val shown = a.see("teachers/${sara.id}")!!
@@ -220,5 +220,5 @@ class SetupOfflineTest {
         assertTrue("secret-word" !in a.steps().single().toString())
     }
 
-    private companion object { const val CLASSES = "classes?page=1&pageSize=200&sessionId=now" }
+    private companion object { const val CLASSES = "classes?page=1&page_size=200&sessionId=now" }
 }

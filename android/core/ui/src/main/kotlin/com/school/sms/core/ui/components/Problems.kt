@@ -107,7 +107,7 @@ private fun valueText(field: String, value: String?): String {
     val locale = LocalConfiguration.current.locales[0]
     val text = when {
         value.isNullOrEmpty() || value == "[]" -> "–"
-        field == "weekly_off" -> value.trim('[', ']').split(',').mapNotNull { it.trim().toIntOrNull() }.sorted().joinToString(", ") { DayOfWeek.of(if (it == 0) 7 else it).getDisplayName(TextStyle.FULL, locale) }
+        field == "weekly_off" -> value.trim('[', ']').split(',').mapNotNull { it.trim().toIntOrNull() }.sorted().joinToString(if (locale.language == "ur") "، " else ", ") { DayOfWeek.of(if (it == 0) 7 else it).getDisplayName(TextStyle.FULL, locale) }
         field == "default_language" || field == "preferred_language" -> Locale.forLanguageTag(value).let { it.getDisplayLanguage(it) }
         value == "true" -> stringResource(R.string.ui_yes)
         value == "false" -> stringResource(R.string.ui_no)
