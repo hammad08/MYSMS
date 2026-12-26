@@ -5,6 +5,7 @@ import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.MarkChange
 import com.school.sms.core.database.MarkText
 import com.school.sms.core.database.MarksStore
+import com.school.sms.core.database.with
 import com.school.sms.core.network.api.ClassesApi
 import com.school.sms.core.network.api.CumulativeSubject
 import com.school.sms.core.network.api.GradeBand
@@ -130,7 +131,7 @@ class ResultsCalcTest {
     private val rows = MutableStateFlow(emptyList<MarkChange>())
     private val api = mockk<ResultsApi> { coEvery { getSectionResults("5a", any()) } answers { room(secondArg()) } }
     private fun one(student: String) = StudentResultViewModel(
-        api, mockk<MarksStore> { every { changes } returns rows }, mockk<SessionsApi>(), mockk<ClassesApi>(), mockk<SectionsApi>(), SavedStateHandle(mapOf("studentId" to student, "term" to "1")),
+        api, mockk<MarksStore> { every { changes } returns rows }, mockk<SessionsApi>(), mockk<ClassesApi>(), mockk<SectionsApi>(), mockk<ResultPrinter>(), SavedStateHandle(mapOf("studentId" to student, "term" to "1")),
     ).also { it.refresh() }
 
     @Test fun `one child's result includes what waits for the class`() {

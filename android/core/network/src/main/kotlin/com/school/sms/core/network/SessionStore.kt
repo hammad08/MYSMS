@@ -33,7 +33,8 @@ class SessionStore @Inject constructor(private val secrets: SecretStore) : Token
     private val _state = MutableStateFlow(saved?.let { SessionState.SignedIn(it.me) } ?: SessionState.SignedOut())
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
-    val userId: String? get() = (state.value as? SessionState.SignedIn)?.me?.id
+    val me: Me? get() = (state.value as? SessionState.SignedIn)?.me
+    val userId: String? get() = me?.id
 
     fun signIn(pair: TokenPair) = set(SavedSession(pair.accessToken, pair.refreshToken, pair.user))
 

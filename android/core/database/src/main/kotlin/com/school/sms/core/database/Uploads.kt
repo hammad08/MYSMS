@@ -37,7 +37,7 @@ internal fun <T> SessionStore.forUser(rows: (String) -> Flow<List<T>>): Flow<Lis
 
 /** Everything that was entered on this phone and that the school does not have yet. */
 @Singleton
-class Uploads @Inject constructor(private val setup: SetupStore, private val students: StudentsStore, private val attendance: AttendanceStore, private val marks: MarksStore, private val diary: DiaryStore, private val answers: AnswerDao, private val changes: ChangeDao, private val lists: AttendanceDao) {
+class Uploads @Inject constructor(private val setup: SetupStore, private val sends: SendsStore, private val students: StudentsStore, private val attendance: AttendanceStore, private val marks: MarksStore, private val diary: DiaryStore, private val answers: AnswerDao, private val changes: ChangeDao, private val lists: AttendanceDao) {
     val pending: Flow<Pending> = combine(students.steps, attendance.waiting, attendance.corrections, marks.changes, diary.changes) { steps, entries, corrections, marks, homework ->
         val waiting = entries.filter { it.problem == null }.map { it.recordedAt } + corrections.filter { it.problem == null }.map { it.at } +
             marks.filter { it.state == ChangeState.WAITING }.map { it.at } + homework.filter { it.state == ChangeState.WAITING }.map { it.at } + steps.filter { it.state == ChangeState.WAITING }.map { it.at }
@@ -46,11 +46,14 @@ class Uploads @Inject constructor(private val setup: SetupStore, private val stu
     }.combine(setup.steps) { p, steps ->
         val waiting = steps.filter { it.state == ChangeState.WAITING }
         Pending(p.waiting + waiting.size, p.problems + steps.count { it.needsPerson }, (waiting.map { Instant.parse(it.at) } + listOfNotNull(p.oldest)).minOrNull())
+    }.combine(sends.steps) { p, steps ->
+        val waiting = steps.filter { it.state == ChangeState.WAITING }
+        Pending(p.waiting + waiting.size, p.problems + steps.count { it.needsPerson }, (waiting.map { Instant.parse(it.at) } + listOfNotNull(p.oldest)).minOrNull())
     }.distinctUntilChanged()
 
-    /** Sends all there is. Safe to call at any time and from anywhere. One kind that cannot be sent now does not hold up the others. Classes go first and then students: the rest may be about new ones. */
+    /** Sends all there is. Safe to call at any time and from anywhere. One kind that cannot be sent now does not hold up the others. Classes go first and then students: the rest may be about new ones. What parents get comes last. */
     suspend fun upload(readBack: Boolean = true): UploadOutcome {
-        val outcomes = listOf(setup.upload(), students.upload(readBack), attendance.upload(), marks.upload(readBack), diary.upload())
+        val outcomes = listOf(setup.upload(), students.upload(readBack), attendance.upload(), marks.upload(readBack), diary.upload(), sends.upload())
         return outcomes.find { it == UploadOutcome.SIGNED_OUT } ?: outcomes.find { it == UploadOutcome.OFFLINE } ?: UploadOutcome.DONE
     }
 
@@ -61,6 +64,7 @@ class Uploads @Inject constructor(private val setup: SetupStore, private val stu
         attendance.resume()
         marks.resume()
         diary.resume()
+        sends.resume()
     }
 
     /** Nobody is signed in: names and marks do not stay on the phone, except in what still has to be uploaded. */

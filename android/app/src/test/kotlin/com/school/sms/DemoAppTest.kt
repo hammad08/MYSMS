@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.hasClickAction
@@ -613,6 +614,78 @@ class DemoAppTest {
         see(hasText("$percentage%", substring = true))
         compose.onNodeWithText("Term 3").performClick()
         see(hasText("Still missing", substring = true))
+    }
+
+    @Test fun `results are locked and sent and a notice is written and sent without internet, and each parent gets them once`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        fun back() = compose.onNodeWithContentDescription("Back").performClick()
+        fun batches() = call("/messages/batches?page_size=200", adminToken)
+        val classFourA = hasText("Class\u00A04\u00A0A", substring = true) and hasClickAction()
+        cable = Cable(3001, 3000)
+        signIn("admin", "Manage school")
+        // What the phone reads ahead after signing in is seen here once, so that the test need not wait for it.
+        tab("Students")
+        see(hasText("Ali Raza"))
+        Thread.sleep(6_000)
+        tab("Exams")
+        see(classFourA)
+        compose.onNode(classFourA).performClick()
+        if (compose.onAllNodesWithText("Open", substring = true).fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithText("Open", substring = true).performClick()
+        see(hasText("See class results"))
+        compose.onNodeWithText("See class results").performClick()
+        see(hasText("Lock marks"))
+        back()
+        tab("Messages")
+        see(hasText("Messages to parents"))
+        assertTrue(batches(), "\"total\":0" in batches())
+
+        cable!!.cut()
+        tab("Exams")
+        see(hasText("See class results"))
+        compose.onNodeWithText("See class results").performClick()
+        see(hasText("Lock marks"))
+        compose.onNodeWithText("Lock marks").performClick()
+        compose.onAllNodesWithText("Lock marks").onLast().performClick()
+        see(hasText("These results will be locked when this phone has internet."))
+        see(hasText("Send result cards on WhatsApp") and isEnabled())
+        compose.onNodeWithText("Send result cards on WhatsApp").performClick()
+        see(hasText("Without internet these numbers are from this phone", substring = true))
+        compose.onNode(hasText("Next: ", substring = true) and hasClickAction()).performClick()
+        see(hasText("Check before sending"))
+        val send = hasText("Send 3 result cards") and isEnabled() // a moment later, so that a second tap on "Next" does not send
+        see(send)
+        compose.onNode(send).performClick()
+        see(hasText("Goes out when the phone is online"))
+        back()
+
+        tab("Messages")
+        see(hasText("To the whole school, a class or one parent"))
+        compose.onNodeWithText("To the whole school, a class or one parent").performClick()
+        see(hasText("Title") and hasSetTextAction())
+        compose.onNode(hasText("Title") and hasSetTextAction()).performTextInput("Winter holidays")
+        compose.onNode(hasContentDescription("Notice in English") and hasSetTextAction()).performTextInput("The school is closed from Monday.")
+        compose.onNodeWithText("Next: choose who gets it").performClick()
+        see(hasText("All parents"))
+        compose.onNodeWithText("All parents").performClick()
+        see(hasText("Send to ", substring = true) and isEnabled() and hasClickAction())
+        compose.onNode(hasText("Send to ", substring = true) and hasClickAction()).performClick()
+        compose.onNodeWithText("Yes, send to", substring = true).performClick()
+        see(hasText("Notice to parents: \u2068Winter holidays\u2069"))
+        assertTrue("\"total\":0" in batches())
+
+        cable = Cable(3001, 3000)
+        back()
+        see(hasText("Manage school"))
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED).moveToState(Lifecycle.State.RESUMED) // as when coming back to the app
+        compose.waitUntilDoesNotExist(hasText("only on this phone", substring = true), WAIT)
+        compose.waitUntil(WAIT) { "\"total\":2" in batches() }
+        assertTrue(call("/exams/marks?sectionId=$classFour&term=1", adminToken).contains("\"locked\":true"))
+        assertEquals(1, Regex("Winter holidays").findAll(call("/notices", adminToken)).count())
+        // Nobody is left to send to: neither the results nor the notice go out twice.
+        val year = Regex("\"id\":\"([^\"]+)").find(call("/sessions", adminToken))!!.groupValues[1]
+        val body = """{"session_id":"$year","section_id":"$classFour","term_no":1}""".toRequestBody("application/json".toMediaType())
+        val left = http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!! + "messages/results/preview").header("Authorization", "Bearer $adminToken").post(body).build()).execute().use { it.body!!.string() }
+        assertTrue(left, "\"selectable\":0" in left && "already_sent" in left)
     }
 
     private var cable: Cable? = null

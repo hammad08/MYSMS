@@ -1,8 +1,5 @@
-package com.school.sms.feature.exams
+package com.school.sms.core.database
 
-import com.school.sms.core.database.ChangeState
-import com.school.sms.core.database.MarkChange
-import com.school.sms.core.database.MarkText
 import com.school.sms.core.network.api.CumulativeSubject
 import com.school.sms.core.network.api.GradeBand
 import com.school.sms.core.network.api.Outcome
@@ -18,6 +15,7 @@ import java.math.RoundingMode
  * The same calculation as `backend/src/results/results.calc.ts`, for marks that the school does not have yet. Both are tested with
  * `openapi/results-cases.json`: whoever changes one of them has to change the other.
  */
+private val TERMS = 1..3
 private val WHOLE = BigDecimal(100)
 private fun two(n: BigDecimal) = n.setScale(2, RoundingMode.HALF_UP).toPlainString()
 private fun sum(of: List<String?>) = of.fold(BigDecimal.ZERO) { a, n -> a + n!!.toBigDecimal() }
@@ -53,7 +51,7 @@ private class Entered(max: String?, obtained: String?, val absent: Boolean) {
 }
 
 /** This result with other marks. [mark] is the new mark for a term and a subject as [MarkText], or null where it stays. The rank stays as it was. */
-internal fun StudentResult.with(grading: SectionResultGrading, mark: (term: Int, subject: String) -> String?): StudentResult {
+fun StudentResult.with(grading: SectionResultGrading, mark: (term: Int, subject: String) -> String?): StudentResult {
     val subjects = subjects.map { s ->
         val c = Entered(s.max, s.obtained, s.isAbsent).with(mark(termNo, s.subject))
         if (c.obtained == null) return@map SubjectResult(s.subject, two(c.max), null, false, null, null, null, null)
@@ -91,11 +89,11 @@ internal fun StudentResult.with(grading: SectionResultGrading, mark: (term: Int,
 }
 
 /** Marks of this phone that are not in what was read of the school's results. For Term 3 the terms before it count as well. */
-internal fun List<MarkChange>.about(section: String, term: Int) =
+fun List<MarkChange>.about(section: String, term: Int) =
     filter { it.sectionId == section && (it.termNo == term || term == 3) && (it.state == ChangeState.WAITING || it.state == ChangeState.SENT) }
 
 /** A class with the marks of this phone in it. Equal percentages share a rank and the next one is left out, as at the school. */
-internal fun SectionResult.with(changes: List<MarkChange>): SectionResult {
+fun SectionResult.with(changes: List<MarkChange>): SectionResult {
     val grading = grading ?: return this
     val mine = changes.about(sectionId, termNo)
     // Locked results do not change any more: the school will refuse these marks and say so.

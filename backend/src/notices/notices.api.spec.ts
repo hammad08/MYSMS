@@ -149,6 +149,17 @@ describe('notices', () => {
     expect((await api.patch('admin', `/notices/${n.id}`, { title: 'x' })).status).toBe(409);
   });
 
+  it('a phone may give the id, so that a lost answer does not make a second notice', async () => {
+    const id = randomUUID(), n = await create({ id });
+    expect(n.id).toBe(id);
+    expect(await create({ id, title: 'Later text' })).toEqual(n); // the first one, as it is
+    expect(await sql(`SELECT id FROM notices`)).toEqual([{ id }]);
+    expect((await api.post('teacher', '/notices', { ...WINTER, id })).status).toBe(409); // somebody else's
+    expect((await api.post('admin', '/notices', { ...WINTER, id: 'x' })).status).toBe(422);
+    await sql(`UPDATE notices SET deleted_at = now() WHERE id = $1`, [id]);
+    expect((await api.post('admin', '/notices', { ...WINTER, id })).status).toBe(409); // and it does not come back
+  });
+
   it('teachers draft, and send only with can_send_notices, only their own notice, only to their sections', async () => {
     expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'all' })).status).toBe(403);
     expect((await api.post('teacher', '/notices', { ...WINTER, audience_type: 'section', audience_ref: S.sectionB })).status).toBe(403);

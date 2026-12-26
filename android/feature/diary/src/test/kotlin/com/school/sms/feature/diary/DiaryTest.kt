@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModelStore
 import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.DiaryChange
 import com.school.sms.core.database.DiaryStore
+import com.school.sms.core.database.SendStep
+import com.school.sms.core.database.SendsStore
 import com.school.sms.core.database.Homework
 import com.school.sms.core.database.UploadOutcome
 import com.school.sms.core.database.mine
@@ -130,6 +132,11 @@ class DiaryTest {
     private val kept = mutableListOf<Triple<String, Homework?, Homework?>>()
     private var online = true
     private val store = mockk<DiaryStore>()
+    private val steps = MutableStateFlow(emptyList<SendStep>())
+    private val sends = mockk<SendsStore> {
+        every { steps } returns this@DiaryTest.steps
+        coEvery { diary(any(), any(), any(), any()) } answers { this@DiaryTest.steps.value = listOf(SendStep("u", "c", SendStep.DIARY, "${firstArg<String>()}:${secondArg<String>()}", thirdArg(), "", "2026-12-21T05:00:00Z")) }
+    }
     private val signedIn = SessionStore(object : SecretStore {
         override fun read(): String? = null
         override fun write(value: String?) = Unit
@@ -175,7 +182,7 @@ class DiaryTest {
         coEvery { settings.getAttendanceSettings() } returns AttendanceSettings("08:30", listOf(0))
         coEvery { subjects.listClassSubjects(any(), any(), "5") } returns page(listOf("en", "ma", "ur").mapIndexed { i, s -> ClassSubject(s, "5", s, s, i) }).let { (d, p) -> ClassSubjectPage(d, p) }
         coEvery { students.listStudents(any(), any(), any(), any(), "5a", any(), any()) } returns page(listOf(child(1), child(2), child(3, agreed = false))).let { (d, p) -> StudentSummaryPage(d, p) }
-        return DiaryViewModel(SavedStateHandle(), diary, auth, settings, sessions, classes, sections, subjects, students, store, signedIn).also { models.put("m", it);  it.refresh(); advanceUntilIdle() }
+        return DiaryViewModel(SavedStateHandle(), diary, auth, settings, sessions, classes, sections, subjects, students, store, sends, signedIn).also { models.put("m", it);  it.refresh(); advanceUntilIdle() }
     }
 
     private fun test(work: suspend TestScope.() -> Unit) = runTest { try { work() } finally { models.clear() } }
@@ -264,8 +271,13 @@ class DiaryTest {
         write(model, Draft("ma", "ma", "Exercise 4"))
         model.send()
         advanceUntilIdle()
-        assertEquals(R.string.diary_send_waits, model.state.value.message)
+        assertNull(model.state.value.message)
+        assertTrue(model.state.value.queued)
+        coVerify(exactly = 1) { sends.diary("5a", "$today", any(), match { it.single().homework == "Exercise 4" }) }
         coVerify(exactly = 0) { diary.sendDiary(any(), any()) }
+        steps.value = emptyList()
+        advanceUntilIdle()
+        assertFalse(model.state.value.queued)
         online = true
         model.send()
         advanceUntilIdle()
@@ -289,10 +301,23 @@ class DiaryTest {
         assertEquals(2, model.state.value.sent!!.queued)
     }
 
+    @Test fun `a diary whose answer was lost is tried again by the phone`() = test {
+        stored = entry(1, null, line("ma", "Old"))
+        val model = opened()
+        coEvery { diary.sendDiary(any(), any()) } throws IOException()
+        model.send()
+        advanceUntilIdle()
+        assertTrue(model.state.value.queued)
+        stored = entry(1, 1, line("ma", "Old"))
+        steps.value = emptyList()
+        advanceUntilIdle()
+        assertEquals(1, model.state.value.entry!!.lastSentVersion)
+    }
+
     @Test fun `why it was not sent`() = test {
         stored = entry(1, null, line("ma", "Old"))
         val model = opened()
-        for ((problem, text) in listOf(refusal(403, "forbidden") to com.school.sms.core.ui.R.string.ui_not_allowed, IOException() to R.string.diary_send_unknown, refusal(502, "upstream_error") to R.string.diary_send_failed)) {
+        for ((problem, text) in listOf(refusal(403, "forbidden") to com.school.sms.core.ui.R.string.ui_not_allowed, refusal(400, "conflict") to R.string.diary_send_failed)) {
             coEvery { diary.sendDiary(any(), any()) } throws problem
             model.send()
             advanceUntilIdle()

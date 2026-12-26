@@ -205,4 +205,5 @@
     <string name="wa_on_way">اب تک %2$d میں سے %1$d بھیجے گئے</string>
     <string name="wa_fix_now">ٹھیک کریں</string>
     <string name="wa_nothing_sent">ابھی کچھ نہیں بھیجا گیا۔</string>
+    <string name="wa_on_phone">انٹرنیٹ نہ ہونے کی وجہ سے یہ تعداد اسی فون کی ہے۔ جو آپ ابھی بھیجیں گے وہ فون پر محفوظ رہے گا اور انٹرنیٹ آنے پر چلا جائے گا۔ جن والدین کو پہلے مل چکا ہے انہیں دوبارہ نہیں ملے گا۔</string>
 </resources>

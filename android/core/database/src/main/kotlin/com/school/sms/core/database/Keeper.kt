@@ -13,6 +13,10 @@ import com.school.sms.core.network.api.DiaryApi
 import com.school.sms.core.network.api.ExamsApi
 import com.school.sms.core.network.api.GradingApi
 import com.school.sms.core.network.api.Me
+import com.school.sms.core.network.api.MessageKind
+import com.school.sms.core.network.api.MessagingApi
+import com.school.sms.core.network.api.NoticeStatus
+import com.school.sms.core.network.api.NoticesApi
 import com.school.sms.core.network.api.ResultsApi
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SectionsApi
@@ -47,6 +51,7 @@ class Keeper @Inject constructor(
     private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, private val classSubjects: ClassSubjectsApi, private val students: StudentsApi,
     private val settings: SettingsApi, private val exams: ExamsApi, private val results: ResultsApi, private val reports: AttendanceReportsApi, private val diary: DiaryApi,
     private val store: StudentsStore, private val setup: SetupDao, private val subjects: SubjectsApi, private val grading: GradingApi, private val staff: StaffApi,
+    private val notices: NoticesApi, private val messages: MessagingApi,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -89,6 +94,15 @@ class Keeper @Inject constructor(
                     ask { all({ staff.listTeacherAssignments(it, PAGE) }, { it.data }, { it.pagination }) }
                 }
                 if (done is ApiResult.Success) answers.write(AnswerRow(me.id, KEPT + SCHOOL, "", null, connection.now().toEpochMilli()))
+            }
+            if ((me.role == Role.ADMIN || "notices.send_scoped" in me.permissions) && !isKept(me, NOTICES, often)) {
+                // What the list of notices shows, also to write and send one without internet.
+                val done = apiCall {
+                    ask { all({ notices.listNotices(it, PAGE, NoticeStatus.DRAFT) }, { it.data }, { it.pagination }) }
+                    if (me.role != Role.ADMIN) ask { all({ notices.listNotices(it, PAGE, NoticeStatus.SENT) }, { it.data }, { it.pagination }) }
+                    ask { messages.listMessageBatches(1, BATCHES, MessageKind.NOTICE.takeIf { me.role != Role.ADMIN }) }
+                }
+                if (done is ApiResult.Success) answers.write(AnswerRow(me.id, KEPT + NOTICES, "", null, connection.now().toEpochMilli()))
             }
             for ((c, own) in list) {
                 val due = own.filter { !isKept(me, it.id, often) }
@@ -134,8 +148,11 @@ class Keeper @Inject constructor(
         answers.write(AnswerRow(me.id, ASSIGNED, now, null, Long.MAX_VALUE))
     }
 
-    internal companion object {
-        const val KEPT = "#kept "
+    companion object {
+        /** How many sends the list of notices shows at first. */
+        const val BATCHES = 30
+        private const val NOTICES = "notices"
+        internal const val KEPT = "#kept "
         private const val SCHOOL = "school"
         private const val ASSIGNED = "#assigned"
         private const val FEW = 8

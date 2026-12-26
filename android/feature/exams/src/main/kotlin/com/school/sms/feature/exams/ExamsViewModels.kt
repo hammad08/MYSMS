@@ -7,6 +7,16 @@ import androidx.lifecycle.viewModelScope
 import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.MarkChange
 import com.school.sms.core.database.MarksStore
+import com.school.sms.core.database.SendStep
+import com.school.sms.core.database.SendsStore
+import com.school.sms.core.database.SetupChange.Companion.settings
+import com.school.sms.core.database.SetupStep
+import com.school.sms.core.database.SetupStore
+import com.school.sms.core.database.StudentsStore
+import com.school.sms.core.database.about
+import com.school.sms.core.database.fields
+import com.school.sms.core.database.orOffline
+import com.school.sms.core.database.with
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.all
@@ -21,6 +31,7 @@ import com.school.sms.core.network.api.GradingApi
 import com.school.sms.core.network.api.GradingPreset
 import com.school.sms.core.network.api.GradingScheme
 import com.school.sms.core.network.api.GradingUpdate
+import com.school.sms.core.network.api.Language
 import com.school.sms.core.network.api.MarksSheet
 import com.school.sms.core.network.api.MaxMarksUpdateItem
 import com.school.sms.core.network.api.Outcome
@@ -29,26 +40,21 @@ import com.school.sms.core.network.api.PublishRequest
 import com.school.sms.core.network.api.ResultsApi
 import com.school.sms.core.network.api.Section
 import com.school.sms.core.network.api.SectionResult
+import com.school.sms.core.network.api.SectionResultGrading
 import com.school.sms.core.network.api.SectionsApi
 import com.school.sms.core.network.api.SessionsApi
+import com.school.sms.core.network.api.SettingsApi
 import com.school.sms.core.network.api.StudentResult
 import com.school.sms.core.network.api.TermStatus
 import com.school.sms.core.network.api.UnpublishRequest
 import com.school.sms.core.network.apiCall
-import com.school.sms.core.database.SetupChange.Companion.settings
-import com.school.sms.core.database.SetupStep
-import com.school.sms.core.database.SetupStore
-import com.school.sms.core.database.fields
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import com.school.sms.core.network.currentClasses
 import com.school.sms.core.network.fromPhone
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.page.PageViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -65,9 +71,12 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import okhttp3.ResponseBody
-import java.io.IOException
-import javax.inject.Inject
 import com.school.sms.core.ui.R as UiR
 
 val TERMS = listOf(1, 2, 3)
@@ -225,11 +234,11 @@ private fun MarksStore.waitingIn(where: (MarkChange) -> Boolean) = changes.map {
 private suspend fun bytes(body: suspend () -> ResponseBody): ByteArray = withContext(Dispatchers.IO) { body().use { it.bytes() } }
 
 @HiltViewModel
-class ResultsViewModel @Inject constructor(private val results: ResultsApi, private val exams: ExamsApi, private val marks: MarksStore, handle: SavedStateHandle) : PageViewModel<SectionResult>() {
+class ResultsViewModel @Inject constructor(private val results: ResultsApi, private val exams: ExamsApi, private val marks: MarksStore, private val sends: SendsStore, private val print: ResultPrinter, handle: SavedStateHandle) : PageViewModel<SectionResult>() {
     private val section: String = handle["sectionId"]!!
     private val term: Int = handle.get<String>("term")!!.toInt()
 
-    /** Marks in these results that the school does not have yet. While there are any, nothing can be locked, printed or sent. */
+    /** Marks in these results that the school does not have yet. They go there before the results are locked or sent. */
     val waiting: StateFlow<Int> = marks.waitingIn { it.sectionId == section && (it.termNo == term || term == 3) }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     init {
@@ -239,20 +248,35 @@ class ResultsViewModel @Inject constructor(private val results: ResultsApi, priv
 
     override suspend fun fetch() = results.getSectionResults(section, term).with(marks.changes.first())
 
-    fun lock(then: () -> Unit) = change(then = then, invalid = R.string.results_incomplete) { exams.publishResults(PublishRequest(section, term)) }
+    /** Locking that waits for internet, or for these marks. */
+    val locking: StateFlow<Boolean> = sends.steps.map { all -> all.any { it.kind == SendStep.LOCK && it.itemId == "$section:$term" && it.state == ChangeState.WAITING } }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    init {
+        viewModelScope.launch { locking.drop(1).collect { if (!it) refresh() } }
+    }
+
+    fun lock(then: () -> Unit) = change(then = then, invalid = R.string.results_incomplete) {
+        val room = state.value.data!!.students.first().label
+        suspend fun later() = sends.lock(section, term, room)
+        if (waiting.value > 0) later() else orOffline({ exams.publishResults(PublishRequest(section, term)); Unit }) { later() }
+    }
 
     fun unlock(reason: String, then: () -> Unit) = change(R.string.results_unlock_later, then = then) { exams.unpublishResults(UnpublishRequest(section, term, reason.trim())) }
 
-    fun pdf(then: (ByteArray) -> Unit) {
+    /** The server's page, or one made here by [draw] when there is no internet or it does not have these marks. */
+    fun pdf(draw: (ResultPages) -> ByteArray, then: (ByteArray) -> Unit) {
         var pdf = ByteArray(0)
-        change(then = { then(pdf) }, invalid = R.string.results_incomplete) { pdf = bytes { results.getSectionResultsPdf(section, term) } }
+        change(then = { then(pdf) }, invalid = R.string.results_incomplete) {
+            val own: suspend () -> ByteArray? = { print.sheet(state.value.data!!, waiting.value > 0)?.let { withContext(Dispatchers.Default) { draw(it) } } }
+            pdf = if (waiting.value > 0) own() ?: throw IOException() else orOffline({ bytes { results.getSectionResultsPdf(section, term) } }, own)
+        }
     }
 }
 
 /** All three terms at once, so that changing the term on the screen needs no waiting. */
 @HiltViewModel
 class StudentResultViewModel @Inject constructor(
-    private val results: ResultsApi, private val marks: MarksStore, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, handle: SavedStateHandle,
+    private val results: ResultsApi, private val marks: MarksStore, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, private val print: ResultPrinter, handle: SavedStateHandle,
 ) : PageViewModel<List<StudentResult>>() {
     private val student: String = handle["studentId"]!!
     val term: Int = handle.get<String>("term")!!.toInt()
@@ -287,8 +311,31 @@ class StudentResultViewModel @Inject constructor(
         }
     }
 
-    fun pdf(term: Int, then: (ByteArray) -> Unit) {
+    fun pdf(term: Int, draw: (ResultPages) -> ByteArray, then: (ByteArray) -> Unit) {
         var pdf = ByteArray(0)
-        change(then = { then(pdf) }, invalid = R.string.results_incomplete) { pdf = bytes { results.getStudentResultPdf(student, term) } }
+        change(then = { then(pdf) }, invalid = R.string.results_incomplete) {
+            val own: suspend () -> ByteArray? = { print.card(state.value.data!!.first { it.termNo == term }, waiting.value > 0)?.let { withContext(Dispatchers.Default) { draw(it) } } }
+            pdf = if (waiting.value > 0) own() ?: throw IOException() else orOffline({ bytes { results.getStudentResultPdf(student, term) } }, own)
+        }
+    }
+}
+
+/** Collects what a printed page says besides the marks. Null when it is not on the phone. */
+class ResultPrinter @Inject constructor(private val results: ResultsApi, private val settings: SettingsApi, private val students: StudentsStore) {
+    private suspend fun paper(published: Boolean, waiting: Boolean, grading: SectionResultGrading?): ResultPaper? {
+        val school = settings.getSchoolSettings()
+        return ResultPaper(school.name, school.defaultLanguage == Language.UR, (grading ?: return null).passMark, grading.bands, !published || waiting)
+    }
+
+    private val StudentResult.locked get() = publication.status == PublicationStatusStatus.PUBLISHED
+
+    suspend fun sheet(r: SectionResult, waiting: Boolean): ResultPages? =
+        paper(r.publication.status == PublicationStatusStatus.PUBLISHED, waiting, r.grading)?.takeIf { r.complete }?.let { ResultPages.sheet(it, r.students) }
+
+    suspend fun card(r: StudentResult, waiting: Boolean): ResultPages? {
+        val room = r.student.sectionId
+        val paper = paper(r.locked, waiting, results.getSectionResults(room, r.termNo).grading) ?: return null
+        val father = students.inSection(room).find { it.student.id == r.student.id }?.student?.fatherName ?: return null
+        return if (r.complete) ResultPages.card(paper, r, father) else null
     }
 }

@@ -186,7 +186,7 @@ internal class SavedAnswersInterceptor(private val answers: AnswerStore, private
          */
         private val KEPT = Regex(
             "(home|sessions|classes|classes/[^/]+|grading|grading/presets|teachers|teachers/[^/]+|teacher-assignments|settings/admission-numbering|sections|sections/[^/]+|sections/[^/]+/students|settings/school|subjects|class-subjects|settings/attendance|exams/terms|exams/max-marks|exams/marks|" +
-                "results/section/[^/]+|results/student/[^/]+|attendance/status|attendance/daily|attendance/monthly|attendance/student/[^/.]+|diary|students)",
+                "results/section/[^/]+|results/student/[^/]+|attendance/status|attendance/daily|attendance/monthly|attendance/student/[^/.]+|diary|notices|notices/[0-9a-f-]{36}|messages/batches|students)",
         )
 
         /** What is asked, without the address of the server. Null when the answer is not kept. */

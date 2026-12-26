@@ -197,4 +197,19 @@
     <string name="wait_setup_times">Attendance times</string>
     <string name="wait_setup_school">School name and language</string>
     <string name="wait_setup_numbers">Admission numbers</string>
+    <string name="wait_send_lock">Lock results</string>
+    <string name="wait_send_reports">Results to parents</string>
+    <string name="wait_send_notice">Notice</string>
+    <string name="wait_send_notice_out">Notice to parents</string>
+    <string name="wait_send_diary">Diary to parents</string>
+    <string name="wait_send_waits">Goes out when the phone is online</string>
+    <string name="wait_send_not_sent">Not done</string>
+    <string name="wait_send_again">Try again</string>
+    <string name="wait_send_changed">Something changed at the school since you sent this. Remove it here, look at it again, then send.</string>
+    <string name="wait_send_notice_changed">Someone else changed or sent this notice. Your text was not saved.</string>
+    <string name="wait_send_incomplete">Some marks of this class are missing at the school. Enter them, then try again.</string>
+    <string name="wait_send_not_allowed">You are not allowed to do this any more. Ask the admin.</string>
+    <string name="wait_send_gone">This is no longer at the school.</string>
+    <string name="wait_send_other">The school did not take this. Try again, or remove it.</string>
+    <string name="wait_send_term">, Term\u00A0%1$d</string>
 </resources>

@@ -205,4 +205,5 @@
     <string name="wa_on_way">%1$d of %2$d sent so far</string>
     <string name="wa_fix_now">Fix</string>
     <string name="wa_nothing_sent">Nothing has been sent yet.</string>
+    <string name="wa_on_phone">Without internet these numbers are from this phone. What you send now waits, and goes out when the phone is online. Parents who have it already do not get it twice.</string>
 </resources>

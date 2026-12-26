@@ -34,6 +34,9 @@ internal object DatabaseModule {
     @Provides
     fun setupDao(db: SchoolDatabase): SetupDao = db.setup()
 
+    @Provides
+    fun sendDao(db: SchoolDatabase): SendDao = db.sends()
+
     @Provides @Fresh
     fun setupApi(@Fresh retrofit: Retrofit): SetupApi = retrofit.api()
 

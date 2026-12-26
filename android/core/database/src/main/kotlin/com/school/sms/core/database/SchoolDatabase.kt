@@ -159,6 +159,22 @@ data class SetupStep(
     }
 }
 
+/** Something that goes to parents, or results to lock, once there is internet: see [SendsStore]. One of a [kind] for each [itemId]. */
+@Entity(tableName = "send_steps", indices = [Index("userId", "kind", "itemId", unique = true), Index("changeId", unique = true)])
+data class SendStep(
+    val userId: String, val changeId: String, val kind: String, val itemId: String, val name: String, val body: String, val at: String,
+    val state: String = ChangeState.WAITING, val problem: String? = null,
+    @PrimaryKey(autoGenerate = true) val seq: Long = 0,
+) {
+    companion object {
+        const val LOCK = "lock"
+        const val REPORTS = "reports"
+        const val NOTICE = "notice"
+        const val NOTICE_SEND = "notice_send"
+        const val DIARY = "diary"
+    }
+}
+
 /** An admission number that the server gives to nobody else. */
 @Entity(tableName = "reserved_numbers", primaryKeys = ["userId", "number"])
 data class ReservedNumber(val userId: String, val number: String, val sessionId: String, val position: Long)
@@ -324,6 +340,9 @@ abstract class ChangeDao {
     @Query("UPDATE mark_changes SET state = 'sent', tried = '' WHERE changeId = :id") abstract suspend fun markSent(id: String): Int
     @Query("UPDATE mark_changes SET base = :base, tried = '' WHERE userId = :user AND enrollmentId = :enrollment AND classSubjectId = :subject AND termNo = :term") abstract suspend fun markBase(user: String, enrollment: String, subject: String, term: Int, base: String)
     @Query("UPDATE mark_changes SET state = :state, problem = :problem, theirs = :theirs, theirName = :name WHERE changeId = :id") abstract suspend fun markProblem(id: String, state: String, problem: String?, theirs: String?, name: String?)
+    /** Marks that the school does not have, or did not take. */
+    @Query("SELECT count(*) FROM mark_changes WHERE userId = :user AND sectionId = :section AND termNo BETWEEN :from AND :to AND state <> 'sent'") abstract suspend fun marksOpen(user: String, section: String, from: Int, to: Int): Int
+    @Query("SELECT count(*) FROM diary_changes WHERE userId = :user AND sectionId = :section AND date = :date AND state <> 'sent'") abstract suspend fun diaryOpen(user: String, section: String, date: String): Int
     @Query("DELETE FROM mark_changes WHERE changeId = :id") abstract suspend fun removeMark(id: String)
 
     @Query("SELECT * FROM diary_changes WHERE userId = :user ORDER BY date, room, subject") abstract fun watchDiary(user: String): Flow<List<DiaryChange>>
@@ -395,7 +414,16 @@ abstract class SetupDao {
     }
 }
 
-@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class, Correction::class, AnswerRow::class, MarkChange::class, DiaryChange::class, StudentStep::class, SetupStep::class, ReservedNumber::class, ReservedStudent::class], version = 5, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5)])
+@Dao
+interface SendDao {
+    @Query("SELECT * FROM send_steps WHERE userId = :user ORDER BY seq") fun watch(user: String): Flow<List<SendStep>>
+    @Query("SELECT * FROM send_steps WHERE userId = :user ORDER BY seq") suspend fun steps(user: String): List<SendStep>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun put(step: SendStep)
+    @Query("UPDATE send_steps SET state = :state, problem = :problem WHERE changeId = :id") suspend fun state(id: String, state: String, problem: String?)
+    @Query("DELETE FROM send_steps WHERE changeId = :id") suspend fun remove(id: String)
+}
+
+@Database(entities = [SectionRow::class, RosterRow::class, KnownEntry::class, SavedDay::class, WaitingEntry::class, DayToSave::class, WithoutEntry::class, Correction::class, AnswerRow::class, MarkChange::class, DiaryChange::class, StudentStep::class, SetupStep::class, SendStep::class, ReservedNumber::class, ReservedStudent::class], version = 6, autoMigrations = [AutoMigration(1, 2), AutoMigration(2, 3), AutoMigration(3, 4), AutoMigration(4, 5), AutoMigration(5, 6)])
 @TypeConverters(Converters::class)
 abstract class SchoolDatabase : RoomDatabase() {
     abstract fun attendance(): AttendanceDao
@@ -403,4 +431,5 @@ abstract class SchoolDatabase : RoomDatabase() {
     abstract fun changes(): ChangeDao
     abstract fun students(): StudentDao
     abstract fun setup(): SetupDao
+    abstract fun sends(): SendDao
 }

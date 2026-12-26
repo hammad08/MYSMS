@@ -40,7 +40,6 @@
     <string name="diary_no_parents">اس کلاس کے کسی والدین کو ابھی پیغام نہیں بھیجا جا سکتا۔</string>
     <string name="diary_who_got_it">دیکھیں کس کو ملی</string>
     <string name="diary_changed_before_send">ڈائری ابھی بدلی گئی ہے۔ کچھ نہیں بھیجا گیا۔ اسے پڑھ لیں، پھر دوبارہ بھیجیں۔</string>
-    <string name="diary_send_unknown">جواب نہیں آیا، اس لیے ہو سکتا ہے ڈائری چلی گئی ہو۔ آپ دوبارہ بھیج سکتے ہیں: کسی کو دو بار نہیں ملے گی۔</string>
     <string name="diary_send_failed">ڈائری نہیں بھیجی جا سکی۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
     <plurals name="diary_parents">
         <item quantity="one">%1$d والدین</item>
@@ -59,5 +58,6 @@
         <item quantity="other">%1$d والدین کو پیغام نہیں بھیجا جا سکتا۔</item>
     </plurals>
     <string name="diary_waiting">اس فون میں محفوظ ہے۔ انٹرنیٹ آنے پر اسکول تک پہنچ جائے گا۔</string>
-    <string name="diary_send_waits">نیا ہوم ورک ابھی اسکول تک نہیں پہنچا، اس لیے کچھ نہیں بھیجا گیا۔ انٹرنیٹ آنے پر دوبارہ کوشش کریں۔</string>
+    <string name="diary_send_waits">اسکول نے کچھ ہوم ورک قبول نہیں کیا، اس لیے کچھ نہیں بھیجا گیا۔ پہلے اسے درست کریں۔</string>
+    <string name="diary_send_queued">انٹرنیٹ نہیں ہے، اس لیے یہ ڈائری فون پر محفوظ ہے۔ انٹرنیٹ آنے پر والدین کو چلی جائے گی۔</string>
 </resources>

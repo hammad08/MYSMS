@@ -197,4 +197,19 @@
     <string name="wait_setup_times">حاضری کے اوقات</string>
     <string name="wait_setup_school">اسکول کا نام اور زبان</string>
     <string name="wait_setup_numbers">داخلہ نمبر</string>
+    <string name="wait_send_lock">نتائج بند کریں</string>
+    <string name="wait_send_reports">والدین کو نتائج</string>
+    <string name="wait_send_notice">نوٹس</string>
+    <string name="wait_send_notice_out">والدین کو نوٹس</string>
+    <string name="wait_send_diary">والدین کو ڈائری</string>
+    <string name="wait_send_waits">انٹرنیٹ آنے پر چلا جائے گا</string>
+    <string name="wait_send_not_sent">نہیں ہوا</string>
+    <string name="wait_send_again">دوبارہ کوشش کریں</string>
+    <string name="wait_send_changed">آپ کے بھیجنے کے بعد اسکول میں کچھ بدل گیا۔ اسے یہاں سے ہٹائیں، دوبارہ دیکھیں، پھر بھیجیں۔</string>
+    <string name="wait_send_notice_changed">کسی اور نے یہ نوٹس بدل دیا یا بھیج دیا۔ آپ کا متن محفوظ نہیں ہوا۔</string>
+    <string name="wait_send_incomplete">اسکول میں اس جماعت کے کچھ نمبر موجود نہیں۔ نمبر درج کریں، پھر دوبارہ کوشش کریں۔</string>
+    <string name="wait_send_not_allowed">اب آپ کو اس کی اجازت نہیں۔ ایڈمن سے پوچھیں۔</string>
+    <string name="wait_send_gone">یہ اب اسکول میں موجود نہیں۔</string>
+    <string name="wait_send_other">اسکول نے اسے قبول نہیں کیا۔ دوبارہ کوشش کریں یا ہٹا دیں۔</string>
+    <string name="wait_send_term">، ٹرم %1$d</string>
 </resources>

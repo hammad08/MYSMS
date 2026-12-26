@@ -274,6 +274,7 @@ private fun Send(state: DiaryState, act: DiaryActions) {
         Problem(state.message)
         if (state.waiting > 0) Note(stringResource(R.string.diary_waiting), RegisterColors.Amber)
         state.sent?.let { Result(it) }
+        if (state.queued) return@Column Note(stringResource(R.string.diary_send_queued), RegisterColors.Amber)
         val batch = state.sent?.takeIf { it.queued + it.skipped > 0 }?.batchId
         if (batch != null && act.status != null) SecondaryButton(stringResource(R.string.diary_who_got_it), { act.status.invoke(batch) }, Modifier.fillMaxWidth())
         when {

@@ -40,7 +40,6 @@
     <string name="diary_no_parents">No parent of this class can get messages yet.</string>
     <string name="diary_who_got_it">See who got it</string>
     <string name="diary_changed_before_send">The diary was changed just now. Nothing was sent. Read it, then send again.</string>
-    <string name="diary_send_unknown">No answer came back, so it may have been sent. You can send again: nobody gets it twice.</string>
     <string name="diary_send_failed">The diary could not be sent. Try again in a moment.</string>
     <plurals name="diary_parents">
         <item quantity="one">%1$d parent</item>
@@ -59,5 +58,6 @@
         <item quantity="other">%1$d parents cannot get messages.</item>
     </plurals>
     <string name="diary_waiting">Kept on this phone. The school gets it when you are online.</string>
-    <string name="diary_send_waits">The newest homework has not reached the school yet, so nothing was sent. Try again when you are online.</string>
+    <string name="diary_send_waits">The school did not take some of this homework, so nothing was sent. Settle that first.</string>
+    <string name="diary_send_queued">Without internet this diary waits on the phone. It goes to parents when the phone is online.</string>
 </resources>

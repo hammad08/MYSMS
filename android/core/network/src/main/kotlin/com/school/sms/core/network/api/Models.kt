@@ -1166,6 +1166,8 @@ data class NoticeWrite(
     @SerialName("audience_ref") val audienceRef: Clearable<String>? = null,
     /** Long notices use the PDF template; server may force true above the text limit. */
     @SerialName("as_pdf") val asPdf: Boolean? = null,
+    /** Chosen by a phone that worked without internet. Sending the same id again returns what was saved the first time. */
+    val id: String? = null,
 )
 
 @Serializable

@@ -193,6 +193,7 @@ fun SendNoticeScreen(state: SendNoticeState, school: String, admin: Boolean, act
             shown()
             return@SendPage
         }
+        if (state.onPhone) item { OnPhone() }
         val c = preview.counts
         item {
             Fact(

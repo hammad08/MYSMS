@@ -56,6 +56,12 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
 - An Excel file is checked by the server, or on the phone when there is no answer or when students still wait here (`ImportFile.kt`,
   `ImportRows.kt`, `ImportTemplate.kt`). Both are tested with `openapi/import-cases.json`. The phone does not know the numbers of removed
   students or whole CNICs, so the server can still refuse a student later; that student then waits for an admin.
+- What goes to parents, and locking results (`SendsStore`): one row for each send. It is uploaded last, after the marks, homework or notice that
+  it is about, and only when the school still has what the person saw: the same results, the same text, nobody new among the parents. If not, a
+  person looks again. The server knows what a parent already has, so sending a row twice does no harm. `PhonePreviews` works out who gets what
+  while the server cannot be reached. Unlocking results and trying a failed message again need internet.
+- Report cards and class sheets are drawn on the phone (`ResultPages.kt`) without internet, or while marks wait. They say "Provisional" until the
+  results are locked and the school has every mark. Otherwise the server's PDF is printed. Both should look the same: `backend/src/pdf/layouts`.
 - `Keeper` reads ahead, slowly, what the screens of a teacher's classes need.
 - `ResultsCalc.kt` repeats the server's calculation of results. Both are tested with `openapi/results-cases.json`.
 - After 30 days without an answer of the server the app is locked until there is one. What waits is kept.

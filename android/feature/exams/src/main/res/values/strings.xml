@@ -113,4 +113,5 @@
     <string name="exams_title_teacher">Marks</string>
     <plurals name="marks_waiting"><item quantity="one">%1$d kept on this phone</item><item quantity="other">%1$d kept on this phone</item></plurals>
     <plurals name="results_waiting"><item quantity="one">%1$d mark here is only on this phone. The school gets it when there is internet.</item><item quantity="other">%1$d marks here are only on this phone. The school gets them when there is internet.</item></plurals>
+    <string name="results_lock_waits">These results will be locked when this phone has internet.</string>
 </resources>

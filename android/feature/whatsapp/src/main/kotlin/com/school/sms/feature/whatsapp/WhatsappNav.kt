@@ -25,7 +25,7 @@ private const val AFTERWARDS_MS = 15_000L
 @Composable
 fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (String?) -> Unit, onBack: () -> Unit): Boolean {
     val school = me.schoolName.orEmpty()
-    val status = { batch: String -> onHome(Route.SendReportsStatus.path(batch)) }
+    val status = { batch: String? -> onHome(batch?.let { Route.SendReportsStatus.path(it) } ?: Route.AttendanceWaiting.pattern) }
     fun fix(fix: Fix, student: String, message: String?, retry: (String) -> Unit, anew: () -> Unit) = when (fix) {
         Fix.MARKS -> onOpen(Route.ExamsTermPicker.pattern)
         Fix.ADD_NUMBER, Fix.CHANGE_NUMBER, Fix.CONSENT -> onOpen(Route.StudentContact.path(student))

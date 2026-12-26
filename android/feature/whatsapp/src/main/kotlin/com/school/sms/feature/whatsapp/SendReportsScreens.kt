@@ -50,8 +50,8 @@ import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.page.CancelButton
 import com.school.sms.core.ui.page.Hint
 import com.school.sms.core.ui.theme.RegisterColors
-import kotlinx.coroutines.delay
 import java.math.BigDecimal
+import kotlinx.coroutines.delay
 import com.school.sms.core.ui.R as UiR
 
 class SendReportsActions(
@@ -118,6 +118,7 @@ private fun ChooseReports(state: SendReportsState, admin: Boolean, act: SendRepo
             }
             return@SendPage
         }
+        if (state.onPhone) item { OnPhone() }
         if (preview.recipients.isEmpty()) item { Hint(stringResource(R.string.wa_no_students), Modifier.padding(16.dp)) }
         if (state.classIncomplete) item {
             Text(
@@ -170,6 +171,10 @@ internal fun PickPanel(title: String, onClose: () -> Unit, content: @Composable 
     content()
     CancelButton(onClose)
 }
+
+/** The list was worked out on the phone. */
+@Composable
+internal fun OnPhone() = Text(stringResource(R.string.wa_on_phone), Modifier.fillMaxWidth().background(RegisterColors.LightAmber).padding(16.dp), color = RegisterColors.Amber, style = MaterialTheme.typography.bodyMedium)
 
 /** For a teacher, instead of the buttons that change a student's record. */
 @Composable
@@ -232,6 +237,7 @@ private fun CheckReports(state: SendReportsState, school: String, act: SendRepor
         item {
             Fact(UiR.drawable.ic_students, pluralStringResource(R.plurals.wa_parents_get, chosen.size, chosen.size), inLanguages(byLanguage[Language.UR].orEmpty().size, byLanguage[Language.EN].orEmpty().size) + " " + stringResource(R.string.wa_only_own))
         }
+        if (state.onPhone) item { OnPhone() }
         val left = preview.recipients.size - chosen.size
         if (left > 0) item { Fact(UiR.drawable.ic_warning, pluralStringResource(R.plurals.wa_left_out, left, left), leftOut(state)) }
         if (preview.willLockOnSend) item {

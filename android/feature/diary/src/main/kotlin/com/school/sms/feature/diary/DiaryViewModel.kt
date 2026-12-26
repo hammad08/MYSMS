@@ -7,6 +7,9 @@ import androidx.lifecycle.viewModelScope
 import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.DiaryChange
 import com.school.sms.core.database.DiaryStore
+import com.school.sms.core.database.SendStep
+import com.school.sms.core.database.SendsStore
+import com.school.sms.core.database.isPassing
 import com.school.sms.core.database.Homework
 import com.school.sms.core.database.homework
 import com.school.sms.core.database.month
@@ -87,6 +90,8 @@ data class DiaryState(
     val sent: SendAccepted? = null,
     /** The school year, only when today is outside it. */
     val notRunning: Session? = null,
+    /** This day waits on the phone and goes to parents when there is internet. */
+    val queued: Boolean = false,
 ) {
     fun mayWrite(subjectId: String) = mine == null || subjectId in mine
 
@@ -105,7 +110,7 @@ internal fun DiaryEntry?.line(subjectId: String) = this?.lines?.find { it.subjec
 @HiltViewModel
 class DiaryViewModel @Inject constructor(
     private val saved: SavedStateHandle, private val diary: DiaryApi, private val auth: AuthApi, private val settings: SettingsApi, private val sessions: SessionsApi, private val classes: ClassesApi,
-    private val sections: SectionsApi, private val classSubjects: ClassSubjectsApi, private val students: StudentsApi, private val store: DiaryStore, private val session: SessionStore,
+    private val sections: SectionsApi, private val classSubjects: ClassSubjectsApi, private val students: StudentsApi, private val store: DiaryStore, private val sends: SendsStore, private val session: SessionStore,
 ) : ViewModel() {
     private val _state = MutableStateFlow(DiaryState())
     val state: StateFlow<DiaryState> = _state.asStateFlow()
@@ -116,6 +121,7 @@ class DiaryViewModel @Inject constructor(
     /** The school's diary of this day as the phone last read it, and what was changed here since. */
     private var school: DiaryEntry? = null
     private var changes = emptyList<DiaryChange>()
+    private var queue = emptyList<SendStep>()
 
     init {
         viewModelScope.launch {
@@ -125,6 +131,14 @@ class DiaryViewModel @Inject constructor(
                 if (gone && _state.value.ready) read()
                 changes = all
                 render()
+            }
+        }
+        viewModelScope.launch {
+            sends.steps.collect { all ->
+                val before = _state.value.queued
+                queue = all
+                render()
+                if (before && !_state.value.queued) { read(); render() } // it went out
             }
         }
         viewModelScope.launch { session.state.collect { render() } }
@@ -140,6 +154,7 @@ class DiaryViewModel @Inject constructor(
         val entry = school.with(here, section.id, "${s.date}")
         s.copy(
             entry = entry, waiting = here.count { it.state == ChangeState.WAITING }, problems = here.filter { it.needsPerson },
+            queued = queue.any { it.kind == SendStep.DIARY && it.itemId == "${section.id}:${s.date}" && it.state == ChangeState.WAITING },
             mine = if (who == null) emptySet() else who.subjectsIn(section.id), maySend = who?.maySendDiary == true, sent = s.sent.takeIf { _ -> entry?.version == s.entry?.version },
         )
     }
@@ -262,11 +277,16 @@ class DiaryViewModel @Inject constructor(
         }
     }
 
-    /** Sends the diary that is on the screen, never a newer one that nobody here has read. */
+    /** Sends the diary that is on the screen, never a newer one that nobody here has read. Without internet it waits on the phone. */
     fun send() {
         val seen = _state.value.entry ?: return
         if (_state.value.draft != null) return
         act {
+            suspend fun later() {
+                val s = _state.value
+                val section = s.section!!
+                sends.diary(section.id, "${s.date}", "${sectionLabel(section.className, section.name)}, ${s.date}", seen.lines)
+            }
             // Parents get what the school has, so what waits here goes there first.
             if (_state.value.waiting > 0) {
                 store.upload()
@@ -274,7 +294,8 @@ class DiaryViewModel @Inject constructor(
                 changes = store.changes.first()
                 render()
                 val now = _state.value
-                if (now.waiting + now.problems.size > 0) return@act _state.update { it.copy(message = R.string.diary_send_waits) }
+                if (now.waiting > 0 && now.problems.isEmpty()) return@act later()
+                if (now.problems.isNotEmpty()) return@act _state.update { it.copy(message = R.string.diary_send_waits) }
                 if (now.entry?.lines != seen.lines) return@act _state.update { it.copy(message = R.string.diary_changed_before_send) }
             }
             val shown = school ?: return@act
@@ -286,6 +307,8 @@ class DiaryViewModel @Inject constructor(
                 }
                 is ApiResult.Failure -> {
                     val e = r.error
+                    // Should it have arrived after all, nobody gets it twice.
+                    if (e.isPassing) return@act later()
                     // Changed or deleted by someone else: show what is there now.
                     if (e is ApiFailure.Refused && (e.status == 409 || e.status == 404)) read()
                     render()
@@ -296,7 +319,6 @@ class DiaryViewModel @Inject constructor(
     }
 
     private fun whyNotSent(e: ApiFailure) = when {
-        e == ApiFailure.Offline -> R.string.diary_send_unknown
         e !is ApiFailure.Refused -> textFor(e)
         e.status == 403 -> UiR.string.ui_not_allowed
         e.status == 409 || e.status == 404 -> R.string.diary_changed_before_send
