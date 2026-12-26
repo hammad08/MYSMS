@@ -18,8 +18,13 @@ import com.school.sms.core.network.api.AttendanceDayStatus
 import com.school.sms.core.network.api.AuthApi
 import com.school.sms.core.network.api.HomeApi
 import com.school.sms.core.network.api.HomeSummary
+import com.school.sms.core.network.api.Session
+import com.school.sms.core.network.api.SessionsApi
 import com.school.sms.core.network.api.SettingsApi
+import com.school.sms.core.network.all
+import com.school.sms.core.network.notRunning
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.fromPhone
 import com.school.sms.core.ui.SchoolTime
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -37,8 +42,8 @@ import javax.inject.Inject
 sealed interface TodayState {
     data object Loading : TodayState
     data class Failed(val offline: Boolean) : TodayState
-    /** [onPhone]: without internet, so this is what the phone itself knows. */
-    data class Loaded(val status: AttendanceDayStatus, val onPhone: Boolean = false) : TodayState
+    /** [onPhone]: without internet, so this is what the phone itself knows. [year]: today is not in it, so there is nothing to mark. */
+    data class Loaded(val status: AttendanceDayStatus, val onPhone: Boolean = false, val year: Session? = null) : TodayState
 }
 
 /** Everything that waits on this phone, that a person has to look at, and that was marked twice. [late]: something waits for more than a day. */
@@ -59,7 +64,7 @@ internal fun HomeSummary.with(marks: List<MarkChange>, homework: List<DiaryChang
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val store: AttendanceStore, private val auth: AuthApi, private val home: HomeApi, private val settings: SettingsApi, private val session: SessionStore,
+    private val store: AttendanceStore, private val auth: AuthApi, private val home: HomeApi, private val settings: SettingsApi, private val sessions: SessionsApi, private val session: SessionStore,
     private val uploads: Uploads, private val keeper: Keeper, marks: MarksStore, diary: DiaryStore,
 ) : ViewModel() {
     private val _today = MutableStateFlow<TodayState>(TodayState.Loading)
@@ -82,10 +87,11 @@ class HomeViewModel @Inject constructor(
         job = viewModelScope.launch {
             // What the phone knows comes at once: the server may take a minute to wake up.
             if (_today.value !is TodayState.Loaded) own()?.let { _today.value = it }
+            if (_work.value == null) fromPhone { home.getHome() }?.let { _work.value = it }
             uploads.upload() // first, so that the counts below include it
             val r = store.loadDayStatus()
             _today.value = when (r) {
-                is ApiResult.Success -> TodayState.Loaded(r.value)
+                is ApiResult.Success -> TodayState.Loaded(r.value, year = if (r.value.sections.isEmpty()) (apiCall { sessions.all() } as? ApiResult.Success)?.value?.notRunning(SchoolTime.today()) else null)
                 is ApiResult.Failure -> own().takeIf { r.error == ApiFailure.Offline } ?: TodayState.Failed(offline = r.error == ApiFailure.Offline)
             }
             (apiCall { home.getHome() } as? ApiResult.Success)?.let { _work.value = it.value }
@@ -100,7 +106,7 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun own(): TodayState.Loaded? {
         val today = SchoolTime.today()
-        val off = (apiCall { settings.getAttendanceSettings() } as? ApiResult.Success)?.value?.weeklyOff.orEmpty()
+        val off = fromPhone { settings.getAttendanceSettings() }?.weeklyOff.orEmpty()
         return store.dayStatus("$today", today.dayOfWeek.value % 7 in off)?.let { TodayState.Loaded(it, onPhone = true) }
     }
 }

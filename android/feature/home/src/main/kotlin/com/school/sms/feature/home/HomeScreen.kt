@@ -1,5 +1,7 @@
 package com.school.sms.feature.home
 
+import com.school.sms.core.ui.notRunningText
+import com.school.sms.core.network.api.Session
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -168,16 +170,17 @@ private fun AdminToday(today: TodayState, open: (Route) -> Unit, onRetry: () -> 
         HorizontalDivider(color = RegisterColors.Rule)
     }
     Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(10.dp)) {
-        if (day == null) NotLoaded(today, onRetry) else Line(progress(day))
+        if (day == null) NotLoaded(today, onRetry) else Line(progress(day, (today as? TodayState.Loaded)?.year))
         if (day?.dayOff != true) ScanButton(open)
     }
 }
 
 @Composable
-private fun progress(day: AttendanceDayStatus): String {
+private fun progress(day: AttendanceDayStatus, year: Session?): String {
     val saved = day.sections.count { it.saved }
     return when {
         day.dayOff -> stringResource(R.string.home_day_off)
+        year != null -> notRunningText(year, LocalDate.parse(day.date))
         day.sections.isEmpty() -> stringResource(R.string.home_no_sections)
         saved == 0 -> stringResource(R.string.home_none_marked)
         saved == day.sections.size -> stringResource(R.string.home_all_marked)
@@ -250,7 +253,7 @@ private fun TeacherToday(today: TodayState, onOpen: (String) -> Unit, onRetry: (
     Column(Modifier.padding(16.dp), Arrangement.spacedBy(10.dp)) {
         when {
             day == null -> NotLoaded(today, onRetry)
-            day.dayOff || day.sections.isEmpty() -> Line(progress(day))
+            day.dayOff || day.sections.isEmpty() -> Line(progress(day, (today as? TodayState.Loaded)?.year))
         }
         if (day?.dayOff != true) ScanButton { onOpen(it.pattern) }
     }

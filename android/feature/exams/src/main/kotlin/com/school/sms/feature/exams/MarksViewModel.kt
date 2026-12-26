@@ -17,6 +17,7 @@ import com.school.sms.core.network.api.ExamsApi
 import com.school.sms.core.network.api.MarksSheet
 import com.school.sms.core.network.api.SectionsApi
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.fromPhone
 import com.school.sms.core.ui.components.sectionLabel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
@@ -114,9 +115,16 @@ class MarksViewModel @Inject constructor(private val exams: ExamsApi, private va
         if (loading?.isActive != true) loading = viewModelScope.launch { load(); render() }
     }
 
+    private suspend fun read() = (_state.value.room ?: sections.getSection(section).let { sectionLabel(it.className, it.name) }) to exams.getMarks(section, term).with(newcomers.of(section))
+
     private suspend fun load() {
         _state.update { it.copy(failure = null) }
-        when (val r = apiCall { (_state.value.room ?: sections.getSection(section).let { sectionLabel(it.className, it.name) }) to exams.getMarks(section, term).with(newcomers.of(section)) }) {
+        if (sheet == null) fromPhone { read() }?.let { (room, saved) ->
+            _state.update { it.copy(room = room) }
+            sheet = saved
+            render()
+        }
+        when (val r = apiCall { read() }) {
             is ApiResult.Success -> {
                 _state.update { it.copy(room = r.value.first) }
                 sheet = r.value.second

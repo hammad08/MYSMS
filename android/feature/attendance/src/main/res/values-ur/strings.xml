@@ -31,7 +31,7 @@
     <string name="att_change_refused">یہ اندراج بدلا نہیں جا سکا۔ شاید ایڈمن نے اسے درست کیا ہے، یا کسی نے ابھی بدلا ہے۔</string>
     <string name="att_day_off">یہ ہفتہ وار چھٹی ہے، اس لیے حاضری نہیں لگتی۔</string>
     <string name="att_no_list">یہ کلاس ابھی اس فون میں نہیں۔ ایک بار انٹرنیٹ کے ساتھ کھولیں، پھر یہ انٹرنیٹ کے بغیر بھی چلے گی۔</string>
-    <string name="att_no_classes">آپ کے پاس کوئی کلاس نہیں۔ ایڈمن سے پوچھیں کہ آپ کی کلاسیں کون سی ہیں۔</string>
+    <string name="att_no_classes">حاضری کے لیے طلبہ والی کوئی کلاس نہیں۔ ٹیچر کی کلاسیں ایڈمن چنتے ہیں۔</string>
     <string name="att_empty">اس کلاس میں ابھی کوئی طالب علم نہیں۔</string>
     <string name="wait_title">اس فون میں محفوظ</string>
     <string name="wait_subtitle">انٹرنیٹ آنے پر خود اپ لوڈ ہوتا ہے</string>
@@ -174,7 +174,7 @@
     </plurals>
     <string name="tab_earlier">پچھلے دن</string>
     <string name="tab_history_detail">دن، مہینے یا ایک طالب علم کے حساب سے</string>
-    <string name="tab_offline">انٹرنیٹ نہیں ہے۔ حاضری پھر بھی لگ سکتی ہے، بعد میں اپ لوڈ ہو جائے گی۔</string>
+    <string name="tab_offline">سرور سے رابطہ نہیں ہے۔ حاضری پھر بھی لگ سکتی ہے، بعد میں اپ لوڈ ہو جائے گی۔</string>
     <string name="wait_mark">%2$s: %1$s، %3$s، ٹرم %4$d</string>
     <string name="wait_mark_of">%1$s، %2$s، %3$s، ٹرم %4$d</string>
     <string name="wait_student_add">نیا طالب علم، %1$s</string>

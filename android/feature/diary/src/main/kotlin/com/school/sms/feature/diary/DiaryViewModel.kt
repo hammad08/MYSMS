@@ -34,6 +34,7 @@ import com.school.sms.core.network.api.SessionsApi
 import com.school.sms.core.network.api.SettingsApi
 import com.school.sms.core.network.api.StudentsApi
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.fromPhone
 import com.school.sms.core.network.currentClasses
 import com.school.sms.core.ui.SchoolTime
 import com.school.sms.core.ui.components.sectionLabel
@@ -205,6 +206,7 @@ class DiaryViewModel @Inject constructor(
         loading?.cancel()
         _state.update { it.copy(loading = true, failure = null) }
         loading = viewModelScope.launch {
+            if (!_state.value.ready) fromPhone(work)
             val r = apiCall { work() }
             _state.update { it.copy(loading = false, failure = if (r is ApiResult.Failure && !it.ready) textFor(r.error) else null) }
         }

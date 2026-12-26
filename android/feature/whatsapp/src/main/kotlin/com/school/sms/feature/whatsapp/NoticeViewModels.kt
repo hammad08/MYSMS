@@ -125,6 +125,8 @@ data class Draft(val notice: Notice?)
 
 @HiltViewModel
 class WriteNoticeViewModel @Inject constructor(private val saved: SavedStateHandle, private val api: NoticesApi, private val session: SessionStore) : PageViewModel<Draft>() {
+    override val phoneFirst get() = false
+
     private val id get() = saved.get<String>(NOTICE_ID)?.takeIf { it != NEW_NOTICE }
 
     override suspend fun fetch() = Draft(id?.let { api.getNotice(it) })

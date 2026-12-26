@@ -59,6 +59,8 @@ class OverviewViewModel @Inject constructor(private val settings: SettingsApi, p
 
 @HiltViewModel
 class SchoolViewModel @Inject constructor(private val api: SettingsApi) : PageViewModel<School>() {
+    override val phoneFirst get() = false
+
     override suspend fun fetch() = api.getSchoolSettings()
     fun save(name: String, language: Language, then: () -> Unit) = change(then = then) { api.updateSchoolSettings(SchoolSettingsUpdate(name.trim(), language)) }
 }
@@ -146,6 +148,8 @@ class TeacherViewModel @Inject constructor(
     private val saved: SavedStateHandle, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi,
     private val classSubjects: ClassSubjectsApi, private val staff: StaffApi,
 ) : PageViewModel<TeacherData>() {
+    override val phoneFirst get() = false
+
     private val id get() = saved.get<String>(ID).takeIf { it != NEW }
 
     override suspend fun fetch(): TeacherData {
@@ -187,6 +191,8 @@ class TeacherViewModel @Inject constructor(
 
 @HiltViewModel
 class AttendanceTimesViewModel @Inject constructor(private val api: SettingsApi) : PageViewModel<AttendanceSettings>() {
+    override val phoneFirst get() = false
+
     override suspend fun fetch() = api.getAttendanceSettings()
     fun save(cutoff: String, off: List<Int>, then: () -> Unit) = change(then = then) { api.putAttendanceSettings(AttendanceSettings(cutoff, off.sorted())) }
 }
@@ -196,6 +202,8 @@ data class Numbering(val saved: AdmissionNumbering, val preview: AdmissionNumber
 
 @HiltViewModel
 class NumberingViewModel @Inject constructor(private val api: SettingsApi) : PageViewModel<Numbering>() {
+    override val phoneFirst get() = false
+
     override suspend fun fetch() = Numbering(api.getAdmissionNumbering(), (apiCall { api.previewAdmissionNumber() } as? ApiResult.Success)?.value)
     fun save(numbering: AdmissionNumbering, then: () -> Unit) = change(then = then) { api.putAdmissionNumbering(numbering) }
 }

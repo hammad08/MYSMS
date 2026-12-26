@@ -138,18 +138,18 @@ for (const [tag, fns] of [...apis].sort(([a], [b]) => (a < b ? -1 : 1))) {
 const provided = [...apis.keys()].sort();
 files.set('ApiModule.kt', `${header}package ${PKG}
 
+import com.school.sms.core.network.api
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import retrofit2.Retrofit
-import retrofit2.create
 import javax.inject.Singleton
 
 @Module
 @InstallIn(SingletonComponent::class)
 internal object ApiModule {
-${provided.map((t) => `    @Provides @Singleton fun ${camel(t)}Api(retrofit: Retrofit): ${t}Api = retrofit.create()`).join('\n')}
+${provided.map((t) => `    @Provides @Singleton fun ${camel(t)}Api(retrofit: Retrofit): ${t}Api = retrofit.api()`).join('\n')}
 }
 `);
 

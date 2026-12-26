@@ -37,6 +37,7 @@ import com.school.sms.core.network.api.TermStatus
 import com.school.sms.core.network.api.UnpublishRequest
 import com.school.sms.core.network.apiCall
 import com.school.sms.core.network.currentClasses
+import com.school.sms.core.network.fromPhone
 import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.page.PageViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -120,6 +121,7 @@ class ExamsViewModel @Inject constructor(private val exams: ExamsApi, private va
         loading?.cancel()
         _state.update { it.copy(failure = null) }
         loading = viewModelScope.launch {
+            if (_state.value.sheet == null) fromPhone(work)
             val error = (apiCall { work() } as? ApiResult.Failure)?.error ?: return@launch
             _state.update { if (it.sheet != null) it else it.copy(failure = textOf(error)) }
         }
@@ -143,6 +145,8 @@ data class MaxMarks(val className: String, val subjects: List<ClassSubject>, val
 
 @HiltViewModel
 class MaxMarksViewModel @Inject constructor(private val exams: ExamsApi, private val classes: ClassesApi, private val classSubjects: ClassSubjectsApi, handle: SavedStateHandle) : PageViewModel<MaxMarks>() {
+    override val phoneFirst get() = false
+
     private val classId: String = handle["classId"]!!
     private val _refused = MutableStateFlow<Cell?>(null)
 
@@ -174,6 +178,8 @@ data class Grading(val scheme: GradingScheme, val presets: List<GradingPreset>)
 
 @HiltViewModel
 class GradingViewModel @Inject constructor(private val api: GradingApi) : PageViewModel<Grading>() {
+    override val phoneFirst get() = false
+
     override suspend fun fetch() = Grading(api.getGrading(), api.listGradingPresets().data)
 
     fun passMark(percent: Int, then: () -> Unit) = change(R.string.grade_locked, then = then) { api.applyGradingPreset(ApplyPresetRequest(percent)) }

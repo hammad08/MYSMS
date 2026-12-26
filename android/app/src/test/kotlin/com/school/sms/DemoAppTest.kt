@@ -422,6 +422,24 @@ class DemoAppTest {
         assertTrue(number, "\"admission_no\":\"$number\"" in call("/students?q=Mina", adminToken))
     }
 
+    @Test fun `what was seen before is shown at once, however long the server takes`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        signIn("admin", "Manage school")
+        fun classes() {
+            compose.onNodeWithText("Classes").performClick()
+            see(hasText("Class 5"))
+        }
+        classes()
+        compose.onNodeWithContentDescription("Back").performClick()
+        see(hasText("Manage school"))
+        cable!!.stuck = true
+        val since = System.nanoTime()
+        classes()
+        val took = (System.nanoTime() - since) / 1_000_000
+        assertTrue("$took ms", took < 3_000) // the app gives the server 4 seconds before it falls back on the phone
+    }
+
     /** The demo server has weeks of attendance; the numbers on the screen are its own. */
     @Test fun `the reports show what the server counted`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
@@ -593,6 +611,9 @@ class Cable(from: Int, private val to: Int) {
     private val server = ServerSocket(from)
     private val open = CopyOnWriteArrayList<Socket>()
 
+    /** As with a server that is asleep: the connection is there and no answer comes. */
+    @Volatile var stuck = false
+
     init {
         thread(isDaemon = true) {
             while (!server.isClosed) {
@@ -606,7 +627,15 @@ class Cable(from: Int, private val to: Int) {
     }
 
     private fun pass(a: Socket, b: Socket) = thread(isDaemon = true) {
-        try { a.getInputStream().copyTo(b.getOutputStream()) } catch (_: IOException) { } finally { a.close(); b.close() }
+        try {
+            val bytes = ByteArray(8192)
+            while (true) {
+                val n = a.getInputStream().read(bytes)
+                if (n < 0) break
+                while (stuck && !server.isClosed) Thread.sleep(20)
+                b.getOutputStream().write(bytes, 0, n)
+            }
+        } catch (_: IOException) { } finally { a.close(); b.close() }
     }
 
     fun cut() {

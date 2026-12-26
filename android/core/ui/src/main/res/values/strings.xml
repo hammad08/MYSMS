@@ -41,7 +41,9 @@
     <string name="ui_why_only_line_sent">Not taken out: parents have this diary, and it needs at least one subject.</string>
     <string name="ui_why_outside_session">Not saved at the school: the date is outside the school year.</string>
     <string name="ui_why_other">Not saved at the school. Enter it again, or ask the admin.</string>
-    <string name="ui_saved_copy">No internet. Showing what this phone saved: %1$s.</string>
+    <string name="ui_saved_copy">The school\'s server can\'t be reached. Showing what this phone saved: %1$s.</string>
+    <string name="ui_year_ahead">The school year %1$s starts on %2$s. Attendance and diary start then.</string>
+    <string name="ui_year_over">The school year %1$s ended on %2$s. The admin can set the next one under School years.</string>
     <string name="ui_correct">Correct</string>
     <string name="ui_student_differs">%1$s: the school has %2$s, you entered %3$s.</string>
     <string name="ui_student_differs_field">%1$s: someone else changed this too.</string>

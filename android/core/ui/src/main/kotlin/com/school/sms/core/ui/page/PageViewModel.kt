@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.fromPhone
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,17 +23,24 @@ data class PageState<T>(
     @StringRes val message: Int? = null,
 )
 
-/** A screen with things from the server: loads [fetch], and after every change loads it again, so that it always shows what the server has. */
-abstract class PageViewModel<T> : ViewModel() {
+/**
+ * A screen with things from the server: loads [fetch], and after every change loads it again, so that it always shows what the server
+ * has. When it opens, what is saved on the phone comes first and the server's answer follows.
+ */
+abstract class PageViewModel<T : Any> : ViewModel() {
     private val _state = MutableStateFlow(PageState<T>())
     val state: StateFlow<PageState<T>> = _state.asStateFlow()
 
     protected abstract suspend fun fetch(): T
 
+    /** False for forms: an answer that follows would replace what the person has begun to type. */
+    protected open val phoneFirst: Boolean get() = true
+
     fun refresh() {
         if (_state.value.busy) return
         viewModelScope.launch {
             _state.update { it.copy(loading = true, failure = null) }
+            if (phoneFirst && _state.value.data == null) fromPhone { fetch() }?.let { saved -> _state.update { it.copy(data = saved) } }
             load()
         }
     }
