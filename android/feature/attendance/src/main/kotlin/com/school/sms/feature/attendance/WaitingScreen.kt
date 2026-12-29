@@ -37,6 +37,7 @@ import com.school.sms.core.database.canTryAgain
 import com.school.sms.core.database.StudentStep
 import com.school.sms.core.database.WaitingEntry
 import com.school.sms.core.database.differences
+import com.school.sms.core.database.isNew
 import com.school.sms.core.database.mine
 import com.school.sms.core.database.needsPerson
 import com.school.sms.core.database.theirHomework
@@ -144,7 +145,7 @@ fun WaitingScreen(
                 items(state.students.filter { it.needsPerson }, key = { it.changeId }) {
                     StudentProblem("${it.name}, ${it.room}", it.problem, it.differences, { more.dropStudent(it) }, { more.insistStudent(it) }, if (it.kind == StudentStep.ADD) ({ more.correctStudent(it.studentId) }) else null)
                 }
-                items(state.setup.filter { it.needsPerson }, key = { it.changeId }) { SetupProblem(setupText(it), it.problem, it.differences, { more.dropSetup(it) }, { more.insistSetup(it) }) }
+                items(state.setup.filter { it.needsPerson }, key = { it.changeId }) { SetupProblem(setupText(it), it.problem, it.differences, { more.dropSetup(it) }, { more.insistSetup(it) }, it.isNew) }
                 items(state.marks.filter { it.needsPerson }, key = { it.changeId }) {
                     MarkProblem(stringResource(R.string.wait_mark_of, it.studentName, it.subject, it.room, it.termNo), it.value, it.theirs, it.theirName, it.problem, { more.dropMark(it) }, { more.insistMark(it) })
                 }
@@ -157,7 +158,7 @@ fun WaitingScreen(
             if (state.waitingCount > 0) {
                 item { Section(pluralStringResource(R.plurals.wait_count, state.waitingCount, state.waitingCount), RegisterColors.Ink, RegisterColors.Ground) }
                 // What goes to parents can still be taken back.
-                items(state.sends.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { s -> Line(null, sendText(s), stringResource(R.string.wait_send_waits)) { more.dropSend(s) } }
+                items(state.sends.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { s -> Line(null, sendText(s), stringResource(if (s.kind == SendStep.NOTICE) R.string.wait_send_notice_waits else R.string.wait_send_waits)) { more.dropSend(s) } }
                 items(state.setup.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, setupText(it), stringResource(when (it.method) { SetupStep.POST -> if (it.itemId == it.path) R.string.wait_setup_changed else R.string.wait_setup_new; SetupStep.DELETE -> R.string.wait_setup_removed; else -> R.string.wait_setup_changed })) }
                 items(state.students.filter { it.state == ChangeState.WAITING }, key = { it.changeId }) { Line(null, it.name, stringResource(stepText(it.kind), it.room)) }
                 items(state.waiting, key = { it.clientUuid }) { EntryRow(it) }

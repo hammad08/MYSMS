@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.school.sms.core.database.ChangeState
 import com.school.sms.core.database.MarkChange
 import com.school.sms.core.database.MarksStore
+import com.school.sms.core.database.Newcomers
 import com.school.sms.core.database.SendStep
 import com.school.sms.core.database.SendsStore
 import com.school.sms.core.database.SetupChange.Companion.settings
@@ -100,7 +101,7 @@ data class ExamsState(
 }
 
 @HiltViewModel
-class ExamsViewModel @Inject constructor(private val exams: ExamsApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi) : ViewModel() {
+class ExamsViewModel @Inject constructor(private val exams: ExamsApi, private val sessions: SessionsApi, private val classes: ClassesApi, private val sections: SectionsApi, private val newcomers: Newcomers) : ViewModel() {
     private val _state = MutableStateFlow(ExamsState())
     val state: StateFlow<ExamsState> = _state.asStateFlow()
     private var loading: Job? = null
@@ -130,7 +131,7 @@ class ExamsViewModel @Inject constructor(private val exams: ExamsApi, private va
         val room = _state.value.room ?: return
         val terms = exams.listTermStatus(room.id).terms
         val term = _state.value.term ?: terms.find { it.publication.status != PublicationStatusStatus.PUBLISHED }?.termNo ?: TERMS.last()
-        val sheet = exams.getMarks(room.id, term)
+        val sheet = exams.getMarks(room.id, term).with(newcomers.of(room.id))
         _state.update { it.copy(term = term, terms = terms, sheet = sheet) }
     }
 

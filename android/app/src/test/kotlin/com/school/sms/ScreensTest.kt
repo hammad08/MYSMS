@@ -141,6 +141,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.performTextReplacement
@@ -1026,7 +1028,7 @@ class ScreensTest {
         val log = tapped { log -> Page(ayesha, true, log) }
         compose.onNodeWithText("Yes, 6 April 2026").assertIsDisplayed()
         picture("student-en")
-        compose.onNodeWithText("QR card").performClick()
+        compose.onNodeWithText("Student card").performClick()
         compose.onNodeWithText("Edit student").performClick()
         compose.onNodeWithText("Hamza Ali").performScrollTo()
         compose.onNodeWithText("Rs 3,000", substring = true).assertIsDisplayed()
@@ -1052,7 +1054,10 @@ class ScreensTest {
         picture("waiting-students-en")
         compose.onNodeWithText("Correct").performClick()
         compose.onNodeWithText("Keep theirs").performClick()
-        assertEquals(listOf<Any?>("s1", "edit"), log)
+        compose.onNodeWithText("Remove").performClick()
+        compose.onNodeWithText("What you entered will be gone", substring = true).assertIsDisplayed()
+        tap("Remove")
+        assertEquals(listOf<Any?>("s1", "edit", "add"), log)
     }
 
     private val setupThatWaits by lazy {
@@ -1062,13 +1067,23 @@ class ScreensTest {
             step("classes", "Class 6"), step("teachers", "Nida Aslam"), step("subjects/i", "Science", SetupStep.DELETE), step("settings/attendance", "", SetupStep.PUT),
             step("classes", "Class 5", problem = "name_taken"), step("teachers", "Bilal Khan", problem = "email_taken"),
             step("settings/attendance", "", SetupStep.PUT, "stale", """{"late_cutoff":"08:30"}""", """{"late_cutoff":"08:45"}""", """{"late_cutoff":"09:00"}""").copy(changeId = "times"),
+            step("settings/attendance", "", SetupStep.PUT, "stale", """{"weekly_off":[0]}""", """{"weekly_off":[5]}""", """{"weekly_off":[0,6]}""").copy(changeId = "days"),
         ), twice = emptyList())
     }
     @Test fun setupThatWaitsEnglish() {
-        val log = tapped { log -> WaitingScreen(setupThatWaits, { _, _ -> }, {}, {}, WaitingActions(insistSetup = { log += it.changeId })) }
+        val log = tapped { log -> WaitingScreen(setupThatWaits, { _, _ -> }, {}, {}, WaitingActions(insistSetup = { log += it.changeId }, dropSetup = { log += "drop ${it.name}" })) }
         picture("waiting-setup-en")
-        compose.onNodeWithText("Use mine").performScrollTo().performClick()
-        assertEquals(listOf<Any?>("times"), log)
+        compose.onAllNodesWithText("Remove").onFirst().performClick()
+        compose.onNodeWithText("Removing it also removes", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(emptyList<Any?>(), log)
+        compose.onAllNodesWithText("Remove").onFirst().performClick()
+        tap("Remove")
+        compose.onNode(hasScrollAction()).performScrollToNode(hasText("Weekly holidays", substring = true))
+        compose.onNodeWithText("Weekly holidays: the school has \u2068Sunday, Saturday\u2069, you entered \u2068Friday\u2069.").performScrollTo().assertIsDisplayed()
+        picture("waiting-setup-days-en")
+        compose.onAllNodesWithText("Use mine").onLast().performScrollTo().performClick()
+        assertEquals(listOf<Any?>("drop Class 5", "days"), log)
     }
     @Test fun setupThatWaitsUrdu() { show("ur") { WaitingScreen(setupThatWaits, { _, _ -> }, {}, {}) }; picture("waiting-setup-ur") }
 
@@ -1081,7 +1096,7 @@ class ScreensTest {
     @Test fun oneStudentForATeacher() {
         show("en") { Page(ayesha.copy(whatsappNumber = null, fatherCnicMasked = null, familyId = null, whatsappOptIn = false, optedOutByStop = true), false) }
         compose.onNodeWithText("No, the parent replied STOP").assertIsDisplayed()
-        for (text in listOf("Edit student", "QR card", "Father's CNIC", "Monthly fee")) compose.onNodeWithText(text).assertDoesNotExist()
+        for (text in listOf("Edit student", "Student card", "Father's CNIC", "Monthly fee")) compose.onNodeWithText(text).assertDoesNotExist()
         picture("student-teacher-en")
     }
 
@@ -1325,13 +1340,14 @@ class ScreensTest {
     private val sendsThatWait by lazy {
         fun step(kind: String, name: String, problem: String? = null) = SendStep("u", kind + name, kind, "$name:1", name, "", "2026-12-24T05:00:00Z", if (problem == null) ChangeState.WAITING else ChangeState.REFUSED, problem)
         WaitingUiState(sends = listOf(
-            step(SendStep.REPORTS, "5-A"), step(SendStep.NOTICE_SEND, "Winter holidays, 5-A"), step(SendStep.DIARY, "5-A, 2026-12-24"),
+            step(SendStep.REPORTS, "5-A"), step(SendStep.NOTICE, "Winter holidays"), step(SendStep.NOTICE_SEND, "Winter holidays, 5-A"), step(SendStep.DIARY, "5-A, 2026-12-24"),
             step(SendStep.REPORTS, "4-A", "changed"), step(SendStep.LOCK, "4-A", "incomplete"),
         ), twice = emptyList())
     }
     @Test fun sendsThatWaitEnglish() {
         val log = tapped { log -> WaitingScreen(sendsThatWait, { _, _ -> }, {}, {}, WaitingActions(dropSend = { log += it.name }, sendAgain = { log += "again" })) }
         picture("waiting-sends-en")
+        compose.onNodeWithText("Only the text. It has not been sent to parents.").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
         assertEquals(listOf<Any?>("again"), log)
     }

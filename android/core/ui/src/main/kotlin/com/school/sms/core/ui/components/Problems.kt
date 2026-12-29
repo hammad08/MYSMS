@@ -11,7 +11,12 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -19,17 +24,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.ui.R
 import com.school.sms.core.ui.theme.RegisterColors
+import java.time.DayOfWeek
+import java.time.format.TextStyle
+import java.util.Locale
 
-/** Something that was entered on this phone and that the school did not take. The person chooses; nothing is thrown away by itself. */
+/** Something that was entered on this phone and that the school did not take. The person chooses; nothing is thrown away by itself. [loses]: what [onNo] takes away, to be asked first. */
 @Composable
-fun ProblemCard(title: String, text: String, no: String, onNo: () -> Unit, yes: String?, onYes: () -> Unit) {
+fun ProblemCard(title: String, text: String, no: String, onNo: () -> Unit, yes: String?, onYes: () -> Unit, loses: String? = null) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    if (asking && loses != null) ConfirmDialog(title, loses, { asking = false; onNo() }, { asking = false }, no, stringResource(R.string.ui_cancel), destructive = true)
     Column(Modifier.fillMaxWidth().background(RegisterColors.LightAmber).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp)) {
         Column {
             Text(title, style = MaterialTheme.typography.titleMedium)
             Text(text, style = MaterialTheme.typography.bodyLarge)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            SecondaryButton(no, onNo, Modifier.weight(1f))
+            SecondaryButton(no, { if (loses != null) asking = true else onNo() }, Modifier.weight(1f))
             if (yes != null) SecondaryButton(yes, onYes, Modifier.weight(1f))
         }
     }
@@ -69,27 +79,42 @@ fun StudentProblem(name: String, problem: String?, differences: List<Triple<Stri
     if (problem == "stale") {
         val lines = differences.map { (field, theirs, mine) ->
             val label = stringResource(fieldName(field))
-            if (field in SHOWN) stringResource(R.string.ui_student_differs, label, "\u2068${theirs ?: "–"}\u2069", "\u2068${mine ?: "–"}\u2069") else stringResource(R.string.ui_student_differs_field, label)
+            if (field in SHOWN) stringResource(R.string.ui_student_differs, label, valueText(field, theirs), valueText(field, mine)) else stringResource(R.string.ui_student_differs_field, label)
         }
         ProblemCard(name, lines.joinToString("\n"), stringResource(R.string.ui_keep_theirs), onDrop, stringResource(R.string.ui_use_mine), onInsist)
-    } else if (onCorrect != null) ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_correct), onCorrect)
+    } else if (onCorrect != null) ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_correct), onCorrect, stringResource(R.string.ui_remove_student_asks))
     else ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { problem == "roll_no_taken" }, onInsist)
 }
 
-/** A change in the setup of the school that was not taken. [differences] as for a student. */
+/** A change in the setup of the school that was not taken. [differences] as for a student. [isNew]: with it goes what was added to it here. */
 @Composable
-fun SetupProblem(name: String, problem: String?, differences: List<Triple<String, String?, String?>>, onDrop: () -> Unit, onInsist: () -> Unit) {
+fun SetupProblem(name: String, problem: String?, differences: List<Triple<String, String?, String?>>, onDrop: () -> Unit, onInsist: () -> Unit, isNew: Boolean = false) {
     if (problem == "stale") {
         val lines = differences.map { (field, theirs, mine) ->
             val number = field.removePrefix("max:").takeIf { it != field }
             val label = if (number != null) stringResource(R.string.ui_field_max, number.substringBeforeLast(':'), number.substringAfterLast(':')) else stringResource(setupField(field))
-            if (theirs != null && (number != null || field in PLAIN)) stringResource(R.string.ui_student_differs, label, "\u2068$theirs\u2069", "\u2068${mine ?: "–"}\u2069") else stringResource(R.string.ui_student_differs_field, label)
+            if (theirs != null && (number != null || field in PLAIN)) stringResource(R.string.ui_student_differs, label, valueText(field, theirs), valueText(field, mine)) else stringResource(R.string.ui_student_differs_field, label)
         }
         ProblemCard(name, lines.joinToString("\n").ifEmpty { stringResource(R.string.ui_why_changed) }, stringResource(R.string.ui_keep_theirs), onDrop, stringResource(R.string.ui_use_mine), onInsist)
-    } else ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { problem == "locked" || problem == "max_below" || problem == "in_use" }, onInsist)
+    } else ProblemCard(name, stringResource(whyNot(problem)), stringResource(R.string.ui_remove), onDrop, stringResource(R.string.ui_try_again).takeIf { problem == "locked" || problem == "max_below" || problem == "in_use" }, onInsist, if (isNew) stringResource(R.string.ui_remove_new_asks) else null)
 }
 
-private val PLAIN = setOf("name", "start_date", "end_date", "late_cutoff", "pass_mark", "prefix", "digits")
+private val PLAIN = setOf("name", "start_date", "end_date", "late_cutoff", "pass_mark", "prefix", "digits", "weekly_off", "default_language", "is_active", "is_current", "can_send_results", "can_send_diary", "can_send_notices", "include_year")
+
+/** A value of the server in words: days, languages, yes and no. */
+@Composable
+private fun valueText(field: String, value: String?): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val text = when {
+        value.isNullOrEmpty() || value == "[]" -> "–"
+        field == "weekly_off" -> value.trim('[', ']').split(',').mapNotNull { it.trim().toIntOrNull() }.sorted().joinToString(if (locale.language == "ur") "، " else ", ") { DayOfWeek.of(if (it == 0) 7 else it).getDisplayName(TextStyle.FULL, locale) }
+        field == "default_language" || field == "preferred_language" -> Locale.forLanguageTag(value).let { it.getDisplayLanguage(it) }
+        value == "true" -> stringResource(R.string.ui_yes)
+        value == "false" -> stringResource(R.string.ui_no)
+        else -> value
+    }
+    return "\u2068$text\u2069"
+}
 
 @StringRes
 private fun setupField(field: String): Int = when (field) {
@@ -108,7 +133,7 @@ private fun setupField(field: String): Int = when (field) {
 }
 
 /** Those whose value means something to a person as it is. */
-private val SHOWN = setOf("name", "father_name", "guardian_name", "address", "admission_no", "roll_no", "whatsapp_number", "monthly_fee", "fee_discount", "date_of_birth")
+private val SHOWN = setOf("name", "father_name", "guardian_name", "address", "admission_no", "roll_no", "whatsapp_number", "monthly_fee", "fee_discount", "date_of_birth", "whatsapp_opt_in", "preferred_language")
 
 @StringRes
 private fun fieldName(field: String): Int = when (field) {
@@ -150,6 +175,7 @@ fun whyNot(problem: String?): Int = when (problem) {
     "email_taken" -> R.string.ui_why_email_taken
     "weak_password" -> R.string.ui_why_weak_password
     "in_use" -> R.string.ui_why_in_use
+    "wrong_section_id" -> R.string.ui_why_no_class
     "max_below" -> R.string.ui_why_max_below
     "outside_session" -> R.string.ui_why_outside_session
     else -> R.string.ui_why_other

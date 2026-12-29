@@ -107,13 +107,14 @@ fun ExamsScreen(state: ExamsState, admin: Boolean, act: ExamsActions, onBack: ()
             sheet.subjects.isEmpty() -> Hint(stringResource(R.string.exams_no_subjects), Modifier.padding(16.dp))
             else -> {
                 val status = state.status
+                val done = sheet.entries.groupingBy { it.classSubjectId }.eachCount()
                 val left = if (status == null) sheet.remaining else status.totalCells - status.enteredCells
                 when {
                     status?.publication?.status == PublicationStatusStatus.PUBLISHED -> Band(stringResource(R.string.exams_locked))
                     left > 0 -> Band(pluralStringResource(R.plurals.exams_left, left, left))
-                    status?.complete == true -> Band(stringResource(R.string.exams_all_in), RegisterColors.LightGreen, RegisterColors.Green)
+                    // The school does not know yet of students who were added on this phone.
+                    status?.complete == true && sheet.subjects.all { (done[it.classSubjectId] ?: 0) >= sheet.students.size } -> Band(stringResource(R.string.exams_all_in), RegisterColors.LightGreen, RegisterColors.Green)
                 }
-                val done = sheet.entries.groupingBy { it.classSubjectId }.eachCount()
                 sheet.subjects.forEach { s ->
                     val n = done[s.classSubjectId] ?: 0
                     PageRow(s.name, s.maxMarks?.let { stringResource(R.string.exams_out_of, plain(it)) } ?: stringResource(R.string.exams_unset), alert = s.maxMarks == null, onClick = { act.marks(s.classSubjectId) }) {

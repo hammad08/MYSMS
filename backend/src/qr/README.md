@@ -1,4 +1,4 @@
-# QR cards
+# Student cards
 
 The text in a student's QR code is `SMS2.<payload>.<signature>`. Both parts are base64url without `=`.
 

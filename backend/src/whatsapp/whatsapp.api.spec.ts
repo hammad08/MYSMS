@@ -485,6 +485,10 @@ describe('message listing and tenant isolation', () => {
     expect(batches.body.data).toHaveLength(1);
     expect(batches.body.data[0]).toMatchObject({ kind: 'notice', status: 'completed', total: 1, counts: { sent: 1 } });
     const bid = batches.body.data[0].id;
+    // The same send again reaches nobody, so the list does not show it.
+    const again = await enq(A, 'notice', [{ ...noticeItem(a.id), idempotencyKey: (await sql(`SELECT idempotency_key FROM messages WHERE batch_id = $1`, [bid])).rows[0].idempotency_key }]);
+    expect(again).toMatchObject({ queued: 0, duplicates: 1 });
+    expect((await call('get', A, 'admin', '/messages/batches')).body).toMatchObject({ data: [{ id: bid }], pagination: { total: 1 } });
     const detail = await call('get', A, 'admin', `/messages/batches/${bid}`);
     expect(detail.body.messages).toHaveLength(1);
     expect(JSON.stringify(detail.body)).not.toContain(a.number);

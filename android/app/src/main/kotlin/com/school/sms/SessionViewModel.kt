@@ -11,11 +11,14 @@ import com.school.sms.core.network.api.AuthApi
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.apiCall
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -27,6 +30,9 @@ import javax.inject.Inject
 internal val LONGEST_OFFLINE: Duration = Duration.ofDays(30)
 
 internal fun isLocked(lastAnswer: Instant?, now: Instant) = lastAnswer != null && Duration.between(lastAnswer, now) > LONGEST_OFFLINE
+
+private const val SOON_MS = 30_000L
+private const val LATE_MS = 300_000L
 
 @HiltViewModel
 class SessionViewModel @Inject constructor(private val session: SessionStore, private val signOutCall: SignOutCall, private val uploads: Uploads, private val connection: Connection, private val auth: AuthApi) : ViewModel() {
@@ -53,6 +59,24 @@ class SessionViewModel @Inject constructor(private val session: SessionStore, pr
 
     /** Whenever the app comes back: days may have passed. */
     fun check() { _locked.value = isLocked(connection.lastAnswer.value, connection.now()) }
+
+    /**
+     * While the app is open, uploads that failed are tried again from here too. Android starts its own job only on a network that it has
+     * found to reach the internet, and waits longer after each failure.
+     */
+    suspend fun keepUploading() {
+        var before = 0
+        var pause = SOON_MS
+        while (true) {
+            val waiting = uploads.pending.first { it.waiting > 0 }.waiting
+            if (waiting != before) pause = SOON_MS
+            before = waiting
+            delay(pause)
+            pause = (pause * 2).coerceAtMost(LATE_MS)
+            // Not cut off when the app is closed meanwhile.
+            if (state.value is SessionState.SignedIn) viewModelScope.async { uploads.upload() }.await()
+        }
+    }
 
     fun unlock() {
         if (_trying.value) return

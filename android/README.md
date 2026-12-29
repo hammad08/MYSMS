@@ -43,6 +43,8 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
   with `retrofit.api()`, because `retrofit.create()` does not know about `fromPhone`.
 - Writing: `SetupStore`, `StudentsStore`, `AttendanceStore`, `MarksStore` and `DiaryStore` keep what was entered and `Uploads` sends it. A change goes with what the
   person saw before (`base`). When the school has something else by then, both are shown and a person chooses. No clock decides.
+- `WorkManager` uploads in the background, but only on a network that Android has found to reach the internet. While the app is open and something
+  waits, `SessionViewModel.keepUploading` tries too: after 30 seconds, then less often, at most every five minutes.
 - What the server refuses stays in the list "Saved on this phone" with the reason until a person removes it.
 - New students (`StudentsStore`): the server hands out admission numbers, ids and signed cards in advance (`POST /students/reserve`), so a
   student has all three at once. They are uploaded first, because marks and attendance may be about them. The father's CNIC stays in the
@@ -52,7 +54,7 @@ A release build refuses to start without `-PschoolApiUrl=https://.../api/v1/`.
   The app chooses the id of a new thing, and the server returns the first one when it is sent twice. When a class is refused, only what
   belongs to it waits. A new teacher's password stays in the encrypted database only until the teacher is uploaded, and only then can the
   teacher sign in. With internet a refusal is shown at once and nothing is kept.
-- QR cards are drawn and printed on the phone (`CardSheet.kt`). When the phone does not have every card of a class, the server makes the PDF.
+- Student cards are drawn and printed on the phone (`CardSheet.kt`). When the phone does not have every card of a class, the server makes the PDF.
 - An Excel file is checked by the server, or on the phone when there is no answer or when students still wait here (`ImportFile.kt`,
   `ImportRows.kt`, `ImportTemplate.kt`). Both are tested with `openapi/import-cases.json`. The phone does not know the numbers of removed
   students or whole CNICs, so the server can still refuse a student later; that student then waits for an admin.

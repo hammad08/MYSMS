@@ -269,8 +269,9 @@ describe('sending results', () => {
     await sql(`UPDATE enrollments SET section_id = $1`, [S.sectionA]);
     expect((await api.get('teacher', '/messages')).body.pagination.total).toBe(N); // children who moved to them since
     await sql(`UPDATE message_batches SET ref = jsonb_set(ref, '{section_id}', to_jsonb($1::text))`, [S.sectionA]);
+    // The second send reached nobody new, so it is not in the list.
+    expect((await api.get('teacher', '/messages/batches')).body.data).toHaveLength(1);
     // With the diary and notices alone, results stay out of sight.
-    expect((await api.get('teacher', '/messages/batches')).body.data).toHaveLength(2);
     await allow(false); await hidden();
     expect((await api.get('teacher', '/messages')).body.data).toEqual([]);
     expect((await api.post('teacher', `/messages/${m.id}/retry`, {})).status).toBe(404);

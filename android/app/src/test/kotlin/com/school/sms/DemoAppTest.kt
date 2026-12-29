@@ -145,7 +145,7 @@ class DemoAppTest {
         see(hasText("Save before you leave?"))
         compose.onNodeWithText("Save and leave").performClick()
         tab("Home")
-        see(hasText("7 entries are only on this phone"))
+        see(hasText("entries are only on this phone", substring = true)) // 7, or 8 with the student of another test
         assertFalse(""""saved":true""" in status())
 
         cable = Cable(3001, 3000)
@@ -229,6 +229,64 @@ class DemoAppTest {
         }
     }
 
+    /** What the phone reads ahead has to be what the screens ask for, word for word: only the real app and the real server can tell. */
+    @Test fun `without internet the exams and the diary open for classes never opened before, also for one made just now`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        signIn("admin", "Manage school")
+        val ahead = System.nanoTime() + TimeUnit.SECONDS.toNanos(40) // one question a second
+        compose.waitUntil(60_000) { compose.onAllNodes(isRoot()).fetchSemanticsNodes(); Thread.sleep(50); System.nanoTime() > ahead }
+        cable!!.cut()
+
+        fun choose(room: String) {
+            see(hasContentDescription("Choose", substring = true) or hasText(room))
+            if (compose.onAllNodesWithText(room).fetchSemanticsNodes().isEmpty()) compose.onNode(hasContentDescription("Choose", substring = true)).performClick()
+            see(hasText(room))
+            compose.onAllNodesWithText(room).onLast().performClick()
+        }
+        tab("Exams")
+        choose("\u2066Class\u00A04\u00A0A\u2069")
+        see(hasText("Total marks for each subject"))
+        compose.onNodeWithText("Total marks for each subject").performScrollTo().performClick()
+        see(hasText("all sections", substring = true) and hasText("Class 4", substring = true))
+        see(hasText("Science"))
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        tab("Home")
+        see(hasText("Manage school"))
+        compose.onNodeWithText("Classes").performScrollTo().performClick()
+        see(hasText("Add a class"))
+        compose.onNodeWithText("Add a class").performClick()
+        compose.onNode(hasText("Class name") and hasSetTextAction()).performTextInput("Class 7")
+        compose.onNodeWithText("Save").performClick()
+        see(hasContentDescription("Add a section to Class 7"))
+        compose.onNodeWithContentDescription("Back").performClick()
+        tab("Exams")
+        choose("\u2066Class\u00A07\u00A0A\u2069")
+        see(hasText("This class has no students yet."))
+        compose.onNodeWithText("Total marks for each subject").performScrollTo().performClick()
+        see(hasText("all sections", substring = true) and hasText("Class 7", substring = true))
+        compose.onNodeWithContentDescription("Back").performClick()
+        tab("Home")
+        see(hasText("Manage school"))
+        compose.onNodeWithText("Diary").performScrollTo().performClick()
+        choose("\u2066Class\u00A07\u00A0A\u2069")
+        compose.onNode(hasText("Open ", substring = true)).performClick()
+        see(hasText("This class has no subjects yet.", substring = true))
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        tab("Students")
+        see(hasText("Add students"))
+        compose.onNodeWithText("Add students").performClick()
+        compose.onNodeWithText("Add one student").performClick()
+        see(hasText("Student name"))
+        addStudent("Zara Malik", "3520277777771", "Class\u00A07\u00A0A")
+        compose.waitUntilDoesNotExist(hasText("Save student"), WAIT)
+        tab("Exams")
+        choose("\u2066Class\u00A07\u00A0A\u2069")
+        see(hasText("This class has no subjects yet.")) // and no longer that it has no students
+    }
+
     @Test fun `the admin sets up a class and a teacher, who can then sign in`() {
         assumeNotNull(System.getenv("DEMO_API_URL"))
         cable = Cable(3001, 3000)
@@ -308,7 +366,7 @@ class DemoAppTest {
         see(hasText("Bilal Ahmed", substring = true))
         compose.onNodeWithText("Bilal Ahmed", substring = true).performClick()
         see(hasText("****", substring = true))
-        for (hidden in listOf("Father's CNIC", "Edit student", "QR card")) compose.onNodeWithText(hidden).assertDoesNotExist()
+        for (hidden in listOf("Father's CNIC", "Edit student", "Student card")) compose.onNodeWithText(hidden).assertDoesNotExist()
     }
 
     @Test fun `a class and a teacher set up without internet arrive later, and the teacher signs in`() {
@@ -412,7 +470,7 @@ class DemoAppTest {
         see(hasText("0300 7654322", substring = true))
         see(hasText("Not yet, so nothing is sent")) // another number has not agreed
 
-        compose.onNodeWithText("QR card").performClick()
+        compose.onNodeWithText("Student card").performClick()
         see(hasText("Print this card"))
         val id = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Hiba", adminToken))!!.groupValues[1]
         fun version() = Regex("\"qr_version\":(\\d+)").find(call("/students/$id/qr", adminToken))!!.groupValues[1]
@@ -434,13 +492,13 @@ class DemoAppTest {
     }
 
     /** Fills in the form for a girl in Class 5 A and saves it. */
-    private fun addStudent(name: String, cnic: String) {
+    private fun addStudent(name: String, cnic: String, room: String = "Class\u00A05\u00A0A") {
         fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
         type("Student name", name)
         compose.onNodeWithText("Girl").performClick()
         type("Date of birth", "12042015")
         compose.onNodeWithText("Choose a class").performScrollTo().performClick()
-        compose.onNodeWithText("Class\u00A05\u00A0A", substring = true).performClick()
+        compose.onNodeWithText(room, substring = true).performClick()
         type("Father's name", "Imran Khan")
         type("Father's CNIC", cnic)
         type("Address", "Multan")
@@ -478,7 +536,7 @@ class DemoAppTest {
         see(hasText("Mina Shah", substring = true))
         compose.onNodeWithText("Mina Shah", substring = true).performClick()
         see(hasText("Not uploaded yet", substring = true))
-        compose.onNodeWithText("QR card").performClick()
+        compose.onNodeWithText("Student card").performClick()
         see(hasText("Print this card"))
         assertTrue("\"total\":0" in call("/students?q=Mina", adminToken))
 

@@ -324,6 +324,7 @@ interface AnswerDao {
     @Query("SELECT body FROM answers WHERE userId = :user AND question = :question") suspend fun body(user: String, question: String): String?
     @Query("SELECT question FROM answers WHERE userId = :user AND question LIKE 'sections/%/students' AND body LIKE '%' || :text || '%'") suspend fun classesWith(user: String, text: String): List<String>
     @Query("DELETE FROM answers WHERE userId = :user AND question = :question") suspend fun drop(user: String, question: String)
+    @Query("DELETE FROM answers WHERE userId = :user AND question LIKE 'results/student/%'") suspend fun dropChildResults(user: String)
     @Query("DELETE FROM answers WHERE userId = :user") suspend fun forget(user: String)
     @Query("DELETE FROM answers") suspend fun forgetAll()
     @Query("DELETE FROM answers WHERE at < :before") suspend fun forgetOlder(before: Long)

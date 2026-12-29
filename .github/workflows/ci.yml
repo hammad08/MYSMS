@@ -1,8 +1,14 @@
 name: ci
+# On main it has to run for every change of the server: Render updates the online server only after these checks pass.
 on:
   push:
     branches: [main]
+    paths: ["backend/**", "openapi/**", "android/core/network/src/main/kotlin/com/school/sms/core/network/api/**", ".github/workflows/ci.yml"]
   pull_request:
+    paths: ["backend/**", "openapi/**", "android/core/network/src/main/kotlin/com/school/sms/core/network/api/**", ".github/workflows/ci.yml"]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 defaults:
   run:
     working-directory: backend

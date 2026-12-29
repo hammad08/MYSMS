@@ -35,9 +35,11 @@ import com.school.sms.core.network.api.ResultRecipientPreviousSend
 import com.school.sms.core.network.api.ResultRecipientResultStatus
 import com.school.sms.core.network.api.ResultSendPreview
 import com.school.sms.core.network.api.ResultSendPreviewCounts
+import com.school.sms.core.network.api.ResultsApi
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SendAccepted
 import com.school.sms.core.network.api.StudentSummary
+import com.school.sms.core.network.api.TermStatusList
 import com.school.sms.core.network.api.TokenPair
 import com.school.sms.core.network.api.TokenPairTokenType
 import io.mockk.coEvery
@@ -67,11 +69,12 @@ class SendsStoreTest {
         override fun read(): String? = null
         override fun write(value: String?) = Unit
     }).also { it.signIn(TokenPair("a", "r", TokenPairTokenType.BEARER, 1, Me("u", "Sara", null, Role.ADMIN, "s", "S", Language.EN, emptyList(), emptyList()))) }
-    private val exams = mockk<ExamsApi>()
+    private val exams = mockk<ExamsApi> { coEvery { listTermStatus(any()) } returns TermStatusList("5a", emptyList()) }
     private val messages = mockk<MessagingApi>()
+    private val results = mockk<ResultsApi>(relaxed = true)
     private val notices = mockk<NoticesApi>()
     private val diary = mockk<DiaryApi>()
-    private val store = SendsStore(db.sends(), db.changes(), session, { }, exams, messages, notices, diary)
+    private val store = SendsStore(db.sends(), db.changes(), session, { }, exams, messages, notices, diary, results, db.answers())
     @After fun close() = db.close()
 
     private suspend fun problems() = store.steps.first().map { it.problem }
@@ -150,6 +153,22 @@ class SendsStoreTest {
         assertEquals(emptyList<Any>(), problems())
     }
 
+    @Test fun `after a lock has arrived the phone reads the locked results, or does it later`() = runBlocking {
+        fun kept(question: String) = db.answers().read("u", question) != null
+        for (q in listOf("results/student/ali?term=3", "results/section/5a?term=3", Keeper.KEPT + "5a")) db.answers().write(AnswerRow("u", q, "", null, 1))
+        coEvery { exams.publishResults(any()) } returns PublicationStatus(PublicationStatusStatus.PUBLISHED, 1, null, null, null)
+        store.lock("5a", 3, "5-A")
+        assertEquals(UploadOutcome.DONE, store.upload())
+        for (term in 1..3) coVerify(exactly = 1) { results.getSectionResults("5a", term) }
+        assertEquals(listOf(false, true, true), listOf(kept("results/student/ali?term=3"), kept("results/section/5a?term=3"), kept(Keeper.KEPT + "5a")))
+        // The lock counts, also when there is no answer to this.
+        coEvery { results.getSectionResults(any(), any()) } throws IOException()
+        store.lock("5a", 1, "5-A")
+        assertEquals(UploadOutcome.DONE, store.upload())
+        assertEquals(emptyList<Any>(), store.steps.first())
+        assertEquals(false, kept(Keeper.KEPT + "5a"))
+    }
+
     // ------------------------------------------------------------- notices
 
     private val school = mutableMapOf<String, Notice>()
@@ -181,6 +200,24 @@ class SendsStoreTest {
         assertEquals(emptyList<Any>(), store.steps.first())
         assertEquals("Closed on Tuesday.", school.getValue("n").body)
         coVerify(exactly = 1) { notices.sendNotice("n", match { it.confirmRecipientCount == 1 && it.audience?.audienceType == AudienceType.ALL }) }
+    }
+
+    @Test fun `a notice whose first request went out is done, also when the school refuses the second one`() = runBlocking {
+        school["n"] = Notice("n", holiday)
+        val will = NoticeRecipientDisposition.WILL_SEND
+        var to = audience("ali" to will)
+        coEvery { notices.getNotice("n") } answers { school.getValue("n") }
+        coEvery { notices.previewNoticeAudience("n", any()) } answers { to }
+        coEvery { notices.sendNotice("n", any()) } answers { to = audience("ali" to NoticeRecipientDisposition.ALREADY_SENT); throw refusal(409) }
+        store.notice("n", holiday, Audience(AudienceType.ALL), "Holiday", setOf("ali"))
+        assertEquals(UploadOutcome.DONE, store.upload())
+        assertEquals(emptyList<Any>(), store.steps.first())
+        // Refused for another reason: nobody has it, so a person has to look.
+        to = audience("ali" to will)
+        coEvery { notices.sendNotice("n", any()) } throws refusal(409)
+        store.notice("n", holiday, Audience(AudienceType.ALL), "Holiday", setOf("ali"))
+        store.upload()
+        assertEquals(listOf("changed"), problems())
     }
 
     @Test fun `a notice goes to nobody whom the person was not told of, and not with another text`() = runBlocking {
