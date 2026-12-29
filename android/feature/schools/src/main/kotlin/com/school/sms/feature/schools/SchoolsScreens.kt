@@ -92,7 +92,7 @@ fun SchoolScreen(state: PageState<SchoolData>, login: NewLogin?, act: SchoolActi
     var adding by remember { mutableStateOf(false) }
     FormPage(school?.name ?: login?.school.orEmpty(), state, onBack, onRetry, subtitle = school?.let { added(it) }) { d ->
         if (login != null) LoginCard(login)
-        Heading(stringResource(R.string.schools_admins))
+        if (school != null) Heading(stringResource(R.string.schools_admins)) // not yet, for a moment after it was added
         d.admins.forEach { a ->
             PageRow(a.name, "\u2066${a.email.orEmpty()}\u2069", end = { SecondaryButton(stringResource(R.string.schools_new_password), { act.clear(); renewing = a }, enabled = !state.busy) })
         }

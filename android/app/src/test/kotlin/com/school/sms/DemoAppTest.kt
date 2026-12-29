@@ -396,6 +396,7 @@ class DemoAppTest {
         val sent = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!.getStringExtra(android.content.Intent.EXTRA_TEXT)!!
         assertTrue(sent, "Hill School" in sent && "principal@demo.test" in sent && first in sent)
         // The admin forgot it: the new one replaces it.
+        see(hasText("New password") and isEnabled()) // the list of admins follows the login
         compose.onNodeWithText("New password").performScrollTo().performClick()
         see(hasText("Make a new password for Sana Mir?"))
         compose.onAllNodesWithText("New password").onLast().performClick()
