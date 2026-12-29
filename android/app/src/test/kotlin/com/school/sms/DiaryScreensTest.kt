@@ -164,7 +164,10 @@ class DiaryScreensTest {
     @Test fun `writing homework, and leaving asks first`() {
         show("en", written)
         compose.onNodeWithText("+ Science").performScrollTo().performClick()
-        compose.onNodeWithText("Save Science").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Save Science").performScrollTo().performClick()
+        compose.onNodeWithText("Write the homework first.").assertExists()
+        picture("diary-write-wrong-en")
+        assertEquals(emptyList<Any?>(), log)
         compose.onNode(hasText("Homework") and hasSetTextAction()).performTextInput("Draw the water cycle.")
         compose.onNodeWithText("Send diary to 28 parents").assertDoesNotExist() // not while something is unsaved
         compose.onNodeWithText("Hand-in date (optional)").performScrollTo().performClick()

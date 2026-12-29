@@ -14,6 +14,7 @@
     <string name="diary_hand_in_title">When is it handed in?</string>
     <string name="diary_hand_in_no_date">No date</string>
     <string name="diary_other_date">Another date</string>
+    <string name="diary_homework_needed">Write the homework first.</string>
     <string name="diary_homework">Homework</string>
     <string name="diary_note">Note for parents (optional)</string>
     <string name="diary_save">Save %1$s</string>

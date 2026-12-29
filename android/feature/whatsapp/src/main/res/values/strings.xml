@@ -117,6 +117,8 @@
     <string name="wa_term_n">Term %1$d</string>
     <string name="wa_title">Title</string>
     <string name="wa_urdu">Urdu</string>
+    <string name="wa_title_needed">Enter a title.</string>
+    <string name="wa_text_needed">Write the notice in English, Urdu or both.</string>
     <string name="wa_waiting">Waiting for you</string>
     <string name="wa_who">Who gets it?</string>
     <string name="wa_with_admin">With the admin</string>

@@ -117,6 +117,8 @@
     <string name="wa_term_n">ٹرم %1$d</string>
     <string name="wa_title">عنوان</string>
     <string name="wa_urdu">اردو</string>
+    <string name="wa_title_needed">عنوان لکھیں۔</string>
+    <string name="wa_text_needed">نوٹس انگریزی، اردو یا دونوں میں لکھیں۔</string>
     <string name="wa_waiting">آپ کے منتظر</string>
     <string name="wa_who">کس کو ملے؟</string>
     <string name="wa_with_admin">ایڈمن کے پاس</string>
