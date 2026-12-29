@@ -67,10 +67,18 @@ class RouteGuardTest {
 
     @Test
     fun adminReachesEverythingExceptLogin() {
-        RouteCatalog.all.filter { it != Route.Login && it != Route.Splash }.forEach {
+        RouteCatalog.all.filter { it != Route.Login && it != Route.Splash && it.access != Access.OWNER_ONLY }.forEach {
             assertEquals(GuardDecision.Allow, RouteGuard.decide(Role.ADMIN, it))
         }
         assertEquals(GuardDecision.Redirect(Route.Home), RouteGuard.decide(Role.ADMIN, Route.Login))
+    }
+
+    @Test
+    fun ownerReachesOnlyTheSchoolsAndNobodyElseDoes() {
+        assertEquals(listOf(Route.Schools, Route.School), RouteCatalog.all.filter { RouteGuard.canOpen(Role.OWNER, it) })
+        assertEquals(GuardDecision.Redirect(Route.Schools), RouteGuard.decide(Role.OWNER, Route.StudentList))
+        assertEquals(GuardDecision.Redirect(Route.Schools), RouteGuard.decide(Role.OWNER, Route.Login))
+        listOf(Role.ADMIN, Role.TEACHER, Role.GATE, null).forEach { role -> assertFalse("$role", RouteGuard.canOpen(role, Route.Schools) || RouteGuard.canOpen(role, Route.School)) }
     }
 
     @Test

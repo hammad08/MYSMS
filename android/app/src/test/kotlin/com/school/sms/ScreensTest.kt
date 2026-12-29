@@ -1409,7 +1409,7 @@ class ScreensTest {
     }
     @Test fun classResultsSendingOff() {
         show("en") { ResultsScreen(results(3, true), true, resultsActions(sendingOn = false)) {} }
-        compose.onNodeWithText("Send result cards on WhatsApp (coming soon)").assertIsNotEnabled()
+        compose.onNodeWithText("Send result cards (coming soon)").assertIsNotEnabled()
         picture("sending-off-results-en")
     }
     @Test fun classResultsUrdu() { show("ur") { ResultsScreen(results(3, true), true, resultsActions()) {} }; picture("results-term3-ur") }

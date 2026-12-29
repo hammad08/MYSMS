@@ -494,6 +494,126 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+    get:
+      operationId: listSchoolAdmins
+      summary: List the admins of a school
+      tags:
+      - Schools
+      x-roles:
+      - super_admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Resource id
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUserPage'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /schools/{id}/admins/{admin_id}:
+    patch:
+      operationId: updateSchoolAdmin
+      summary: Give a school's admin a new password
+      tags:
+      - Schools
+      x-roles:
+      - super_admin
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: Resource id
+      - name: admin_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+        description: The admin's id, from the list of admins
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminUpdate'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StaffUser'
+        '401':
+          description: Missing or invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or scope not allowed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          description: Unexpected error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /settings/school:
     get:
       operationId: getSchoolSettings
@@ -7479,6 +7599,19 @@ components:
       required:
       - name
       - email
+    AdminUpdate:
+      type: object
+      properties:
+        temporary_password:
+          type: string
+          format: password
+          writeOnly: true
+          minLength: 10
+          maxLength: 72
+          description: A new password from the platform owner, for an admin who forgot theirs.
+      additionalProperties: false
+      required:
+      - temporary_password
     StaffUser:
       type: object
       properties:

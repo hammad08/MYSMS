@@ -66,6 +66,8 @@
     <string name="log_session_current">Changed the current school year</string>
     <string name="log_session_delete">Deleted a school year</string>
     <string name="log_session_update">Changed a school year</string>
+    <string name="log_admin_create">Added an admin</string>
+    <string name="log_admin_password">Gave an admin a new password</string>
     <string name="log_staff_can_send">Changed whether a teacher may send to parents</string>
     <string name="log_staff_create">Added a teacher</string>
     <string name="log_staff_delete">Removed a teacher</string>

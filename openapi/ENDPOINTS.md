@@ -13,6 +13,8 @@ Base path `/api/v1`. Roles: SA = super admin, A = admin, T = teacher (scoped to 
 | GET | `/schools/{id}` | SA | Get a school |
 | PATCH | `/schools/{id}` | SA | Update or deactivate a school |
 | POST | `/schools/{id}/admins` | SA | Add an admin to a school |
+| GET | `/schools/{id}/admins` | SA | List the admins of a school |
+| PATCH | `/schools/{id}/admins/{admin_id}` | SA | Give a school's admin a new password |
 | GET | `/settings/school` | A, T | Own school profile and defaults |
 | PATCH | `/settings/school` | A | Update school name or default language |
 | GET | `/settings/admission-numbering` | A, T | Get admission number format |

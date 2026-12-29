@@ -1,0 +1,39 @@
+<resources>
+    <string name="schools_title">سکول</string>
+    <string name="schools_sign_out">سائن آؤٹ</string>
+    <string name="schools_add">سکول شامل کریں</string>
+    <string name="schools_none">ابھی کوئی سکول نہیں۔ نیچے سے پہلا سکول شامل کریں۔</string>
+    <string name="schools_added">%1$s کو شامل ہوا</string>
+    <string name="schools_stopped">بند ہے: اس سکول کا کوئی فرد سائن ان نہیں کر سکتا</string>
+    <string name="schools_name">سکول کا نام</string>
+    <string name="schools_name_hint">ایپ، رپورٹ کارڈ اور والدین کے پیغامات میں نظر آتا ہے۔</string>
+    <string name="schools_language">کارڈ اور چھپنے والی فہرستوں کی زبان</string>
+    <string name="schools_english">English</string>
+    <string name="schools_urdu">اردو</string>
+    <string name="schools_first_admin">سکول کا ایڈمن</string>
+    <string name="schools_admin_name">ایڈمن کا نام</string>
+    <string name="schools_admin_email">سائن ان کا ای میل</string>
+    <string name="schools_email_hint">جو کسی اور لاگ ان میں استعمال نہ ہوا ہو۔</string>
+    <string name="schools_password_made">پاس ورڈ ایپ خود بنائے گی اور اگلے مرحلے پر آپ کو دکھائے گی۔</string>
+    <string name="schools_create">سکول شامل کریں اور لاگ ان بنائیں</string>
+    <string name="schools_make_login">لاگ ان بنائیں</string>
+    <string name="schools_admins">ایڈمن</string>
+    <string name="schools_add_admin">ایک اور ایڈمن شامل کریں</string>
+    <string name="schools_apart">ایڈمن صرف یہی سکول دیکھتے ہیں۔ کلاسیں، اساتذہ اور طلبہ وہ خود شامل کرتے ہیں۔</string>
+    <string name="schools_new_password">نیا پاس ورڈ</string>
+    <string name="schools_new_password_title">%1$s کے لیے نیا پاس ورڈ بنائیں؟</string>
+    <string name="schools_new_password_text">پرانا پاس ورڈ کام نہیں کرے گا۔ نیا پاس ورڈ آپ کو اگلے مرحلے پر نظر آئے گا۔</string>
+    <string name="schools_login_for">%1$s کا لاگ ان</string>
+    <string name="schools_email">ای میل</string>
+    <string name="schools_password">پاس ورڈ</string>
+    <string name="schools_login_once">اسے ابھی بھیج دیں یا لکھ لیں۔ یہ صفحہ چھوڑنے کے بعد پاس ورڈ دوبارہ نظر نہیں آئے گا۔ آپ کبھی بھی نیا بنا سکتے ہیں۔</string>
+    <string name="schools_send_login">لاگ ان بھیجیں</string>
+    <string name="schools_share_text">%1$s کے لیے آپ کا سکول رابطہ لاگ ان\n\nای میل: %2$s\nپاس ورڈ: %3$s\n\nسکول رابطہ ایپ کھولیں اور ان سے سائن ان کریں۔ یہ کسی اور کو نہ بتائیں۔</string>
+    <string name="schools_name_taken">اس نام کا سکول پہلے سے موجود ہے۔ اگر آپ نے اسے ابھی شامل کیا ہے تو واپس جا کر فہرست میں اسے کھولیں اور نیا پاس ورڈ بنائیں۔</string>
+    <string name="schools_email_taken">یہ ای میل کسی اور لاگ ان میں استعمال ہو رہا ہے۔ کوئی دوسرا لکھیں۔</string>
+    <string name="schools_invalid">نام اور ای میل دیکھ لیں۔</string>
+    <plurals name="schools_count">
+        <item quantity="one">%1$d سکول</item>
+        <item quantity="other">%1$d سکول</item>
+    </plurals>
+</resources>

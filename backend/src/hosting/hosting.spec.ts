@@ -3,6 +3,8 @@ import { join } from 'path';
 import { loadConfig } from '../common/config/config';
 import { planHosted, HostedEnvError } from './hosted-env';
 import { migrate, pendingMigrations, readMigrations, scramVerifier, setAppPassword, Sql } from './migrate';
+import { SupabaseError } from '../auth/supabase/auth-client';
+import { makePlatformOwner } from './platform-owner';
 import { checkSigningKeys, ensurePrivateBucket } from './supabase-check';
 
 const KEY = Buffer.alloc(32, 7).toString('base64');
@@ -50,6 +52,28 @@ describe('variables on a host without a shell', () => {
     const short = problems({ ...school, SETUP_ADMIN_PASSWORD: 'tiny-pw' });
     expect(short).toMatch(/^SETUP_ADMIN_PASSWORD must be at least 10/); expect(short).not.toContain('tiny-pw');
     expect(problems({ ...school, SETUP_GATE_EMAIL: 'gate@school.example', SETUP_GATE_PASSWORD: 'tiny' })).toMatch(/^Set SETUP_GATE_PASSWORD/);
+  });
+});
+
+describe('the owner login on a host without a shell', () => {
+  const owner = { SETUP_OWNER_EMAIL: 'Me@Owner.test', SETUP_OWNER_PASSWORD: 'long-enough-12' };
+  it('needs no database password, and is left out once its password was deleted', () => {
+    const plan = planHosted(typed(owner), '/ca.crt');
+    expect(plan.platformOwner).toEqual({ name: 'Owner', email: 'me@owner.test', password: 'long-enough-12' }); expect(plan.ownerUrl).toBeUndefined();
+    expect(planHosted(typed({ SETUP_OWNER_EMAIL: 'me@owner.test' }), '/ca.crt').platformOwner).toBeUndefined();
+  });
+  it('says what is wrong with names, never values', () => {
+    expect(problems({ ...owner, SETUP_OWNER_PASSWORD: 'tiny-pw' })).toBe('Set SETUP_OWNER_PASSWORD (at least 12 characters)');
+    expect(problems({ ...owner, SETUP_OWNER_EMAIL: 'nope' })).toBe('SETUP_OWNER_EMAIL must be a valid email');
+    expect(problems({ SETUP_OWNER_PASSWORD: owner.SETUP_OWNER_PASSWORD })).toMatch(/^SETUP_OWNER_EMAIL: missing/);
+  });
+  it('makes the account once, and never keeps the server from starting', async () => {
+    const lines: string[] = [], say = (l: string) => lines.push(l), who = { name: 'Owner', email: 'me@owner.test', password: 'long-enough-12' };
+    const createUser = jest.fn().mockResolvedValueOnce({ id: 'u' }).mockRejectedValueOnce(new SupabaseError('conflict', 'x')).mockRejectedValueOnce(new SupabaseError('upstream', 'x'));
+    for (let i = 0; i < 3; i++) await makePlatformOwner(who, { createUser }, say);
+    expect(createUser).toHaveBeenCalledWith({ email: who.email, password: who.password, appMetadata: { role: 'super_admin' }, userMetadata: { name: 'Owner' } });
+    expect(lines).toEqual([expect.stringMatching(/^Owner login made/), expect.stringMatching(/refused the email/), expect.stringMatching(/did not answer/)]);
+    expect(lines.join()).not.toContain('long-enough-12');
   });
 });
 

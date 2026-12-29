@@ -102,6 +102,17 @@ internal fun nameOf(entry: AuditLog, separator: String, term: String): String? =
     }
 }
 
+/** Admins come from the platform owner, with the same actions as teachers. */
+@StringRes
+internal fun actionText(entry: AuditLog): Int {
+    val admin = (entry.after?.get("role") as? JsonPrimitive)?.contentOrNull == "admin"
+    return when {
+        admin && entry.action == "staff.create" -> R.string.log_admin_create
+        admin && entry.action == "staff.password_reset" -> R.string.log_admin_password
+        else -> actionText(entry.action)
+    }
+}
+
 /** Every action the server writes to its log; a new one shows as "something was changed" until it is added here. */
 @StringRes
 internal fun actionText(action: String): Int = when (action) {

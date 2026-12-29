@@ -1,3 +1,4 @@
+import { parseOwnerArgs } from '../schools/platform-owner.cli';
 import { CreateSchoolArgs, parseCreateSchoolArgs } from '../schools/create-school.cli';
 
 type Env = Record<string, string | undefined>;
@@ -9,6 +10,8 @@ export interface HostedPlan {
   ownerUrl?: string;
   /** The first school, if all its details were given. */
   school?: CreateSchoolArgs;
+  /** The login that adds schools in the app. Only there while SETUP_OWNER_PASSWORD is set. */
+  platformOwner?: { name: string; email: string; password: string };
   /** What is missing for a first school. Only a problem while there is none: afterwards the admin's password is deleted. */
   schoolNeeds: string[];
 }
@@ -74,6 +77,15 @@ export function planHosted(source: Env, caFile: string): HostedPlan {
       problems.push((e as Error).message.replace('--admin-email', 'SETUP_ADMIN_EMAIL').replace('--gate-email', 'SETUP_GATE_EMAIL').replace('--language', 'SETUP_LANGUAGE').replace('FIRST_ADMIN_PASSWORD', 'SETUP_ADMIN_PASSWORD').replace(/(?<!SETUP_)GATE_PASSWORD/, 'SETUP_GATE_PASSWORD'));
     }
   }
+  let platformOwner: HostedPlan['platformOwner'];
+  if (source.SETUP_OWNER_PASSWORD) { // without it, the email is left over from an earlier time
+    const email = get('SETUP_OWNER_EMAIL');
+    try {
+      if (!email) throw new Error('SETUP_OWNER_EMAIL: missing, and SETUP_OWNER_PASSWORD is there');
+      const c = parseOwnerArgs(['create', '--email', email, '--name', get('SETUP_OWNER_NAME') ?? 'Owner'], { OWNER_PASSWORD: source.SETUP_OWNER_PASSWORD });
+      if (c.command === 'create') platformOwner = { name: c.name, email: c.email, password: c.password };
+    } catch (e) { problems.push((e as Error).message.replace('--email', 'SETUP_OWNER_EMAIL').replace('--name', 'SETUP_OWNER_NAME').replace(/(?<!SETUP_)OWNER_PASSWORD/, 'SETUP_OWNER_PASSWORD')); }
+  }
   if (problems.length) throw new HostedEnvError(problems);
-  return { env, ownerUrl, school, schoolNeeds };
+  return { env, ownerUrl, school, schoolNeeds, platformOwner };
 }

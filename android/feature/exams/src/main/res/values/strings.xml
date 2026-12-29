@@ -88,6 +88,7 @@
     <string name="results_open">Marks are open. They lock when result cards are sent.</string>
     <string name="results_pdf">Get PDF</string>
     <string name="results_send">Send result cards on WhatsApp</string>
+    <string name="results_send_soon">Send result cards (coming soon)</string>
     <string name="results_reason">Reason</string>
     <string name="results_reason_short">Write a reason of at least %1$d letters.</string>
     <string name="results_result">Result</string>
