@@ -32,6 +32,7 @@ import com.school.sms.core.ui.page.Hint
 import com.school.sms.core.ui.page.PageRow
 import com.school.sms.core.ui.page.PageState
 import com.school.sms.core.ui.page.Problem
+import com.school.sms.core.ui.page.nameNeeded
 import java.time.DayOfWeek
 import java.time.format.TextStyle
 import java.util.Locale
@@ -79,10 +80,10 @@ fun SchoolScreen(state: PageState<School>, onSave: (String, Language, () -> Unit
     var language by remember(state.data?.defaultLanguage) { mutableStateOf(state.data?.defaultLanguage ?: Language.EN) }
     val changed = state.data?.let { it.name != name.trim() || it.defaultLanguage != language } == true
     FormPage(stringResource(R.string.school_title), state, onBack, onRetry, unsaved = changed, footer = {
-        PrimaryButton(stringResource(UiR.string.ui_save), { onSave(name, language, onBack) }, Modifier.fillMaxWidth(), enabled = changed && name.isNotBlank(), loading = state.busy)
+        PrimaryButton(stringResource(UiR.string.ui_save), { if (name.isNotBlank()) onSave(name, language, onBack) }, Modifier.fillMaxWidth(), enabled = changed, loading = state.busy)
     }) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SchoolTextField(name, { name = it.take(150) }, stringResource(R.string.school_name), helperText = stringResource(R.string.school_name_hint))
+            SchoolTextField(name, { name = it.take(150) }, stringResource(R.string.school_name), error = nameNeeded(name.isBlank()), helperText = stringResource(R.string.school_name_hint))
             Text(stringResource(R.string.school_language), style = MaterialTheme.typography.titleSmall)
             LanguageButtons(language) { language = it }
             Hint(stringResource(R.string.school_language_hint))

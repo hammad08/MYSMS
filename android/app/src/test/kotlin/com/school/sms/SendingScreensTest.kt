@@ -282,9 +282,14 @@ class SendingScreensTest {
 
     @Test fun writeNotice() {
         show("en") { WriteNoticeScreen(PageState(Draft(null), loading = false), { done += it.title }, {}, {}, {}) }
-        compose.onNodeWithText("Next: choose who gets it").assertIsNotEnabled()
+        compose.onNodeWithText("Next: choose who gets it").performClick()
+        for (needed in listOf("Enter a title.", "Write the notice in English, Urdu or both.")) compose.onNodeWithText(needed).assertExists()
+        picture("notice-write-wrong")
+        assertEquals(emptyList<Any?>(), done)
         compose.onNode(hasText("Title") and hasSetTextAction()).performTextInput("Winter holidays")
+        compose.onNodeWithText("Enter a title.").assertDoesNotExist()
         compose.onNodeWithContentDescription("Notice in English").performTextInput("The school is closed.")
+        compose.onNodeWithText("Write the notice in English, Urdu or both.").assertDoesNotExist()
         compose.onNodeWithText("Next: choose who gets it").performClick()
         assertEquals(listOf("Winter holidays"), done)
         picture("notice-write")

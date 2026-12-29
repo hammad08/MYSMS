@@ -4,6 +4,7 @@
     <string name="ui_went_wrong">Something went wrong</string>
     <string name="ui_offline">No internet. Check the connection and try again.</string>
     <string name="ui_unexpected">The server could not be used just now. Try again in a moment.</string>
+    <string name="ui_name_needed">Enter a name.</string>
     <string name="ui_no_answer">The school’s server does not answer. Try again in a few minutes.</string>
     <string name="ui_ok">OK</string>
     <string name="ui_close">Close</string>

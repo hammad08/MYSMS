@@ -156,6 +156,10 @@ fun ConfirmPanel(title: String, text: String, confirm: String, busy: Boolean, @S
 /** For something that exists already: [label] is on the button, and [title] and [text] ask before [run]. */
 class Delete(val label: String, val title: String, val text: String, val run: () -> Unit)
 
+/** What a field for a name says in red when it was left empty. */
+@Composable
+fun nameNeeded(missing: Boolean) = if (missing) stringResource(R.string.ui_name_needed) else null
+
 /** Gives something a name or a new one. */
 @Composable
 fun NamePanel(title: String, label: String, name: String, hint: String?, busy: Boolean, @StringRes message: Int?, onSave: (String) -> Unit, onClose: () -> Unit, delete: Delete? = null) {
@@ -163,11 +167,12 @@ fun NamePanel(title: String, label: String, name: String, hint: String?, busy: B
     if (asking && delete != null) return ConfirmPanel(delete.title, delete.text, delete.label, busy, message, delete.run, onClose)
     BottomPanel(onClose) {
         var text by remember { mutableStateOf(name) }
+        var checked by remember { mutableStateOf(false) }
         PanelTitle(title)
-        SchoolTextField(text, { text = it.take(100) }, label)
+        SchoolTextField(text, { text = it.take(100) }, label, error = nameNeeded(checked && text.isBlank()))
         if (hint != null) Hint(hint)
         Problem(message)
-        PrimaryButton(stringResource(R.string.ui_save), { onSave(text) }, Modifier.fillMaxWidth(), enabled = text.isNotBlank() && text.trim() != name, loading = busy)
+        PrimaryButton(stringResource(R.string.ui_save), { checked = true; if (text.isNotBlank()) onSave(text) }, Modifier.fillMaxWidth(), enabled = text.isBlank() || text.trim() != name, loading = busy)
         if (delete != null) DangerButton(delete.label, { asking = true }, Modifier.fillMaxWidth(), !busy)
         CancelButton(onClose)
     }

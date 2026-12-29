@@ -179,6 +179,7 @@ import com.school.sms.feature.settings.SettingsScreen
 import com.school.sms.core.ui.page.PageState
 import com.school.sms.feature.settings.SubjectList
 import com.school.sms.feature.settings.SubjectsScreen
+import com.school.sms.feature.settings.SchoolScreen
 import com.school.sms.feature.settings.TeacherActions
 import com.school.sms.feature.settings.TeacherData
 import com.school.sms.feature.settings.TeacherRow
@@ -818,6 +819,12 @@ class ScreensTest {
         picture("setup-classes-en")
         tap("Subjects of each class")
         compose.onNodeWithContentDescription("Add a section to Class 4").performClick()
+        compose.onNode(hasText("Section name") and hasSetTextAction()).performTextReplacement(" ")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Enter a name.").assertExists()
+        assertEquals(listOf<Any?>("subjects"), log)
+        compose.onNode(hasText("Section name") and hasSetTextAction()).performTextReplacement("C")
+        compose.onNodeWithText("Enter a name.").assertDoesNotExist()
         screen("setup-section-en")
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Cancel").performClick()
@@ -828,6 +835,32 @@ class ScreensTest {
         screen("setup-class-delete-en")
         tap("Delete this class")
         assertEquals(listOf<Any?>("subjects", "4C", "5"), log)
+    }
+
+    @Test fun aClassNeedsAName() {
+        val log = tapped { log -> ClassesScreen(PageState(classList), classes(log), {}, {}, {}, {}) }
+        tap("Add a class")
+        tap("Save")
+        compose.onNodeWithText("Enter a name.").assertExists()
+        screen("setup-class-wrong-en")
+        assertEquals(emptyList<Any?>(), log)
+        compose.onNode(hasText("Class name") and hasSetTextAction()).performTextInput("Class 9")
+        tap("Save")
+        assertEquals(listOf<Any?>("Class 9"), log)
+    }
+
+    @Test fun theSchoolNeedsAName() {
+        val log = tapped { log -> SchoolScreen(PageState(overview.school!!), { n, _, _ -> log += n }, {}, {}) }
+        compose.onNodeWithText("Save").assertIsNotEnabled() // nothing was changed
+        val field = compose.onNode(hasText("School name") and hasSetTextAction())
+        field.performTextReplacement("")
+        tap("Save")
+        compose.onNodeWithText("Enter a name.").assertExists()
+        picture("settings-school-wrong-en")
+        assertEquals(emptyList<Any?>(), log)
+        field.performTextReplacement("Orbit School")
+        tap("Save")
+        assertEquals(listOf<Any?>("Orbit School"), log)
     }
 
     @Test fun classesUrdu() {
@@ -1390,7 +1423,10 @@ class ScreensTest {
         val log = tapped { log -> ResultsScreen(results(locked = true), true, resultsActions(log)) {} }
         compose.onNodeWithText("Send result cards on WhatsApp").performClick()
         compose.onNodeWithText("Unlock marks").performClick()
-        compose.onAllNodesWithText("Unlock marks").onLast().assertIsNotEnabled()
+        tap("Unlock marks")
+        compose.onNodeWithText("Write a reason of at least 3 letters.").assertExists()
+        screen("results-unlock-wrong-en")
+        assertEquals(listOf<Any?>("send"), log)
         compose.onNode(hasText("Reason") and hasSetTextAction()).performTextInput("Wrong mark in Urdu")
         screen("results-unlock-en")
         tap("Unlock marks")

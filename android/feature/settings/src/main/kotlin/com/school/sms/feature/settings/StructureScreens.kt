@@ -59,6 +59,7 @@ import com.school.sms.core.ui.page.NamePanel
 import com.school.sms.core.ui.page.PageRow
 import com.school.sms.core.ui.page.PageState
 import com.school.sms.core.ui.page.Problem
+import com.school.sms.core.ui.page.nameNeeded
 import com.school.sms.core.ui.theme.RegisterColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -182,10 +183,11 @@ fun ClassesScreen(state: PageState<ClassList>, act: ClassActions, onSessions: ()
 @Composable
 private fun SectionPanel(p: ClassPanel.NewSection, state: PageState<*>, act: ClassActions, onClose: () -> Unit) = BottomPanel(onClose) {
     var name by remember { mutableStateOf(p.name) }
+    var checked by remember { mutableStateOf(false) }
     PanelTitle(stringResource(R.string.section_add_to, p.c.name))
-    SchoolTextField(name, { name = it.take(100) }, stringResource(R.string.section_name))
+    SchoolTextField(name, { name = it.take(100) }, stringResource(R.string.section_name), error = nameNeeded(checked && name.isBlank()))
     Problem(state.message)
-    PrimaryButton(stringResource(UiR.string.ui_save), { act.addSection(p.c.id, name, onClose) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank(), loading = state.busy)
+    PrimaryButton(stringResource(UiR.string.ui_save), { checked = true; if (name.isNotBlank()) act.addSection(p.c.id, name, onClose) }, Modifier.fillMaxWidth(), loading = state.busy)
     CancelButton(onClose)
 }
 

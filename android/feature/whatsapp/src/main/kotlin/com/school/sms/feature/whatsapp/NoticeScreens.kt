@@ -1,5 +1,9 @@
 package com.school.sms.feature.whatsapp
 
+import com.school.sms.core.ui.page.Problem
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -107,6 +112,7 @@ private fun SentRow(b: MessageBatchSummary, onClick: () -> Unit) {
 }
 
 /** [onNext] is null for a teacher who may not send: an admin finds the saved notice in their own list. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun WriteNoticeScreen(state: PageState<Draft>, onNext: ((NoticeForm) -> Unit)?, onSave: (NoticeForm) -> Unit, onBack: () -> Unit, onRetry: () -> Unit) {
     val saved = state.data?.notice?.let(::formOf) ?: NoticeForm()
@@ -115,21 +121,30 @@ fun WriteNoticeScreen(state: PageState<Draft>, onNext: ((NoticeForm) -> Unit)?, 
     var urdu by rememberSaveable { mutableStateOf<String?>(null) }
     val form = NoticeForm(title ?: saved.title, english ?: saved.english, urdu ?: saved.urdu)
     val sent = state.data?.notice?.status == NoticeStatus.SENT
-    val enabled = form.complete && !sent
+    var checked by rememberSaveable { mutableStateOf(false) }
+    var presses by remember { mutableIntStateOf(0) }
+    val top = remember { BringIntoViewRequester() }
+    val noTitle = checked && form.title.isBlank()
+    val noText = checked && form.english.isBlank() && form.urdu.isBlank()
+    // The buttons always work: a tap says in red what is still missing.
+    val go = { next: (NoticeForm) -> Unit -> checked = true; presses++; if (form.complete) next(form) }
     FormPage(
         stringResource(R.string.wa_write), state, onBack, onRetry, stringResource(if (onNext != null) R.string.wa_on_whatsapp else R.string.wa_admin_sends), unsaved = form != saved,
         footer = {
             if (sent) Hint(stringResource(R.string.wa_notice_was_sent))
             if (onNext != null) {
-                PrimaryButton(stringResource(R.string.wa_next_who), { onNext(form) }, Modifier.fillMaxWidth(), enabled, state.busy)
-                SecondaryButton(stringResource(R.string.wa_save_later), { onSave(form) }, Modifier.fillMaxWidth(), enabled && !state.busy)
-            } else PrimaryButton(stringResource(R.string.wa_save_admin), { onSave(form) }, Modifier.fillMaxWidth(), enabled, state.busy)
+                PrimaryButton(stringResource(R.string.wa_next_who), { go(onNext) }, Modifier.fillMaxWidth(), !sent, state.busy)
+                SecondaryButton(stringResource(R.string.wa_save_later), { go(onSave) }, Modifier.fillMaxWidth(), !sent && !state.busy)
+            } else PrimaryButton(stringResource(R.string.wa_save_admin), { go(onSave) }, Modifier.fillMaxWidth(), !sent, state.busy)
         },
     ) {
+        // What is red may be out of view.
+        LaunchedEffect(presses) { if (noTitle || noText) top.bringIntoView() }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            SchoolTextField(form.title, { title = it.take(100) }, stringResource(R.string.wa_title), enabled = !sent, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
-            TextBox(stringResource(R.string.wa_in_english), form.english, Language.EN, !sent) { english = it }
-            TextBox(stringResource(R.string.wa_in_urdu), form.urdu, Language.UR, !sent) { urdu = it }
+            SchoolTextField(form.title, { title = it.take(100) }, stringResource(R.string.wa_title), Modifier.bringIntoViewRequester(top), error = if (noTitle) stringResource(R.string.wa_title_needed) else null, enabled = !sent, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences))
+            if (noText) Problem(R.string.wa_text_needed)
+            TextBox(stringResource(R.string.wa_in_english), form.english, Language.EN, !sent, noText) { english = it }
+            TextBox(stringResource(R.string.wa_in_urdu), form.urdu, Language.UR, !sent, noText) { urdu = it }
             Hint(stringResource(if (form.long) R.string.wa_long else R.string.wa_one_language))
         }
     }
@@ -137,12 +152,12 @@ fun WriteNoticeScreen(state: PageState<Draft>, onNext: ((NoticeForm) -> Unit)?, 
 
 /** Room for some lines, in the direction and letters of the language that is typed. */
 @Composable
-private fun TextBox(label: String, text: String, language: Language, enabled: Boolean, onChange: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun TextBox(label: String, text: String, language: Language, enabled: Boolean, wrong: Boolean, onChange: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     val urdu = language == Language.UR
     Text(label, style = MaterialTheme.typography.titleSmall)
     CompositionLocalProvider(LocalLayoutDirection provides if (urdu) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         OutlinedTextField(
-            text, { onChange(it.take(5000)) }, Modifier.fillMaxWidth().semantics { contentDescription = label }, enabled = enabled, minLines = if (urdu) 3 else 4, shape = MaterialTheme.shapes.small,
+            text, { onChange(it.take(5000)) }, Modifier.fillMaxWidth().semantics { contentDescription = label }, enabled = enabled, isError = wrong, minLines = if (urdu) 3 else 4, shape = MaterialTheme.shapes.small,
             textStyle = TextStyle(color = RegisterColors.Ink, fontFamily = if (urdu) NotoNastaliq else HankenGrotesk, fontSize = 16.sp, lineHeight = if (urdu) 31.sp else 22.sp),
             keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
         )
