@@ -331,7 +331,12 @@ class DiaryTest {
         stored = entry(1, null, line("ma", "Old"))
         val model = opened()
         assertTrue(model.state.value.maySend)
+        assertFalse(model.state.value.sendingOn) // the server did not say that WhatsApp is connected
         model.write(Draft("en", "en", "Half a sen"))
+        coEvery { auth.getMe() } returns teacher("5a" to null, send = true).copy(sendingOn = true)
+        model.refresh()
+        advanceUntilIdle()
+        assertTrue(model.state.value.maySend && model.state.value.sendingOn)
         coEvery { auth.getMe() } returns teacher("5a" to null)
         model.refresh()
         advanceUntilIdle()

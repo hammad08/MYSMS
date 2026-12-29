@@ -1,6 +1,6 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
 import { Roles } from '../../auth/decorators';
-import { RequireCanSend } from '../../staff/can-send.guard';
+import { RequireCanSend, SendsNow } from '../../staff/can-send.guard';
 import { ResultPreviewDto, ResultSendDto } from './result-sending.dto';
 import { ResultSendingService } from './result-sending.service';
 
@@ -12,5 +12,5 @@ export class ResultSendingController {
   constructor(private readonly s: ResultSendingService) {}
 
   @Post('preview') @HttpCode(200) preview(@Body() b: ResultPreviewDto) { return this.s.preview(b); }
-  @Post('send') @HttpCode(202) send(@Body() b: ResultSendDto) { return this.s.send(b); }
+  @SendsNow() @Post('send') @HttpCode(202) send(@Body() b: ResultSendDto) { return this.s.send(b); }
 }

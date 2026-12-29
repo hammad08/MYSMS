@@ -77,19 +77,19 @@ internal fun day(at: String) = SchoolTime.shortDate(SchoolTime.today(Instant.par
 class NoticesActions(val write: (String?) -> Unit, val send: (String) -> Unit, val status: (String) -> Unit, val more: () -> Unit, val refresh: () -> Unit)
 
 @Composable
-fun NoticesScreen(state: PageState<NoticeList>, maySend: Boolean, act: NoticesActions, onBack: () -> Unit) {
+fun NoticesScreen(state: PageState<NoticeList>, maySend: Boolean, act: NoticesActions, sendingOn: Boolean = true, onBack: () -> Unit) {
     val data = state.data
     SendPage(stringResource(R.string.wa_notices), stringResource(R.string.wa_notices_detail), onBack, data != null, state.failure, act.refresh, footer = {
-        PrimaryButton(stringResource(R.string.wa_write), { act.write(null) }, Modifier.fillMaxWidth())
+        PrimaryButton(stringResource(R.string.wa_write).let { if (sendingOn) it else stringResource(UiR.string.ui_soon_button, it) }, { act.write(null) }, Modifier.fillMaxWidth(), enabled = sendingOn)
     }) {
         if (data == null) return@SendPage
         if (data.fromOthers.isNotEmpty()) {
             item { PartTitle(stringResource(R.string.wa_from_teachers), RegisterColors.LightAmber, RegisterColors.Amber) }
-            items(data.fromOthers, key = { it.id }) { n -> PageRow(n.title, stringResource(R.string.wa_pair, n.createdByName ?: "–", day(n.createdAt)), stringResource(R.string.wa_check_it), alert = true, onClick = { act.send(n.id) }) }
+            items(data.fromOthers, key = { it.id }) { n -> PageRow(n.title, stringResource(R.string.wa_pair, n.createdByName ?: "–", day(n.createdAt)), stringResource(R.string.wa_check_it).takeIf { sendingOn }, alert = true, onClick = if (sendingOn) ({ act.send(n.id) }) else null) }
         }
         if (data.drafts.isNotEmpty()) {
             item { PartTitle(stringResource(if (maySend) R.string.wa_ready else R.string.wa_with_admin)) }
-            items(data.drafts, key = { it.id }) { n -> PageRow(n.title, day(n.createdAt), stringResource(if (maySend) R.string.wa_send else R.string.wa_edit), onClick = { if (maySend) act.send(n.id) else act.write(n.id) }) }
+            items(data.drafts, key = { it.id }) { n -> PageRow(n.title, day(n.createdAt), stringResource(if (maySend) R.string.wa_send else R.string.wa_edit).takeIf { sendingOn }, onClick = if (sendingOn) ({ if (maySend) act.send(n.id) else act.write(n.id) }) else null) }
         }
         if (data.batches.isNotEmpty()) {
             item { PartTitle(stringResource(R.string.wa_sent)) }
@@ -98,7 +98,7 @@ fun NoticesScreen(state: PageState<NoticeList>, maySend: Boolean, act: NoticesAc
         }
         if (data.sent.isNotEmpty()) {
             item { PartTitle(stringResource(R.string.wa_sent)) }
-            items(data.sent, key = { it.id }) { n -> PageRow(n.title, day(n.sentAt ?: n.createdAt), onClick = if (maySend) ({ act.send(n.id) }) else null) }
+            items(data.sent, key = { it.id }) { n -> PageRow(n.title, day(n.sentAt ?: n.createdAt), onClick = if (maySend && sendingOn) ({ act.send(n.id) }) else null) }
         }
         if (listOf(data.fromOthers, data.drafts, data.batches, data.sent).all { it.isEmpty() }) item { Hint(stringResource(R.string.wa_no_notices), Modifier.padding(16.dp)) }
     }

@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,26 +79,33 @@ fun RegisterMenuRow(icon: Painter, title: String, detail: String?, onClick: () -
     }
 }
 
-/** One piece of work: what it is, how far it is, and a [button] when there is something to do. [tone] is the colour of the icon. */
+/** One piece of work: what it is, how far it is, and a [button] when there is something to do. [tone] is the colour of the icon. [soon]: not available yet, so it is grey and a tap does nothing. */
 @Composable
-fun WorkRow(icon: Painter, title: String, detail: String?, tone: Color = RegisterColors.Blue, button: String? = null, onClick: () -> Unit) {
+fun WorkRow(icon: Painter, title: String, detail: String?, tone: Color = RegisterColors.Blue, button: String? = null, soon: Boolean = false, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 68.dp).drawBehind {
             drawLine(RegisterColors.Rule, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
-        }.clickable(role = Role.Button, onClick = onClick).marginLine(54.dp),
+        }.clickable(enabled = !soon, role = Role.Button, onClick = onClick).marginLine(54.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.width(54.dp), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, Modifier.size(24.dp), tint = tone) }
+        Box(Modifier.width(54.dp), contentAlignment = Alignment.Center) { Icon(icon, contentDescription = null, Modifier.size(24.dp), tint = if (soon) RegisterColors.Quiet else tone) }
         Column(Modifier.weight(1f).padding(start = 12.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = RegisterColors.Ink)
+            Text(title, style = MaterialTheme.typography.titleMedium, color = if (soon) RegisterColors.Quiet else RegisterColors.Ink)
             if (detail != null) Text(detail, style = MaterialTheme.typography.bodyMedium, color = RegisterColors.Quiet)
         }
         // The whole row is the button; a second one with the same meaning would only be read out twice.
-        if (button != null) Box(Modifier.padding(end = 14.dp).border(1.5.dp, RegisterColors.Blue, MaterialTheme.shapes.small).heightIn(min = 44.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        if (soon) ComingSoon(Modifier.padding(end = 14.dp))
+        else if (button != null) Box(Modifier.padding(end = 14.dp).border(1.5.dp, RegisterColors.Blue, MaterialTheme.shapes.small).heightIn(min = 44.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
             Text(button, color = RegisterColors.Blue, style = MaterialTheme.typography.titleSmall)
         } else Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, Modifier.padding(end = 14.dp).size(20.dp), tint = RegisterColors.Quiet)
     }
 }
+
+/** The mark on what is there but not available yet. */
+@Composable
+fun ComingSoon(modifier: Modifier = Modifier) = Text(
+    stringResource(R.string.ui_soon), modifier.background(RegisterColors.Rule, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp), color = RegisterColors.Ink, style = MaterialTheme.typography.labelMedium,
+)
 
 /** A button on a blue or green header: white when [filled], else an outline. */
 @Composable

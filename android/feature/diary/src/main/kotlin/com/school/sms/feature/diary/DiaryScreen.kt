@@ -285,6 +285,10 @@ private fun Send(state: DiaryState, act: DiaryActions) {
         }
         if (!state.maySend || current && state.sent != null) return@Column
         val count = pluralStringResource(R.plurals.diary_parents, state.parents, state.parents)
+        if (!state.sendingOn) {
+            PrimaryButton(stringResource(UiR.string.ui_soon_button, stringResource(R.string.diary_send, count)), {}, Modifier.fillMaxWidth(), enabled = false)
+            return@Column Note(stringResource(UiR.string.ui_soon_why))
+        }
         val yes = asked != null
         val text = when {
             current -> stringResource(if (yes) R.string.diary_send_missed_yes else R.string.diary_send_missed)

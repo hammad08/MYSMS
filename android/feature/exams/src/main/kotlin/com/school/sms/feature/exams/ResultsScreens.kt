@@ -68,6 +68,7 @@ import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.page.FormPage
 import com.school.sms.core.ui.page.Hint
+import com.school.sms.core.ui.R as UiR
 import com.school.sms.core.ui.page.PageState
 import com.school.sms.core.ui.page.Problem
 import com.school.sms.core.ui.theme.RegisterColors
@@ -79,6 +80,8 @@ class ResultsActions(
     val student: (String) -> Unit, val pdf: () -> Unit, val lock: (then: () -> Unit) -> Unit, val unlock: (reason: String, then: () -> Unit) -> Unit, val clear: () -> Unit, val retry: () -> Unit,
     /** Null for a teacher whom no admin allowed to send results. */
     val send: (() -> Unit)?,
+    /** False until WhatsApp is connected: the button is there, but grey. */
+    val sendingOn: Boolean = true,
 )
 
 internal val StudentResult.label get() = sectionLabel(student.className, student.sectionName)
@@ -116,7 +119,7 @@ fun ResultsScreen(state: PageState<SectionResult>, admin: Boolean, act: ResultsA
                             HorizontalDivider(color = RegisterColors.Rule)
                             Column(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
                                 if (!asking) Problem(state.message)
-                                act.send?.let { send -> PrimaryButton(stringResource(R.string.results_send), send, Modifier.fillMaxWidth(), enabled = data.complete && !state.busy) }
+                                act.send?.let { send -> PrimaryButton(stringResource(R.string.results_send).let { if (act.sendingOn) it else stringResource(UiR.string.ui_soon_button, it) }, send, Modifier.fillMaxWidth(), enabled = act.sendingOn && data.complete && !state.busy) }
                                 if (admin) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SecondaryButton(stringResource(R.string.results_pdf), act.pdf, Modifier.weight(1f), enabled = data.complete && !state.busy)
                                     val locked = data.publication.status == PublicationStatusStatus.PUBLISHED

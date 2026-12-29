@@ -106,6 +106,12 @@ class DiaryScreensTest {
         subjects = subjects, mine = null, maySend = true, parents = 28, entry = entry(), ready = true, loading = false,
     )
 
+    @Test fun sendingOff() {
+        show("en", written.copy(sendingOn = false))
+        compose.onNodeWithText("Send diary to 28 parents (coming soon)").assertIsNotEnabled()
+        picture("sending-off-diary-en")
+    }
+
     @Test fun `the first tap asks, and only a second one sends`() {
         show("en", written)
         picture("diary-en")

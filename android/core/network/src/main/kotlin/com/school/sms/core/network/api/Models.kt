@@ -859,6 +859,8 @@ data class Me(
     val assignments: List<TeacherAssignment>,
     /** A card scanned after this time (Asia/Karachi) means late. Lets a phone without internet show it; the server decides. Absent for super_admin. */
     @SerialName("late_cutoff") val lateCutoff: String? = null,
+    /** False until WhatsApp is connected. The app then shows everything that sends to parents as coming soon, and the server refuses it with 409. Absent for super_admin. */
+    @SerialName("sending_on") val sendingOn: Boolean? = null,
 )
 
 @Serializable

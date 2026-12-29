@@ -271,6 +271,22 @@ class SendingScreensTest {
         assertEquals(listOf(Route.SendReportsWizard, Route.DiaryPicker), opened)
         for (text in listOf("Term 1 result cards, \u2066Class 5 A\u2069", "Sent to 24 parents, 3 did not arrive", "Fix", "Sent to 281 parents", "Homework diary, \u2066Class 4 B\u2069")) compose.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
     }
+    @Test fun messagesSendingOff() {
+        val opened = mutableListOf<Any>()
+        done.clear()
+        show("en") { MessagesScreen(PageState(messages, loading = false), noticesActions, opened::add, sendingOn = false) {} }
+        for (text in listOf("Result cards", "Notice", "Homework diary")) compose.onNodeWithText(text).performClick()
+        assertEquals(emptyList<Any>(), opened + done)
+        picture("sending-off-messages-en")
+    }
+
+    @Test fun statusSendingOff() {
+        val off = StatusActions(statusActions.fix, statusActions.retryAll, statusActions.sendToOthers, statusActions.home, statusActions.refresh, sendingOn = false)
+        show("en") { StatusScreen(PageState(batch(BatchStatus.entries.first { it != BatchStatus.SENDING }, MessageKind.NOTICE), loading = false), true, off) {} }
+        for (again in listOf("Try again", "Send this notice to others")) compose.onAllNodesWithText(again).assertCountEquals(0)
+        picture("sending-off-status-en")
+    }
+
     @Test fun messagesUrdu() { show("ur") { MessagesScreen(PageState(messages, loading = false), noticesActions, {}) {} }; picture("messages-ur") }
 
     @Test fun noticesUrdu() { show("ur") { NoticesScreen(PageState(list, loading = false), true, noticesActions) {} }; picture("notices-ur") }

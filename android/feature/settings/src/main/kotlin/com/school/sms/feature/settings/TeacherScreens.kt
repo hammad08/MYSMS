@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.network.api.Section
 import com.school.sms.core.network.api.TeacherAssignment
+import com.school.sms.core.ui.components.ComingSoon
 import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.ChoiceGrid
 import com.school.sms.core.ui.components.PanelTitle
@@ -90,10 +91,11 @@ class TeacherActions(
     val setPassword: (String, () -> Unit) -> Unit, val give: (String, String?, () -> Unit) -> Unit, val take: (String, () -> Unit) -> Unit, val clear: () -> Unit,
 )
 
+/** [sendingOn]: false until WhatsApp is connected; what the teacher may send is then shown, but cannot be changed. */
 @Composable
-fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit) {
+fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit, sendingOn: Boolean = true) {
     val teacher = state.data?.teacher
-    if (state.data != null && teacher == null) return NewTeacher(state, act, onBack, onRetry)
+    if (state.data != null && teacher == null) return NewTeacher(state, act, onBack, onRetry, sendingOn)
     var name by remember(teacher?.name) { mutableStateOf(teacher?.name.orEmpty()) }
     var giving by remember { mutableStateOf(false) }
     var taking by remember { mutableStateOf<TeacherAssignment?>(null) }
@@ -121,7 +123,7 @@ fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: ()
             })
         }
         SecondaryButton(stringResource(if (d.given.isEmpty()) R.string.teacher_give_first else R.string.teacher_give), { act.clear(); giving = true }, Modifier.fillMaxWidth().padding(16.dp), enabled = !state.busy && t.isActive)
-        SendingSwitches(t.maySend, !state.busy) { act.clear(); act.allowSending(it) }
+        SendingSwitches(t.maySend, sendingOn, !state.busy) { act.clear(); act.allowSending(it) }
         Hint(stringResource(R.string.teacher_limits), Modifier.padding(16.dp))
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton(stringResource(R.string.teacher_new_password), { act.clear(); password = true }, Modifier.fillMaxWidth(), enabled = !state.busy)
@@ -151,7 +153,7 @@ fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: ()
 /** The button always works: a tap says in red what is still wrong, and each message goes away once its field is right. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit) {
+private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit, sendingOn: Boolean) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -181,7 +183,7 @@ private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBac
             PasswordField(password, checked, at(TeacherField.PASSWORD)) { password = it }
             Hint(stringResource(R.string.teacher_first_password))
         }
-        SendingSwitches(send, !state.busy) { send = it }
+        SendingSwitches(send, sendingOn, !state.busy) { send = it }
     }
 }
 
@@ -204,9 +206,14 @@ private fun PasswordField(text: String, checked: Boolean, modifier: Modifier = M
 )
 
 @Composable
-private fun SendingSwitches(send: MaySend, enabled: Boolean, onChange: (MaySend) -> Unit) {
+private fun SendingSwitches(send: MaySend, sendingOn: Boolean, idle: Boolean, onChange: (MaySend) -> Unit) {
     Heading(stringResource(R.string.teacher_can_send))
-    Hint(stringResource(R.string.teacher_can_send_hint), Modifier.padding(16.dp))
+    val enabled = sendingOn && idle
+    if (sendingOn) Hint(stringResource(R.string.teacher_can_send_hint), Modifier.padding(16.dp))
+    else Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+        ComingSoon()
+        Hint(stringResource(UiR.string.ui_soon_why))
+    }
     SendingSwitch(R.string.teacher_send_results, R.string.teacher_send_results_hint, send.results, enabled) { onChange(send.copy(results = it)) }
     SendingSwitch(R.string.teacher_send_diary, null, send.diary, enabled) { onChange(send.copy(diary = it)) }
     SendingSwitch(R.string.teacher_send_notices, null, send.notices, enabled) { onChange(send.copy(notices = it)) }
@@ -218,7 +225,7 @@ private fun SendingSwitch(title: Int, hint: Int?, on: Boolean, enabled: Boolean,
     HorizontalDivider(color = RegisterColors.Rule)
     Row(Modifier.fillMaxWidth().toggleable(on, enabled, Role.Switch, onChange).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(title), color = if (enabled) RegisterColors.Ink else RegisterColors.Quiet, style = MaterialTheme.typography.titleMedium)
             if (hint != null) Hint(stringResource(hint))
         }
         Switch(on, null, enabled = enabled)

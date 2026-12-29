@@ -88,6 +88,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -241,8 +242,8 @@ class ScreensTest {
         if (System.getenv("SCREENS") != null) compose.onRoot().captureRoboImage("build/screens/$name.png", RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
-    private fun me(role: Role, permissions: List<String> = emptyList(), sections: List<String> = emptyList()) =
-        Me("u", "Ms. Nadia Hussain", null, role, "s", "Al-Noor Public School", Language.EN, permissions, sections.map { TeacherAssignment(it, "u", null, it, it, "m", "Mathematics") })
+    private fun me(role: Role, permissions: List<String> = emptyList(), sections: List<String> = emptyList(), sendingOn: Boolean = true) =
+        Me("u", "Ms. Nadia Hussain", null, role, "s", "Al-Noor Public School", Language.EN, permissions, sections.map { TeacherAssignment(it, "u", null, it, it, "m", "Mathematics") }, sendingOn = sendingOn)
 
     private fun day(count: Int, vararg open: Int) = TodayState.Loaded(
         AttendanceDayStatus("2026-12-21", false, (0 until count).map { SectionDayStatus("$it", "Class ${it / 2 + 1}", if (it % 2 == 0) "A" else "B", it !in open, StatusCounts(27, 1, 1, 0).takeIf { _ -> it !in open }) }),
@@ -953,6 +954,45 @@ class ScreensTest {
         assertEquals(listOf<Any?>(listOf("Bilal Khan", "bilal@alnoor.example", "too-short-no-more", MaySend(results = true, notices = true))), log)
     }
 
+    /** Until WhatsApp is connected, what sends to parents is there but grey, and a tap does nothing. */
+    @Test fun homeSendingOff() {
+        val opened = mutableListOf<String>()
+        show("en") { Home(me(Role.ADMIN, sendingOn = false), day(14, 3), opened::add, work = HomeSummary("2026-12-21", emptyList(), emptyList(), school)) }
+        compose.onNodeWithText("Send result cards").performScrollTo().performClick()
+        compose.onNodeWithText("Send a notice").performScrollTo().performClick()
+        assertEquals(emptyList<String>(), opened)
+        compose.onAllNodesWithText("Coming soon").assertCountEquals(2)
+        compose.onNodeWithText("Written by Sara Ahmed").assertDoesNotExist() // a notice that cannot go out yet does not wait for the admin
+        picture("sending-off-home-en")
+    }
+
+    @Test fun homeSendingOffUrdu() {
+        show("ur") { Home(me(Role.ADMIN, sendingOn = false), day(14, 3), work = HomeSummary("2026-12-21", emptyList(), emptyList(), school)) }
+        compose.onNodeWithText("نوٹس بھیجیں").performScrollTo()
+        picture("sending-off-home-ur")
+    }
+
+    @Test fun teacherHomeSendingOff() {
+        val opened = mutableListOf<String>()
+        show("en") { Home(me(Role.TEACHER, listOf("results.send_scoped", "diary.send_scoped"), sendingOn = false), day(2), opened::add) }
+        for (what in listOf("Send result cards", "Send today’s homework", "Write a notice")) compose.onNodeWithText(what).performScrollTo().performClick()
+        assertEquals(emptyList<String>(), opened)
+        picture("sending-off-home-teacher-en")
+    }
+
+    @Test fun newTeacherSendingOff() {
+        show("en") { TeacherScreen(PageState(TeacherData(null)), teacherActions(mutableListOf()), {}, {}, sendingOn = false) }
+        compose.onNodeWithText("Notices").performScrollTo()
+        for (what in listOf("Results", "Daily diary", "Notices")) compose.onNodeWithText(what).assertIsNotEnabled()
+        picture("sending-off-teacher-en")
+    }
+
+    @Test fun newTeacherSendingOffUrdu() {
+        show("ur") { TeacherScreen(PageState(TeacherData(null)), teacherActions(mutableListOf()), {}, {}, sendingOn = false) }
+        compose.onNodeWithText("نوٹس").performScrollTo()
+        picture("sending-off-teacher-ur")
+    }
+
     @Test fun newTeacherWrongUrdu() {
         show("ur") { TeacherScreen(PageState(TeacherData(null)), teacherActions(mutableListOf()), {}, {}) }
         compose.onNode(hasText("پاس ورڈ") and hasSetTextAction()).performTextInput("Jiya1234")
@@ -1352,8 +1392,8 @@ class ScreensTest {
     private fun results(term: Int = 1, locked: Boolean = false) = PageState(SectionResult("5A", term, open(locked), locked, listOf(
         result(1, listOf("42.00", "40.50", "45.00", "41.00"), term), result(2, listOf("30.00", "15.00", "33.00", "28.00"), term), result(3, listOf("35.00", "0", "31.00", "38.00"), term),
     ) + if (locked) emptyList() else listOf(result(4, listOf("44.00", null, null, "40.00"), term))))
-    private fun resultsActions(log: MutableList<Any?> = mutableListOf(), send: Boolean = true) =
-        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {}, { log += "send" }.takeIf { send })
+    private fun resultsActions(log: MutableList<Any?> = mutableListOf(), send: Boolean = true, sendingOn: Boolean = true) =
+        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {}, { log += "send" }.takeIf { send }, sendingOn)
 
     @Test fun classResults() {
         val log = tapped { log -> ResultsScreen(results(), true, resultsActions(log)) {} }
@@ -1366,6 +1406,11 @@ class ScreensTest {
         show("en") { ResultsScreen(results(), true, resultsActions(), 3) {} }
         picture("results-waiting-en")
         compose.onNodeWithText("3 marks here are only on this phone", substring = true).assertIsDisplayed()
+    }
+    @Test fun classResultsSendingOff() {
+        show("en") { ResultsScreen(results(3, true), true, resultsActions(sendingOn = false)) {} }
+        compose.onNodeWithText("Send result cards on WhatsApp (coming soon)").assertIsNotEnabled()
+        picture("sending-off-results-en")
     }
     @Test fun classResultsUrdu() { show("ur") { ResultsScreen(results(3, true), true, resultsActions()) {} }; picture("results-term3-ur") }
     @Config(qualifiers = "w914dp-h411dp-land-xhdpi")

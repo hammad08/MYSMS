@@ -38,6 +38,7 @@ import com.school.sms.core.network.api.SessionsApi
 import com.school.sms.core.network.api.SettingsApi
 import com.school.sms.core.network.api.StudentsApi
 import com.school.sms.core.network.apiCall
+import com.school.sms.core.network.isSendingOn
 import com.school.sms.core.network.fromPhone
 import com.school.sms.core.network.currentClasses
 import com.school.sms.core.ui.SchoolTime
@@ -73,6 +74,8 @@ data class DiaryState(
     /** The subjects this person may write here; null means all. */
     val mine: Set<String>? = emptySet(),
     val maySend: Boolean = false,
+    /** False until WhatsApp is connected: the button is there, but grey. */
+    val sendingOn: Boolean = true,
     /** How many children's parents can get a message. */
     val parents: Int = 0,
     /** With what was changed on this phone and has not reached the school yet. */
@@ -155,7 +158,7 @@ class DiaryViewModel @Inject constructor(
         s.copy(
             entry = entry, waiting = here.count { it.state == ChangeState.WAITING }, problems = here.filter { it.needsPerson },
             queued = queue.any { it.kind == SendStep.DIARY && it.itemId == "${section.id}:${s.date}" && it.state == ChangeState.WAITING },
-            mine = if (who == null) emptySet() else who.subjectsIn(section.id), maySend = who?.maySendDiary == true, sent = s.sent.takeIf { _ -> entry?.version == s.entry?.version },
+            mine = if (who == null) emptySet() else who.subjectsIn(section.id), maySend = who?.maySendDiary == true, sendingOn = who?.isSendingOn == true, sent = s.sent.takeIf { _ -> entry?.version == s.entry?.version },
         )
     }
 

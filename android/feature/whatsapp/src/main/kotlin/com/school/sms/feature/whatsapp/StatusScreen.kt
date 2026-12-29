@@ -46,7 +46,7 @@ import kotlinx.serialization.json.JsonObject
 
 private val WaitingColor = Color(0xFFCDD4EA)
 
-class StatusActions(val fix: (Fix, Message) -> Unit, val retryAll: () -> Unit, val sendToOthers: (String) -> Unit, val home: () -> Unit, val refresh: () -> Unit)
+class StatusActions(val fix: (Fix, Message) -> Unit, val retryAll: () -> Unit, val sendToOthers: (String) -> Unit, val home: () -> Unit, val refresh: () -> Unit, /** False until WhatsApp is connected: nothing can be sent again. */ val sendingOn: Boolean = true)
 
 /** The label of a batch is in English; the term and "all parents" are said in the language of the app. */
 @Composable
@@ -76,7 +76,7 @@ fun StatusScreen(state: PageState<SendStatus>, admin: Boolean, act: StatusAction
     val subtitle = batch?.label?.let { batchTitle(it, batch.ref) }?.let { (a, b) -> stringResource(R.string.wa_pair, if (batch.kind == MessageKind.NOTICE) a else "\u2066$a\u2069", b) }
     SendPage(title, subtitle ?: " ", onBack, data != null, state.failure, act.refresh, state.message, footer = {
         if (data?.sending == true) Text(stringResource(R.string.wa_continues), Modifier.fillMaxWidth(), color = RegisterColors.Quiet, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
-        batch?.ref?.text("notice_id")?.let { id -> SecondaryButton(stringResource(R.string.wa_send_to_others), { act.sendToOthers(id) }, Modifier.fillMaxWidth()) }
+        batch?.ref?.text("notice_id")?.takeIf { act.sendingOn }?.let { id -> SecondaryButton(stringResource(R.string.wa_send_to_others), { act.sendToOthers(id) }, Modifier.fillMaxWidth()) }
         SecondaryButton(stringResource(R.string.wa_home), act.home, Modifier.fillMaxWidth())
     }) {
         if (data == null) return@SendPage
@@ -88,16 +88,16 @@ fun StatusScreen(state: PageState<SendStatus>, admin: Boolean, act: StatusAction
         if (help.isNotEmpty()) {
             item {
                 PartTitle(pluralStringResource(R.plurals.wa_need_help, help.size, help.size), RegisterColors.LightRed, RegisterColors.Red) {
-                    if (help.count { data.trouble(it)?.fix == Fix.RETRY } > 1) TextButton(act.retryAll, Modifier.heightIn(min = 44.dp), !state.busy) { Text(stringResource(R.string.wa_retry_all), color = RegisterColors.Blue, style = MaterialTheme.typography.titleSmall) }
+                    if (act.sendingOn && help.count { data.trouble(it)?.fix == Fix.RETRY } > 1) TextButton(act.retryAll, Modifier.heightIn(min = 44.dp), !state.busy) { Text(stringResource(R.string.wa_retry_all), color = RegisterColors.Blue, style = MaterialTheme.typography.titleSmall) }
                 }
             }
             if (help.any(asksAdmin)) item { AskAdmin() }
-            troubled(help, data, RegisterColors.Red, admin, !state.busy) { fix, m -> if (fix == Fix.RETRY_ANYWAY) risky = m else act.fix(fix, m) }
+            troubled(help, data, RegisterColors.Red, admin, act.sendingOn, !state.busy) { fix, m -> if (fix == Fix.RETRY_ANYWAY) risky = m else act.fix(fix, m) }
         }
         if (left.isNotEmpty()) {
             item { PartTitle(pluralStringResource(R.plurals.wa_not_sent_to, left.size, left.size), RegisterColors.LightAmber, RegisterColors.Amber) }
             if (left.any(asksAdmin) && help.none(asksAdmin)) item { AskAdmin() }
-            troubled(left, data, RegisterColors.Amber, admin, !state.busy, act.fix)
+            troubled(left, data, RegisterColors.Amber, admin, act.sendingOn, !state.busy, act.fix)
         }
         if (rest.isNotEmpty()) {
             if (help.isNotEmpty() || left.isNotEmpty()) item { PartTitle(stringResource(R.string.wa_everyone_else)) }
@@ -107,10 +107,10 @@ fun StatusScreen(state: PageState<SendStatus>, admin: Boolean, act: StatusAction
     risky?.let { m -> AskAgain(m.studentName.orEmpty(), { act.fix(Fix.RETRY_ANYWAY, m); risky = null }) { risky = null } }
 }
 
-private fun LazyListScope.troubled(messages: List<Message>, data: SendStatus, tone: Color, admin: Boolean, enabled: Boolean, onFix: (Fix, Message) -> Unit) = items(messages, key = { it.id }) { m ->
+private fun LazyListScope.troubled(messages: List<Message>, data: SendStatus, tone: Color, admin: Boolean, sendingOn: Boolean, enabled: Boolean, onFix: (Fix, Message) -> Unit) = items(messages, key = { it.id }) { m ->
     val trouble = data.trouble(m) ?: return@items
     ChildRow(m.studentName.orEmpty(), null, false, stringResource(trouble.text), tone) {
-        trouble.fix?.takeIf { it.open(admin) }?.let { FixButton(it, m.studentName.orEmpty(), enabled) { onFix(it, m) } }
+        trouble.fix?.takeIf { it.open(admin) && (sendingOn || it != Fix.RETRY && it != Fix.RETRY_ANYWAY && it != Fix.SEND_ANEW) }?.let { FixButton(it, m.studentName.orEmpty(), enabled) { onFix(it, m) } }
     }
 }
 
