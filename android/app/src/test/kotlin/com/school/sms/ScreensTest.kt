@@ -895,16 +895,49 @@ class ScreensTest {
     @Test fun newTeacher() {
         val log = tapped { log -> TeacherScreen(PageState(TeacherData(null)), teacherActions(log), {}, {}) }
         fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performTextInput(text)
+        // Nothing is red before the first tap, and a tap says what is missing.
+        compose.onNodeWithText("Enter the teacher's name.").assertDoesNotExist()
+        compose.onNodeWithText("Add teacher").performClick()
+        for (needed in listOf("Enter the teacher's name.", "Enter the teacher's email.", "Enter a password of at least 10 characters.")) compose.onNodeWithText(needed).assertExists()
         type("Teacher's name", "Bilal Khan")
-        type("Email for signing in", "bilal@alnoor.example")
+        type("Email for signing in", "bilal@alnoor")
         type("Password", "too-short")
-        compose.onNodeWithText("Add teacher").assertIsNotEnabled()
+        compose.onNodeWithText("Enter the teacher's name.").assertDoesNotExist()
+        compose.onNodeWithText("Too short. Use at least 10 characters. This has 9.").assertExists()
+        compose.onNodeWithText("This email is not complete. For example name@school.com.").assertExists()
+        compose.onNodeWithText("Notices").performScrollTo()
+        compose.onNodeWithText("Add teacher").performClick()
+        compose.onNodeWithText("Email for signing in").assertIsDisplayed() // back to the first field in red
+        picture("setup-teacher-new-wrong-en")
+        assertEquals(emptyList<Any?>(), log)
+        type("Email for signing in", ".example")
         type("Password", "-no-more")
+        compose.onNodeWithText("Some fields need a look. They are marked in red.").assertDoesNotExist()
         compose.onNodeWithText("Results").performScrollTo().performClick()
         compose.onNodeWithText("Notices").performScrollTo().performClick()
         picture("setup-teacher-new-en")
         compose.onNodeWithText("Add teacher").performClick()
         assertEquals(listOf<Any?>(listOf("Bilal Khan", "bilal@alnoor.example", "too-short-no-more", MaySend(results = true, notices = true))), log)
+    }
+
+    @Test fun newTeacherWrongUrdu() {
+        show("ur") { TeacherScreen(PageState(TeacherData(null)), teacherActions(mutableListOf()), {}, {}) }
+        compose.onNode(hasText("پاس ورڈ") and hasSetTextAction()).performTextInput("Jiya1234")
+        tap("استاد شامل کریں")
+        picture("setup-teacher-new-wrong-ur")
+    }
+
+    @Test fun newPasswordForATeacher() {
+        val log = tapped { log -> TeacherScreen(PageState(teacher), teacherActions(log), {}, {}) }
+        compose.onNodeWithText("Set a new password").performScrollTo().performClick()
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("Jiya1234")
+        tap("Save")
+        compose.onNodeWithText("Too short. Use at least 10 characters. This has 8.").assertExists()
+        screen("setup-teacher-password-short-en")
+        assertEquals(emptyList<Any?>(), log)
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("56")
+        tap("Save")
+        assertEquals(listOf<Any?>("Jiya123456"), log)
     }
 
     @Test fun attendanceTimes() {
