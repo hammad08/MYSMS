@@ -39,4 +39,20 @@ interface SchoolsApi {
         @Path("id") id: String,
         @Body body: AdminCreate,
     ): StaffUser
+
+    /** List the admins of a school. Roles: super_admin. */
+    @GET("schools/{id}/admins")
+    suspend fun listSchoolAdmins(
+        @Path("id") id: String,
+        @Query("page") page: Int? = null,
+        @Query("page_size") pageSize: Int? = null,
+    ): StaffUserPage
+
+    /** Give a school's admin a new password. Roles: super_admin. */
+    @PATCH("schools/{id}/admins/{admin_id}")
+    suspend fun updateSchoolAdmin(
+        @Path("id") id: String,
+        @Path("admin_id") adminId: String,
+        @Body body: AdminUpdate,
+    ): StaffUser
 }

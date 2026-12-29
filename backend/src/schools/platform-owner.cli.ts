@@ -3,7 +3,7 @@ import { UsageError } from './create-school.cli';
 
 export const OWNER_USAGE = `Usage: npm run platform-owner -- create --email you@example.org --name "Full name"
        npm run platform-owner -- whatsapp --email you@example.org --api https://api.yourschool.org
-The platform owner runs the system for all schools and holds the WhatsApp connection. This account is not for the app.
+The platform owner runs the system for all schools: signs in to the app to add schools and their admins, and holds the WhatsApp connection.
 create    makes the account. Needs OWNER_PASSWORD (at least 12 characters) and the variables of the API.
 whatsapp  signs in to the running API, stores the WhatsApp details that are set, and asks Meta which templates are approved.
           Needs OWNER_PASSWORD. Reads WA_PHONE_NUMBER_ID, WA_BUSINESS_ACCOUNT_ID, WA_ACCESS_TOKEN, WA_APP_SECRET, WA_VERIFY_TOKEN;

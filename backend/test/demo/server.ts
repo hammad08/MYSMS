@@ -34,6 +34,7 @@ async function main() {
   await t.db.admin.query(`UPDATE whatsapp_templates SET status = 'approved'`);
   const school = await call(platform, 'POST', '/schools', { name: 'Demo Public School', first_admin: { name: 'Demo Admin', email: 'admin@demo.test', temporary_password: PASSWORD } });
   await t.app.get(SchoolsService).addGate(school.id, { name: 'Main gate', email: 'gate@demo.test', password: PASSWORD }, { id: null, role: 'system', name: 'demo' });
+  t.supabase.addUser({ email: 'owner@demo.test', password: PASSWORD, role: 'super_admin', name: 'Demo Owner' });
   const admin = (await call(null, 'POST', '/auth/login', { email: 'admin@demo.test', password: PASSWORD })).access_token;
   const post = (path: string, body: object) => call(admin, 'POST', path, body);
 
@@ -85,7 +86,7 @@ async function main() {
 
   const worker = t.app.get(OutboxWorker);
   setInterval(() => void worker.tick({ limit: 50 }).catch((e) => console.error(e)), 2000);
-  console.log(`Demo API on http://localhost:${PORT}/api/v1 (from the Android emulator: http://10.0.2.2:${PORT}/api/v1/)\nSign in as admin@demo.test, teacher@demo.test or gate@demo.test, password ${PASSWORD}. No message leaves this computer. A message to ${NOT_ON_WHATSAPP} fails, as for a number that is not on WhatsApp.`);
+  console.log(`Demo API on http://localhost:${PORT}/api/v1 (from the Android emulator: http://10.0.2.2:${PORT}/api/v1/)\nSign in as owner@demo.test (adds schools), admin@demo.test, teacher@demo.test or gate@demo.test, password ${PASSWORD}. No message leaves this computer. A message to ${NOT_ON_WHATSAPP} fails, as for a number that is not on WhatsApp.`);
   if (process.env.DEMO_READY_FILE) writeFileSync(process.env.DEMO_READY_FILE, 'ready');
 }
 void main().catch((e) => { console.error(e); process.exit(1); });

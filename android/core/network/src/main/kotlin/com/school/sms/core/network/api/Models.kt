@@ -18,6 +18,12 @@ data class AdminCreate(
     @SerialName("temporary_password") val temporaryPassword: String? = null,
 )
 
+@Serializable
+data class AdminUpdate(
+    /** A new password from the platform owner, for an admin who forgot theirs. */
+    @SerialName("temporary_password") val temporaryPassword: String,
+)
+
 /** What the next generated number would look like. Read only: does not consume the counter. */
 @Serializable
 data class AdmissionNumberPreview(

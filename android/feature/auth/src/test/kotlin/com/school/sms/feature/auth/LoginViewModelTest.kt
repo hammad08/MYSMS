@@ -3,8 +3,6 @@ package com.school.sms.feature.auth
 import com.school.sms.core.network.SecretStore
 import com.school.sms.core.network.SessionState
 import com.school.sms.core.network.SessionStore
-import com.school.sms.core.network.SignOutCall
-import com.school.sms.core.network.Tokens
 import com.school.sms.core.network.api.AuthApi
 import com.school.sms.core.network.api.Language
 import com.school.sms.core.network.api.LoginRequest
@@ -15,7 +13,6 @@ import com.school.sms.core.network.api.TokenPairTokenType
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.mockk
-import io.mockk.verify
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -35,12 +32,11 @@ import com.school.sms.core.ui.R as UiR
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
     private val api = mockk<AuthApi>()
-    private val signOut = mockk<SignOutCall>(relaxed = true)
     private val session = SessionStore(object : SecretStore {
         override fun read(): String? = null
         override fun write(value: String?) = Unit
     })
-    private val model by lazy { LoginViewModel(api, session, signOut).apply { setEmail(" a@b.test "); setPassword("secret") } }
+    private val model by lazy { LoginViewModel(api, session).apply { setEmail(" a@b.test "); setPassword("secret") } }
 
     @Before fun before() = Dispatchers.setMain(UnconfinedTestDispatcher())
     @After fun after() = Dispatchers.resetMain()
@@ -78,11 +74,9 @@ class LoginViewModelTest {
         assertTrue(session.state.value is SessionState.SignedOut)
     }
 
-    @Test fun `the platform owner is not let in, and the sign-in is revoked`() {
+    @Test fun `the platform owner signs in here too`() {
         coEvery { api.login(any()) } returns pair(Role.SUPER_ADMIN)
         model.signIn()
-        assertEquals(R.string.auth_not_for_app, model.state.value.message)
-        assertTrue(session.state.value is SessionState.SignedOut)
-        verify { signOut.send(Tokens("access", "refresh", "u")) }
+        assertEquals(Role.SUPER_ADMIN, (session.state.value as SessionState.SignedIn).me.role)
     }
 }

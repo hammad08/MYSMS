@@ -11,7 +11,8 @@ sealed interface GuardDecision {
  * - No session: only public routes, everything else goes to Login.
  * - Gate: Scanner only, everything else goes to Scanner.
  * - Teacher: admin-only routes redirect to Home (and are hidden by [visible]).
- * - Admin: everything.
+ * - Admin: everything of the school.
+ * - Owner of the platform: the list of schools and their admins, and no school's own screens.
  * The server enforces the same rules; this only shapes the client.
  */
 object RouteGuard {
@@ -21,6 +22,7 @@ object RouteGuard {
         null -> Route.Login
         Role.GATE -> Route.Scanner
         Role.ADMIN, Role.TEACHER -> Route.Home
+        Role.OWNER -> Route.Schools
     }
 
     fun decide(role: Role?, target: Route): GuardDecision {

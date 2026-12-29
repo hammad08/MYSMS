@@ -1,13 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { ApiError } from '../common/errors/api-error';
-import { paginate, skipTake } from '../common/http/pagination';
+import { paginate, PaginationQuery, skipTake } from '../common/http/pagination';
 import { RequestContext } from '../tenancy/request-context';
 import { SystemTx } from '../tenancy/system-tx';
 import { StaffAccountService, toStaffUser } from '../staff/staff-account.service';
 import { AdminCreateDto } from '../staff/staff.dto';
 import { toSchoolDto } from './school.mapper';
 import { SchoolCreateDto, SchoolListQuery, SchoolUpdateDto } from './schools.dto';
+
+/** Names the field, so that the app can tell it from an email that is taken. */
+const nameTaken = () => ApiError.conflict('A school with this name already exists', [{ field: 'name', code: 'taken', message: 'A school with this name already exists' }]);
 
 export interface Actor { id?: string | null; role?: string | null; name?: string | null }
 
@@ -26,7 +29,7 @@ export class SchoolsService {
   createSchool(dto: SchoolCreateDto, actor?: Actor) {
     return this.scoped(() => this.sys.run(async (db) => {
       const dup = await db.school.findFirst({ where: { name: { equals: dto.name, mode: 'insensitive' }, deletedAt: null } });
-      if (dup) throw ApiError.conflict('A school with this name already exists');
+      if (dup) throw nameTaken();
       const school = await db.school.create({ data: { name: dto.name } });
       const settings = await db.schoolSettings.create({ data: { schoolId: school.id, defaultLanguage: dto.default_language ?? 'en' } });
       await this.accounts.create(db, {
@@ -61,7 +64,7 @@ export class SchoolsService {
       const cur = await this.find(db, id);
       if (dto.name && dto.name.toLowerCase() !== cur.name.toLowerCase()) {
         const dup = await db.school.findFirst({ where: { name: { equals: dto.name, mode: 'insensitive' }, deletedAt: null, id: { not: id } } });
-        if (dup) throw ApiError.conflict('A school with this name already exists');
+        if (dup) throw nameTaken();
       }
       const school = await db.school.update({ where: { id }, data: { ...(dto.name !== undefined ? { name: dto.name } : {}), ...(dto.is_active !== undefined ? { isActive: dto.is_active } : {}) } });
       const settings = dto.default_language !== undefined
@@ -81,6 +84,27 @@ export class SchoolsService {
       await this.audit.log('staff.create', 'staff', gate.authUserId, { after: { name: gate.name, email: gate.email, role: 'gate' } }, { schoolId, ...this.actorOpt(actor) });
       return toStaffUser(gate);
     }));
+  }
+
+  listAdmins(schoolId: string, q: PaginationQuery) {
+    return this.sys.run(async (db) => {
+      await this.find(db, schoolId);
+      const where = { schoolId, role: 'admin', deletedAt: null };
+      const [rows, total] = await Promise.all([db.staffProfile.findMany({ where, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }], ...skipTake(q) }), db.staffProfile.count({ where })]);
+      return paginate(rows.map(toStaffUser), total, q);
+    });
+  }
+
+  /** Only for admins: a school's teachers get their passwords from its admin. */
+  setAdminPassword(schoolId: string, adminId: string, password: string) {
+    return this.sys.run(async (db) => {
+      await this.find(db, schoolId);
+      const admin = await db.staffProfile.findFirst({ where: { schoolId, authUserId: adminId, role: 'admin', deletedAt: null } });
+      if (!admin) throw ApiError.notFound('Admin not found');
+      await this.audit.log('staff.password_reset', 'staff', admin.authUserId, { after: { name: admin.name, role: 'admin' } }, { schoolId });
+      await this.accounts.setPassword(admin.authUserId, password); // last: when it fails, the log says nothing
+      return toStaffUser(admin);
+    });
   }
 
   addAdmin(schoolId: string, dto: AdminCreateDto) {

@@ -3,7 +3,7 @@
 An Android app and server for running a school: students, attendance with QR cards, exams in three terms, a daily diary, and messages to parents on WhatsApp. The app is in English and Urdu.
 
 - [Set up your school](#set-up-your-school): the first steps in the app, for the school's admin
-- [A test server without commands](docs/deploy/render.md), and [a login for another tester's school](docs/deploy/render.md#another-school-for-a-tester)
+- [A test server without commands](docs/deploy/render.md), and [the owner login, which adds schools](docs/deploy/render.md#the-owner-login-and-more-schools)
 - [The server for a real school](docs/deploy/README.md), [releasing the Android app](docs/deploy/android-release.md), [setting up WhatsApp with Meta](docs/meta/pilot-checklist.md)
 - For developers: [state of the project](docs/STATUS.md), [architecture](ARCHITECTURE-v2.md)
 

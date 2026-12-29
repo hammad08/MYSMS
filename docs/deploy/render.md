@@ -38,16 +38,29 @@ For trying the app on real phones: an online server with no commands to type. Wr
 
 The address is built into the app: `./gradlew assembleDemo -PschoolApiUrl=https://YOUR-NAME.onrender.com/api/v1/`. The APK can be shared as a file or link; the phone asks to allow installing from there.
 
-## Another school for a tester
+## The owner login, and more schools
 
-Each tester who should see everything needs a school of their own; its data is kept apart from all others. In Render, open the service, **Environment**, and set these five, as at the first start:
+The owner login is yours alone. It opens the same app, but shows only the list of schools: there you add a school and get the login for its admin. It sees no students, marks or messages.
+
+1. In Render, open the service, **Environment**, and add:
+   - `SETUP_OWNER_EMAIL`: an email that no other login uses, so not the one of a school's admin
+   - `SETUP_OWNER_PASSWORD`: a new password, at least 12 characters
+2. Save and deploy. The log says `Owner login made`.
+3. Delete `SETUP_OWNER_PASSWORD` again. The database password is not needed for this.
+4. Sign in to the app with it, tap **Add a school**, and send the login that is shown to the school's admin.
+
+An admin who forgot their password gets a new one there too: open the school, **New password**. If you forget your own, delete your user in Supabase (**Authentication**, **Users**) and do the steps above again; the schools are not touched.
+
+### Without the owner login
+
+In Render, open the service, **Environment**, and set these five, as at the first start:
 
 - `SETUP_DB_PASSWORD`: the Supabase database password again
 - `SETUP_SCHOOL_NAME`: a name no school has yet
-- `SETUP_ADMIN_NAME`, `SETUP_ADMIN_EMAIL`: the tester. The email must not be used for any other account
+- `SETUP_ADMIN_NAME`, `SETUP_ADMIN_EMAIL`: the school's admin. The email must not be used for any other account
 - `SETUP_ADMIN_PASSWORD`: a first password for them, at least 10 characters
 
-Save and deploy. When the log says `School "…" and its admin made`, delete the two passwords again and give the tester the app, the email and the password. Schools that are there already are not changed.
+Save and deploy. When the log says `School "…" and its admin made`, delete the two passwords again and give the admin the app, the email and the password. Schools that are there already are not changed.
 
 ## Later
 

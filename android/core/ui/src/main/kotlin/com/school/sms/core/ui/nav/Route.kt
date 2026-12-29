@@ -1,27 +1,36 @@
 package com.school.sms.core.ui.nav
 
 /** Roles from ARCHITECTURE.md section 1.1. Plain Kotlin: no Android dependencies. */
-enum class Role { ADMIN, TEACHER, GATE }
+enum class Role {
+    ADMIN, TEACHER, GATE,
+
+    /** Runs the app for all schools: adds schools and their admins, and sees no students. */
+    OWNER,
+}
 
 /** Who may open a route. */
 enum class Access {
     /** Reachable without a session (splash, login). */
     PUBLIC,
 
-    /** Any signed-in role, including the gate account. */
+    /** Everybody of a school, including the gate account. */
     ANY_ROLE,
 
     /** Admin and teacher. Gate is excluded. */
     STAFF,
 
     /** Admin only. Hidden from teachers; the server refuses them too. */
-    ADMIN_ONLY;
+    ADMIN_ONLY,
+
+    /** The platform owner only, who opens nothing else. */
+    OWNER_ONLY;
 
     fun allows(role: Role): Boolean = when (this) {
         PUBLIC -> true
-        ANY_ROLE -> true
+        ANY_ROLE -> role != Role.OWNER
         STAFF -> role == Role.ADMIN || role == Role.TEACHER
         ADMIN_ONLY -> role == Role.ADMIN
+        OWNER_ONLY -> role == Role.OWNER
     }
 }
 
@@ -113,6 +122,10 @@ sealed class Route(val pattern: String, val title: String, val access: Access) {
     data object SettingsWhatsApp : Route("settings/whatsapp", "WhatsApp", Access.ADMIN_ONLY)
     data object SettingsAuditLogs : Route("settings/audit-logs", "Audit logs", Access.ADMIN_ONLY)
 
+    // The platform owner
+    data object Schools : Route("schools", "Schools", Access.OWNER_ONLY)
+    data object School : Route("schools/{schoolId}", "School", Access.OWNER_ONLY)
+
     private companion object {
         // Android's regex engine refuses a closing brace without a backslash; the one on a computer, where the tests run, does not.
         @Suppress("RegExpRedundantEscape")
@@ -134,13 +147,14 @@ object RouteCatalog {
         Route.SendReportsWizard, Route.SendReportsOf, Route.SendReportsStatus, Route.SendNoticeCompose, Route.SendNoticeWrite, Route.SendNoticeAudience,
         Route.SettingsHome, Route.SettingsSchool, Route.SettingsSessions, Route.SettingsStructure, Route.SettingsSubjects,
         Route.SettingsTeachers, Route.SettingsTeacher, Route.SettingsLateCutoff, Route.SettingsAdmission, Route.SettingsWhatsApp, Route.SettingsAuditLogs,
+        Route.Schools, Route.School,
     )
 
     /** The tabs at the bottom, in order. */
     fun tabs(role: Role?): List<Route> = when (role) {
         Role.ADMIN -> listOf(Route.Home, Route.StudentList, Route.AttendanceHome, Route.ExamsTermPicker, Route.SendNoticeCompose)
         Role.TEACHER -> listOf(Route.Home, Route.AttendanceHome, Route.ExamsTermPicker, Route.DiaryPicker, Route.StudentList)
-        Role.GATE, null -> emptyList()
+        Role.GATE, Role.OWNER, null -> emptyList()
     }
 
     /** Screens that belong to Home and keep the tabs in reach. The others have a form or a choice to finish first. */

@@ -131,7 +131,9 @@ const CASES: Record<string, Case> = {
   'POST /notices/:id/preview': { roles: AT, path: byId('/notices', () => x.notice, '/preview'), body: () => ({}) }, 'POST /notices/:id/send': { roles: AT, path: byId('/notices', () => x.notice, '/send'), body: () => ({ confirm_recipient_count: 3 }) },
 
   'POST /schools': { roles: ['platform'], own: true, body: () => ({ name: 'Gamma', first_admin: { name: 'G', email: 'g@gamma.test' } }) }, 'GET /schools': { roles: ['platform'] }, 'GET /schools/:id': { roles: ['platform'], path: byId('/schools', () => A.schoolId) },
-  'PATCH /schools/:id': { roles: ['platform'], path: byId('/schools', () => A.schoolId), body: () => ({ name: 'Alpha 2' }) }, 'POST /schools/:id/admins': { roles: ['platform'], path: byId('/schools', () => A.schoolId, '/admins'), body: () => ({ name: 'Second', email: 'second@alpha.test' }) },
+  'PATCH /schools/:id': { roles: ['platform'], path: byId('/schools', () => A.schoolId), body: () => ({ name: 'Alpha 2' }) }, 'GET /schools/:id/admins': { roles: ['platform'], path: byId('/schools', () => A.schoolId, '/admins') },
+  'PATCH /schools/:id/admins/:adminId': { roles: ['platform'], path: byId('/schools', () => `${A.schoolId}/admins/${A.adminUserId}`), body: () => ({ temporary_password: 'Fresh-pass-12345' }) },
+  'POST /schools/:id/admins': { roles: ['platform'], path: byId('/schools', () => A.schoolId, '/admins'), body: () => ({ name: 'Second', email: 'second@alpha.test' }) },
   'GET /platform/whatsapp/config': { roles: ['platform'] }, 'PUT /platform/whatsapp/config': { roles: ['platform'], body: () => ({ send_rate_per_sec: 70 }) },
   'GET /platform/whatsapp/templates': { roles: ['platform'] }, 'POST /platform/whatsapp/templates/sync': { roles: ['platform'] },
   'POST /platform/whatsapp/templates': { roles: ['platform'], body: () => ({}) }, 'PATCH /platform/whatsapp/templates/:id': { roles: ['platform'], path: byId('/platform/whatsapp/templates', () => x.template), body: () => ({}) },

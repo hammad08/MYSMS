@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
@@ -367,6 +368,59 @@ class DemoAppTest {
         compose.onNodeWithText("Bilal Ahmed", substring = true).performClick()
         see(hasText("****", substring = true))
         for (hidden in listOf("Father's CNIC", "Edit student", "Student card")) compose.onNodeWithText(hidden).assertDoesNotExist()
+    }
+
+    @Test fun `the platform owner adds a school, whose admin signs in with the login shown and sees nothing of the other school`() {
+        assumeNotNull(System.getenv("DEMO_API_URL"))
+        cable = Cable(3001, 3000)
+        fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
+        fun password(): String {
+            val shown = SemanticsMatcher("a password") { n -> n.config.getOrNull(SemanticsProperties.Text)?.any { PASSWORD.matches(it.text) } == true }
+            see(shown)
+            return compose.onNode(shown).fetchSemanticsNode().config[SemanticsProperties.Text].first { PASSWORD.matches(it.text) }.text
+        }
+        signIn("owner", "Add a school")
+        see(hasText("Demo Public School"))
+        compose.onNodeWithText("Add a school").performClick()
+        see(hasText("School name") and hasSetTextAction())
+        type("School name", "demo public school")
+        type("Admin’s name", "Sana Mir")
+        type("Email for signing in", "principal@demo.test")
+        compose.onNodeWithText("Add school and make login").performClick()
+        see(hasText("There is already a school with this name.", substring = true))
+        compose.onNode(hasText("School name") and hasSetTextAction()).performScrollTo().performTextReplacement("Hill School")
+        compose.onNodeWithText("Add school and make login").performClick()
+        val first = password()
+        compose.onNodeWithText("Send login").performClick()
+        @Suppress("DEPRECATION")
+        val sent = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!.getStringExtra(android.content.Intent.EXTRA_TEXT)!!
+        assertTrue(sent, "Hill School" in sent && "principal@demo.test" in sent && first in sent)
+        // The admin forgot it: the new one replaces it.
+        compose.onNodeWithText("New password").performScrollTo().performClick()
+        see(hasText("Make a new password for Sana Mir?"))
+        compose.onAllNodesWithText("New password").onLast().performClick()
+        compose.waitUntilDoesNotExist(hasText("Make a new password for Sana Mir?"), WAIT)
+        val second = password()
+        assertFalse(first == second)
+        compose.onNodeWithContentDescription("Back").performClick()
+        see(hasText("Hill School") and hasClickAction())
+        compose.onNodeWithText("Hill School").performClick()
+        see(hasText("Sana Mir"))
+        compose.onNodeWithText(second).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Back").performClick()
+        see(hasContentDescription("Sign out"))
+        compose.onNodeWithContentDescription("Sign out").performClick()
+
+        signIn("principal", "Set up your school", second)
+        compose.onNodeWithText("Hill School").assertExists()
+        val token = signInDirectly("principal", second)
+        for (path in listOf("/students", "/teachers", "/classes", "/notices")) assertTrue(path, "\"total\":0" in call(path, token))
+        val ali = Regex("\"id\":\"([^\"]+)").find(call("/students?q=Ali%20Raza", adminToken))!!.groupValues[1]
+        assertTrue("\"not_found\"" in call("/students/$ali", token))
+        // The owner sees schools, and no student of any.
+        val owner = signInDirectly("owner")
+        assertTrue("\"forbidden\"" in call("/students", owner))
+        assertTrue("\"forbidden\"" in call("/schools", token))
     }
 
     @Test fun `a class and a teacher set up without internet arrive later, and the teacher signs in`() {
@@ -773,8 +827,8 @@ class DemoAppTest {
     private val http = OkHttpClient()
     private val token by lazy { signInDirectly("teacher") }
     private val adminToken by lazy { signInDirectly("admin") }
-    private fun signInDirectly(who: String): String {
-        val body = """{"email":"$who@demo.test","password":"demo-password"}""".toRequestBody("application/json".toMediaType())
+    private fun signInDirectly(who: String, password: String = "demo-password"): String {
+        val body = """{"email":"$who@demo.test","password":"$password"}""".toRequestBody("application/json".toMediaType())
         return http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!! + "auth/login").post(body).build()).execute().use { Regex("\"access_token\":\"([^\"]+)").find(it.body!!.string())!!.groupValues[1] }
     }
     private fun call(path: String, token: String = this.token) = http.newCall(Request.Builder().url(System.getenv("DEMO_API_URL")!!.trimEnd('/') + path).header("Authorization", "Bearer $token").build()).execute().use { it.body!!.string() }
@@ -784,6 +838,7 @@ class DemoAppTest {
 
     companion object {
         private const val WAIT = 15_000L
+        private val PASSWORD = Regex("[A-Z][a-z2-9]{3}-[a-z2-9]{4}-[a-z2-9]{4}")
         private val NUMBER = hasText("Admission no. ", substring = true)
 
         /** [jobs], and a network: Robolectric's own one says that it does not lead to the internet. */

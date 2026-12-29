@@ -66,6 +66,8 @@
     <string name="log_session_current">موجودہ تعلیمی سال بدلا</string>
     <string name="log_session_delete">تعلیمی سال حذف کیا</string>
     <string name="log_session_update">تعلیمی سال بدلا</string>
+    <string name="log_admin_create">ایڈمن شامل کیا</string>
+    <string name="log_admin_password">ایڈمن کو نیا پاس ورڈ دیا</string>
     <string name="log_staff_can_send">استاد کی والدین کو بھیجنے کی اجازت بدلی</string>
     <string name="log_staff_create">استاد شامل کیا</string>
     <string name="log_staff_delete">استاد ہٹایا</string>
