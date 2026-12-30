@@ -995,7 +995,7 @@ class ScreensTest {
 
     @Test fun newTeacherWrongUrdu() {
         show("ur") { TeacherScreen(PageState(TeacherData(null)), teacherActions(mutableListOf()), {}, {}) }
-        compose.onNode(hasText("پاس ورڈ") and hasSetTextAction()).performTextInput("Jiya1234")
+        compose.onNode(hasText("پاس ورڈ") and hasSetTextAction()).performTextInput("Sample12")
         tap("استاد شامل کریں")
         picture("setup-teacher-new-wrong-ur")
     }
@@ -1003,14 +1003,14 @@ class ScreensTest {
     @Test fun newPasswordForATeacher() {
         val log = tapped { log -> TeacherScreen(PageState(teacher), teacherActions(log), {}, {}) }
         compose.onNodeWithText("Set a new password").performScrollTo().performClick()
-        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("Jiya1234")
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("Sample12")
         tap("Save")
         compose.onNodeWithText("Too short. Use at least 10 characters. This has 8.").assertExists()
         screen("setup-teacher-password-short-en")
         assertEquals(emptyList<Any?>(), log)
         compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("56")
         tap("Save")
-        assertEquals(listOf<Any?>("Jiya123456"), log)
+        assertEquals(listOf<Any?>("Sample1256"), log)
     }
 
     @Test fun attendanceTimes() {

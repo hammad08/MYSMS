@@ -52,9 +52,9 @@ class SetupTest {
 
     @Test fun `a new teacher needs a name, a whole email and ten characters`() {
         assertEquals(TeacherField.entries, teacherProblems(" ", "", ""))
-        assertEquals(listOf(TeacherField.PASSWORD), teacherProblems("Jiya", "jiya@school.com", "Jiya1234"))
-        assertEquals(emptyList<TeacherField>(), teacherProblems("Jiya", "jiya.k@mail.school.edu.pk", "Jiya123456"))
-        for (email in listOf("jiya", "jiya@", "@school.com", "jiya@school", "jiya@school.", "jiya@@school.com")) assertEquals(email, listOf(TeacherField.EMAIL), teacherProblems("Jiya", email, "Jiya123456"))
+        assertEquals(listOf(TeacherField.PASSWORD), teacherProblems("Sana", "sana@green.example", "Sample12"))
+        assertEquals(emptyList<TeacherField>(), teacherProblems("Sana", "sana.k@mail.green.example", "Sample1256"))
+        for (email in listOf("sana", "sana@", "@school.com", "sana@school", "sana@school.", "sana@@school.com")) assertEquals(email, listOf(TeacherField.EMAIL), teacherProblems("Sana", email, "Sample1256"))
     }
 
     @Test fun `a school year is named after its dates`() {
