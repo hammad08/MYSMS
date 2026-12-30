@@ -49,7 +49,7 @@ The owner login is yours alone. It opens the same app, but shows only the list o
 3. Delete `SETUP_OWNER_PASSWORD` again. The database password is not needed for this.
 4. Sign in to the app with it, tap **Add a school**, and send the login that is shown to the school's admin.
 
-An admin who forgot their password gets a new one there too: open the school, **New password**. If you forget your own, delete your user in Supabase (**Authentication**, **Users**) and do the steps above again; the schools are not touched.
+An admin who forgot their password gets a new one there too: open the school, **New password**. The app makes one, or you type your own. If you forget your own, delete your user in Supabase (**Authentication**, **Users**) and do the steps above again; the schools are not touched.
 
 ### Without the owner login
 

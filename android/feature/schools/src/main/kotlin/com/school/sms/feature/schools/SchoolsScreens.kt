@@ -48,7 +48,7 @@ import com.school.sms.core.ui.components.SchoolTextField
 import com.school.sms.core.ui.components.SecondaryButton
 import com.school.sms.core.ui.components.WorkRow
 import com.school.sms.core.ui.page.CancelButton
-import com.school.sms.core.ui.page.ConfirmPanel
+import com.school.sms.core.ui.page.DangerButton
 import com.school.sms.core.ui.page.FormPage
 import com.school.sms.core.ui.page.Heading
 import com.school.sms.core.ui.page.Hint
@@ -59,6 +59,10 @@ import com.school.sms.core.ui.theme.RegisterColors
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import com.school.sms.core.ui.R as UiR
+
+/** The server takes nothing shorter or longer. */
+private const val PASSWORD_LENGTH = 10
+private const val PASSWORD_MAX = 72
 
 @Composable
 private fun added(school: School) =
@@ -80,7 +84,9 @@ fun SchoolsScreen(state: PageState<List<School>>, onOpen: (String) -> Unit, onRe
 }
 
 class SchoolActions(
-    val create: (String, Language, String, String) -> Unit, val addAdmin: (String, String, () -> Unit) -> Unit, val newPassword: (StaffUser, () -> Unit) -> Unit, val clear: () -> Unit,
+    val create: (String, Language, String, String) -> Unit, val addAdmin: (String, String, () -> Unit) -> Unit,
+    /** Null when the app makes the password. */
+    val newPassword: (StaffUser, String?, () -> Unit) -> Unit, val clear: () -> Unit,
 )
 
 /** One school with its admins, or the form for a new one. [login] was made a moment ago and is shown only now. */
@@ -101,7 +107,7 @@ fun SchoolScreen(state: PageState<SchoolData>, login: NewLogin?, act: SchoolActi
             Hint(stringResource(R.string.schools_apart))
         }
     }
-    renewing?.let { a -> ConfirmPanel(stringResource(R.string.schools_new_password_title, a.name), stringResource(R.string.schools_new_password_text), stringResource(R.string.schools_new_password), state.busy, state.message, { act.newPassword(a) { renewing = null } }) { renewing = null } }
+    renewing?.let { a -> PasswordPanel(a.name, state, act.clear, { act.newPassword(a, it) { renewing = null } }) { renewing = null } }
     if (adding) BottomPanel({ adding = false }) {
         var name by remember { mutableStateOf("") }
         var email by remember { mutableStateOf("") }
@@ -111,6 +117,35 @@ fun SchoolScreen(state: PageState<SchoolData>, login: NewLogin?, act: SchoolActi
         PrimaryButton(stringResource(R.string.schools_make_login), { act.addAdmin(name, email) { adding = false } }, Modifier.fillMaxWidth(), enabled = complete(name, email), loading = state.busy)
         CancelButton { adding = false }
     }
+}
+
+/** The app makes the password, or the owner types one. [onSave] gets null for one that the app makes. */
+@Composable
+private fun PasswordPanel(name: String, state: PageState<SchoolData>, clear: () -> Unit, onSave: (String?) -> Unit, onClose: () -> Unit) = BottomPanel(onClose) {
+    var own by remember { mutableStateOf(false) }
+    var text by remember { mutableStateOf("") }
+    var checked by remember { mutableStateOf(false) }
+    // A keyboard likes to add a space at the end, which nobody would see in the login.
+    val typed = text.trim()
+    PanelTitle(stringResource(R.string.schools_new_password_title, name))
+    Text(stringResource(R.string.schools_new_password_text), color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyLarge)
+    ChoiceGrid(listOf(false, true), { it == own }, { stringResource(if (it) R.string.schools_password_own else R.string.schools_password_app) }, columns = 2) { clear(); own = it }
+    if (own) SchoolTextField(
+        text, { text = it.take(PASSWORD_MAX) }, stringResource(R.string.schools_password),
+        error = when {
+            !checked || typed.length >= PASSWORD_LENGTH -> null
+            typed.isEmpty() -> stringResource(R.string.schools_password_needed, PASSWORD_LENGTH)
+            else -> stringResource(R.string.schools_password_short, PASSWORD_LENGTH, typed.length)
+        },
+        helperText = stringResource(R.string.schools_password_hint, PASSWORD_LENGTH),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), leftToRight = true,
+    )
+    Problem(state.message)
+    DangerButton(stringResource(if (own) R.string.schools_password_save else R.string.schools_new_password), {
+        checked = true
+        if (!own) onSave(null) else if (typed.length >= PASSWORD_LENGTH) onSave(typed)
+    }, Modifier.fillMaxWidth(), !state.busy)
+    CancelButton(onClose)
 }
 
 private fun complete(name: String, email: String) = name.isNotBlank() && Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+").matches(email)

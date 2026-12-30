@@ -23,6 +23,13 @@
     <string name="schools_new_password">New password</string>
     <string name="schools_new_password_title">Make a new password for %1$s?</string>
     <string name="schools_new_password_text">The old password will no longer work. You see the new one next.</string>
+    <string name="schools_password_app">App makes it</string>
+    <string name="schools_password_own">Type my own</string>
+    <string name="schools_password_save">Save this password</string>
+    <string name="schools_password_hint">At least %1$d characters</string>
+    <string name="schools_password_needed">Enter a password of at least %1$d characters.</string>
+    <string name="schools_password_short">Too short. Use at least %1$d characters. This has %2$d.</string>
+    <string name="schools_password_weak">This password was not accepted. Choose one that is harder to guess.</string>
     <string name="schools_login_for">Login for %1$s</string>
     <string name="schools_email">Email</string>
     <string name="schools_password">Password</string>

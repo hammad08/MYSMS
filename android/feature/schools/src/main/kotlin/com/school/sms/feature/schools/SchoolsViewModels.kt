@@ -71,8 +71,9 @@ class SchoolViewModel @Inject constructor(private val saved: SavedStateHandle, p
         _login.value = login
     }
 
-    fun newPassword(admin: StaffUser, then: () -> Unit) = change(::refused, then) {
-        val login = NewLogin(state.value.data!!.school!!.name, admin.name, admin.email.orEmpty(), newPassword())
+    /** [typed] by the owner, or null when the app makes one. */
+    fun newPassword(admin: StaffUser, typed: String?, then: () -> Unit) = change({ if (it.status == 422) R.string.schools_password_weak else refused(it) }, then) {
+        val login = NewLogin(state.value.data!!.school!!.name, admin.name, admin.email.orEmpty(), typed ?: newPassword())
         api.updateSchoolAdmin(id!!, admin.id, AdminUpdate(login.password))
         _login.value = login
     }

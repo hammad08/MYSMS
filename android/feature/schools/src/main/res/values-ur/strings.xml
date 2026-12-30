@@ -23,6 +23,13 @@
     <string name="schools_new_password">نیا پاس ورڈ</string>
     <string name="schools_new_password_title">%1$s کے لیے نیا پاس ورڈ بنائیں؟</string>
     <string name="schools_new_password_text">پرانا پاس ورڈ کام نہیں کرے گا۔ نیا پاس ورڈ آپ کو اگلے مرحلے پر نظر آئے گا۔</string>
+    <string name="schools_password_app">ایپ بنائے</string>
+    <string name="schools_password_own">خود لکھیں</string>
+    <string name="schools_password_save">یہ پاس ورڈ محفوظ کریں</string>
+    <string name="schools_password_hint">کم از کم %1$d حروف</string>
+    <string name="schools_password_needed">کم از کم %1$d حروف کا پاس ورڈ لکھیں۔</string>
+    <string name="schools_password_short">پاس ورڈ چھوٹا ہے۔ کم از کم %1$d حروف رکھیں۔ ابھی %2$d ہیں۔</string>
+    <string name="schools_password_weak">یہ پاس ورڈ قبول نہیں ہوا۔ کوئی ایسا رکھیں جسے بوجھنا مشکل ہو۔</string>
     <string name="schools_login_for">%1$s کا لاگ ان</string>
     <string name="schools_email">ای میل</string>
     <string name="schools_password">پاس ورڈ</string>
