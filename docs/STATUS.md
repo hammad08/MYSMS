@@ -39,6 +39,7 @@ Source of truth for task state: `tasks_v2.json` (status field). Plan: `ARCHITECT
 | AN15 | Version 8: what the trials of versions 6 and 7 on two emulators found. Pages for classes never opened work offline, clashes show both values, removing asks first, a repeated notice counts as sent, and the open app tries uploads again itself. Still to do: real phones, a real printer and real WhatsApp. No database change. |
 | AN16 | Owner screens: the platform owner signs in to the same app, adds schools, gets the login for each school's admin and makes new passwords for admins. Needs internet. On Render the owner login is made from two variables (`docs/deploy/render.md`). Tested against the demo server; still to do: the online server and a real phone. The Urdu wording is new and needs the owner's check. No database change. The server has to be updated before the app. |
 | AN17 | Sending to parents is off until WhatsApp is connected: the server refuses it, and the app shows it grey as "Coming soon". It turns on by itself. The server has to be updated before the app; with an older server the app keeps sending off. |
+| AN18 | Version 10: for a school's admin the platform owner can type the new password, or let the app make it as before. No change on the server. |
 
 ## In review
 - Test server on Render's free plan (`render.yaml`, `backend/src/start-hosted.ts`, `docs/deploy/render.md`): sets up database, storage, first school and admin by itself. Tried on a real PostgreSQL with a stand-in for Supabase, not yet on Render.

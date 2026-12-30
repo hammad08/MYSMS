@@ -16,6 +16,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -26,6 +28,7 @@ import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.school.sms.core.network.api.Language
 import com.school.sms.core.network.api.School
 import com.school.sms.core.network.api.StaffUser
@@ -65,12 +68,18 @@ class SchoolsScreensTest {
     }
     private fun picture(name: String) { if (System.getenv("SCREENS") != null) compose.onRoot().captureRoboImage("build/screens/$name.png", RoborazziOptions(taskType = RoborazziTaskType.Record)) }
 
+    /** With the panel that lies over the screen. */
+    private fun screen(name: String) {
+        compose.waitForIdle()
+        if (System.getenv("SCREENS") != null) captureScreenRoboImage("build/screens/$name.png", RoborazziOptions(taskType = RoborazziTaskType.Record))
+    }
+
     private fun school(name: String, active: Boolean = true) = School(name, name, Language.EN, active, null, true, 4, null, "08:30", null, "2026-12-22T09:00:00Z")
     private val schools = PageState(listOf(school("Al-Noor Public School"), school("Green Valley School"), school("Hill School", active = false)), loading = false)
     private val hina = StaffUser("a", "Hina Shah", "hina@greenvalley.example", null, StaffUserRole.ADMIN, Language.EN, true, "2026-12-22T09:00:00Z", false, false, false)
     private val green = PageState(SchoolData(schools.data!![1], listOf(hina)), loading = false)
     private val login = NewLogin("Green Valley School", "Hina Shah", "hina@greenvalley.example", "Kmp7-xr4t-9wqz")
-    private val nothing = SchoolActions({ _, _, _, _ -> }, { _, _, _ -> }, { _, _ -> }, {})
+    private val nothing = SchoolActions({ _, _, _, _ -> }, { _, _, _ -> }, { _, _, _ -> }, {})
 
     @Test fun theListInBothLanguages() {
         var opened = ""
@@ -85,7 +94,7 @@ class SchoolsScreensTest {
 
     @Test fun aSchoolNeedsANameAndAnAdminWithAnEmail() {
         val made = mutableListOf<Any>()
-        show("en") { SchoolScreen(PageState(SchoolData(null), loading = false), null, SchoolActions({ s, l, n, e -> made.addAll(listOf(s, l, n, e)) }, { _, _, _ -> }, { _, _ -> }, {}), {}, {}) }
+        show("en") { SchoolScreen(PageState(SchoolData(null), loading = false), null, SchoolActions({ s, l, n, e -> made.addAll(listOf(s, l, n, e)) }, { _, _, _ -> }, { _, _, _ -> }, {}), {}, {}) }
         fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performScrollTo().performTextInput(text)
         type("School name", "Green Valley School")
         type("Admin’s name", "Hina Shah")
@@ -116,6 +125,36 @@ class SchoolsScreensTest {
         compose.onNodeWithText("Send login").assertDoesNotExist()
         compose.onNodeWithText("New password").performClick()
         compose.onNodeWithText("Make a new password for Hina Shah?").assertExists()
+    }
+
+    @Test fun theOwnerMayTypeThePassword() {
+        val saved = mutableListOf<String?>()
+        show("en") { SchoolScreen(green, null, SchoolActions({ _, _, _, _ -> }, { _, _, _ -> }, { _, p, _ -> saved += p }, {}), {}, {}) }
+        fun type(text: String) = compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput(text)
+        compose.onNodeWithText("New password").performClick()
+        compose.onNode(hasText("Password") and hasSetTextAction()).assertDoesNotExist()
+        compose.onNodeWithText("Type my own").performClick()
+        compose.onNodeWithText("Save this password").performClick()
+        compose.onNodeWithText("Enter a password of at least 10 characters.").assertExists()
+        type("Blue-riv ")
+        compose.onNodeWithText("Too short. Use at least 10 characters. This has 8.").assertExists()
+        screen("school-password-short-en")
+        compose.onNodeWithText("Save this password").performClick()
+        assertEquals(emptyList<String?>(), saved)
+        type("er-42 ")
+        screen("school-password-own-en")
+        compose.onNodeWithText("Save this password").performClick()
+        compose.onNodeWithText("App makes it").performClick()
+        compose.onAllNodesWithText("New password").onLast().performClick()
+        assertEquals(listOf("Blue-riv er-42", null), saved)
+    }
+    /** A panel is a window of its own and takes the language of the activity, as in the app. */
+    @Test @Config(qualifiers = "ur-w390dp-h844dp-xhdpi") fun theOwnersPasswordUrdu() {
+        show("ur") { SchoolScreen(green, null, nothing, {}, {}) }
+        compose.onNodeWithText("نیا پاس ورڈ").performClick()
+        compose.onNodeWithText("خود لکھیں").performClick()
+        compose.onNode(hasText("پاس ورڈ") and hasSetTextAction()).performTextInput("Blue-river-42")
+        screen("school-password-own-ur")
     }
 
     @Test @Config(qualifiers = "w320dp-h568dp-xhdpi") fun smallPhoneUrdu() { show("ur") { SchoolScreen(green, login, nothing, {}, {}) }; picture("school-login-small-ur") }

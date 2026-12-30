@@ -82,13 +82,26 @@ class SchoolsTest {
         val sent = slot<AdminUpdate>()
         var closed = 0
         coEvery { api.updateSchoolAdmin("s1", "a1", any()) } throws IOException()
-        m.newPassword(hina) { closed++ }
+        m.newPassword(hina, null) { closed++ }
         assertNull(m.login.value); assertEquals(0, closed)
         coEvery { api.updateSchoolAdmin("s1", "a1", capture(sent)) } returns hina
-        m.newPassword(hina) { closed++ }
+        m.newPassword(hina, null) { closed++ }
         assertEquals(sent.captured.temporaryPassword, m.login.value!!.password); assertEquals(1, closed)
         assertNull("not on a screen opened later", model("s1").login.value)
         coVerify(exactly = 0) { api.createSchool(any()) }
+    }
+
+    @Test fun `a password that the owner typed is sent and shown as it is, or refused with a reason`() {
+        val m = model("s1")
+        val sent = slot<AdminUpdate>()
+        coEvery { api.updateSchoolAdmin("s1", "a1", any()) } throws refuse(422)
+        m.newPassword(hina, "aaaaaaaaaa") {}
+        assertEquals(R.string.schools_password_weak, m.state.value.message)
+        assertNull(m.login.value)
+        coEvery { api.updateSchoolAdmin("s1", "a1", capture(sent)) } returns hina
+        m.newPassword(hina, "Blue-river-42") {}
+        assertEquals("Blue-river-42", sent.captured.temporaryPassword)
+        assertEquals("Blue-river-42", m.login.value!!.password)
     }
 
     @Test fun `passwords are long, readable and different each time`() {
