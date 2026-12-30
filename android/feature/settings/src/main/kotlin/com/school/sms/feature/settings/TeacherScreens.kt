@@ -1,11 +1,14 @@
 package com.school.sms.feature.settings
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.HorizontalDivider
@@ -13,7 +16,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.school.sms.core.network.api.Section
 import com.school.sms.core.network.api.TeacherAssignment
+import com.school.sms.core.ui.components.ComingSoon
 import com.school.sms.core.ui.components.BottomPanel
 import com.school.sms.core.ui.components.ChoiceGrid
 import com.school.sms.core.ui.components.PanelTitle
@@ -49,6 +55,17 @@ import com.school.sms.core.ui.R as UiR
 
 /** The server takes nothing shorter. */
 internal const val PASSWORD_LENGTH = 10
+
+private val EMAIL = Regex("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+")
+
+internal enum class TeacherField { NAME, EMAIL, PASSWORD }
+
+/** What has to be corrected before the teacher can be added, from top to bottom. The server checks again. */
+internal fun teacherProblems(name: String, email: String, password: String): List<TeacherField> = listOfNotNull(
+    TeacherField.NAME.takeIf { name.isBlank() },
+    TeacherField.EMAIL.takeIf { !EMAIL.matches(email) },
+    TeacherField.PASSWORD.takeIf { password.length < PASSWORD_LENGTH },
+)
 
 private val TeacherAssignment.room get() = "\u2066${sectionLabel.orEmpty()}\u2069".replace(' ', '\u00A0')
 
@@ -74,10 +91,11 @@ class TeacherActions(
     val setPassword: (String, () -> Unit) -> Unit, val give: (String, String?, () -> Unit) -> Unit, val take: (String, () -> Unit) -> Unit, val clear: () -> Unit,
 )
 
+/** [sendingOn]: false until WhatsApp is connected; what the teacher may send is then shown, but cannot be changed. */
 @Composable
-fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit) {
+fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit, sendingOn: Boolean = true) {
     val teacher = state.data?.teacher
-    if (state.data != null && teacher == null) return NewTeacher(state, act, onBack, onRetry)
+    if (state.data != null && teacher == null) return NewTeacher(state, act, onBack, onRetry, sendingOn)
     var name by remember(teacher?.name) { mutableStateOf(teacher?.name.orEmpty()) }
     var giving by remember { mutableStateOf(false) }
     var taking by remember { mutableStateOf<TeacherAssignment?>(null) }
@@ -85,13 +103,13 @@ fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: ()
     var stopping by remember { mutableStateOf(false) }
     val renamed = teacher != null && name.trim() != teacher.name
     FormPage(teacher?.name.orEmpty(), state, onBack, onRetry, subtitle = stringResource(R.string.teacher_subtitle), unsaved = renamed, footer = if (!renamed) null else ({
-        PrimaryButton(stringResource(UiR.string.ui_save), { act.rename(name) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank(), loading = state.busy)
+        PrimaryButton(stringResource(UiR.string.ui_save), { if (name.isNotBlank()) act.rename(name) }, Modifier.fillMaxWidth(), loading = state.busy)
     })) { d ->
         val t = d.teacher!!
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (!t.isActive) Text(stringResource(R.string.teacher_stopped), color = RegisterColors.Amber, style = MaterialTheme.typography.titleSmall)
             if (!renamed) Problem(state.message)
-            SchoolTextField(name, { name = it.take(120) }, stringResource(R.string.teacher_name))
+            NameField(name, wrong = name.isBlank()) { name = it }
             Column {
                 Text(stringResource(R.string.teacher_email), style = MaterialTheme.typography.titleSmall)
                 Text("\u2066${t.email.orEmpty()}\u2069", style = MaterialTheme.typography.bodyLarge)
@@ -105,7 +123,7 @@ fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: ()
             })
         }
         SecondaryButton(stringResource(if (d.given.isEmpty()) R.string.teacher_give_first else R.string.teacher_give), { act.clear(); giving = true }, Modifier.fillMaxWidth().padding(16.dp), enabled = !state.busy && t.isActive)
-        SendingSwitches(t.maySend, !state.busy) { act.clear(); act.allowSending(it) }
+        SendingSwitches(t.maySend, sendingOn, !state.busy) { act.clear(); act.allowSending(it) }
         Hint(stringResource(R.string.teacher_limits), Modifier.padding(16.dp))
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             SecondaryButton(stringResource(R.string.teacher_new_password), { act.clear(); password = true }, Modifier.fillMaxWidth(), enabled = !state.busy)
@@ -119,45 +137,83 @@ fun TeacherScreen(state: PageState<TeacherData>, act: TeacherActions, onBack: ()
     if (stopping) ConfirmPanel(stringResource(R.string.teacher_stop_title, teacher!!.name), stringResource(R.string.teacher_stop_text), stringResource(R.string.teacher_stop), state.busy, state.message, { act.allowSignIn(false) { stopping = false } }) { stopping = false }
     if (password) BottomPanel({ password = false }) {
         var text by remember { mutableStateOf("") }
+        var checked by remember { mutableStateOf(false) }
         PanelTitle(stringResource(R.string.teacher_new_password))
-        PasswordField(text) { text = it }
+        PasswordField(text, checked) { text = it }
         Hint(stringResource(R.string.teacher_password_tell, teacher!!.name))
         Problem(state.message)
-        PrimaryButton(stringResource(UiR.string.ui_save), { act.setPassword(text) { password = false } }, Modifier.fillMaxWidth(), enabled = text.length >= PASSWORD_LENGTH, loading = state.busy)
+        PrimaryButton(stringResource(UiR.string.ui_save), {
+            checked = true
+            if (text.length >= PASSWORD_LENGTH) act.setPassword(text) { password = false }
+        }, Modifier.fillMaxWidth(), loading = state.busy)
         CancelButton { password = false }
     }
 }
 
+/** The button always works: a tap says in red what is still wrong, and each message goes away once its field is right. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit) {
+private fun NewTeacher(state: PageState<TeacherData>, act: TeacherActions, onBack: () -> Unit, onRetry: () -> Unit, sendingOn: Boolean) {
     var name by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var send by remember { mutableStateOf(MaySend()) }
+    var checked by remember { mutableStateOf(false) }
+    var presses by remember { mutableIntStateOf(0) }
+    val places = remember { TeacherField.entries.associateWith { BringIntoViewRequester() } }
+    val wrong = if (checked) teacherProblems(name, email, password) else emptyList()
     FormPage(stringResource(R.string.teacher_add), state, onBack, onRetry, unsaved = name.isNotBlank() || email.isNotBlank(), footer = {
-        PrimaryButton(stringResource(R.string.teacher_create), { act.create(name, email, password, send) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && '@' in email && password.length >= PASSWORD_LENGTH, loading = state.busy)
+        if (wrong.isNotEmpty()) Problem(R.string.teacher_check)
+        PrimaryButton(stringResource(R.string.teacher_create), {
+            checked = true
+            presses++
+            if (teacherProblems(name, email, password).isEmpty()) act.create(name, email, password, send)
+        }, Modifier.fillMaxWidth(), loading = state.busy)
     }) {
+        // The first field in red may be out of view.
+        LaunchedEffect(presses) { wrong.firstOrNull()?.let { places.getValue(it).bringIntoView() } }
+        fun at(field: TeacherField) = Modifier.bringIntoViewRequester(places.getValue(field))
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            SchoolTextField(name, { name = it.take(120) }, stringResource(R.string.teacher_name))
-            SchoolTextField(email, { email = it.trim() }, stringResource(R.string.teacher_email), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), leftToRight = true)
-            PasswordField(password) { password = it }
+            NameField(name, TeacherField.NAME in wrong, at(TeacherField.NAME)) { name = it }
+            SchoolTextField(
+                email, { email = it.trim() }, stringResource(R.string.teacher_email), at(TeacherField.EMAIL),
+                error = if (TeacherField.EMAIL !in wrong) null else stringResource(if (email.isEmpty()) R.string.teacher_email_needed else R.string.teacher_email_wrong),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), leftToRight = true,
+            )
+            PasswordField(password, checked, at(TeacherField.PASSWORD)) { password = it }
             Hint(stringResource(R.string.teacher_first_password))
         }
-        SendingSwitches(send, !state.busy) { send = it }
+        SendingSwitches(send, sendingOn, !state.busy) { send = it }
     }
 }
 
-/** Shown as typed: the admin has to pass it on. */
 @Composable
-private fun PasswordField(text: String, onChange: (String) -> Unit) = SchoolTextField(
-    text, { onChange(it.take(72)) }, stringResource(R.string.teacher_password), helperText = stringResource(R.string.teacher_password_hint, PASSWORD_LENGTH),
+private fun NameField(text: String, wrong: Boolean, modifier: Modifier = Modifier, onChange: (String) -> Unit) = SchoolTextField(
+    text, { onChange(it.take(120)) }, stringResource(R.string.teacher_name), modifier, error = if (wrong) stringResource(R.string.teacher_name_needed) else null,
+)
+
+/** Shown as typed: the admin has to pass it on. Once [checked], a password that is too short is marked in red. */
+@Composable
+private fun PasswordField(text: String, checked: Boolean, modifier: Modifier = Modifier, onChange: (String) -> Unit) = SchoolTextField(
+    text, { onChange(it.take(72)) }, stringResource(R.string.teacher_password), modifier,
+    error = when {
+        !checked || text.length >= PASSWORD_LENGTH -> null
+        text.isEmpty() -> stringResource(R.string.teacher_password_needed, PASSWORD_LENGTH)
+        else -> stringResource(R.string.teacher_password_short, PASSWORD_LENGTH, text.length)
+    },
+    helperText = stringResource(R.string.teacher_password_hint, PASSWORD_LENGTH),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), leftToRight = true,
 )
 
 @Composable
-private fun SendingSwitches(send: MaySend, enabled: Boolean, onChange: (MaySend) -> Unit) {
+private fun SendingSwitches(send: MaySend, sendingOn: Boolean, idle: Boolean, onChange: (MaySend) -> Unit) {
     Heading(stringResource(R.string.teacher_can_send))
-    Hint(stringResource(R.string.teacher_can_send_hint), Modifier.padding(16.dp))
+    val enabled = sendingOn && idle
+    if (sendingOn) Hint(stringResource(R.string.teacher_can_send_hint), Modifier.padding(16.dp))
+    else Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
+        ComingSoon()
+        Hint(stringResource(UiR.string.ui_soon_why))
+    }
     SendingSwitch(R.string.teacher_send_results, R.string.teacher_send_results_hint, send.results, enabled) { onChange(send.copy(results = it)) }
     SendingSwitch(R.string.teacher_send_diary, null, send.diary, enabled) { onChange(send.copy(diary = it)) }
     SendingSwitch(R.string.teacher_send_notices, null, send.notices, enabled) { onChange(send.copy(notices = it)) }
@@ -169,7 +225,7 @@ private fun SendingSwitch(title: Int, hint: Int?, on: Boolean, enabled: Boolean,
     HorizontalDivider(color = RegisterColors.Rule)
     Row(Modifier.fillMaxWidth().toggleable(on, enabled, Role.Switch, onChange).heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(title), color = if (enabled) RegisterColors.Ink else RegisterColors.Quiet, style = MaterialTheme.typography.titleMedium)
             if (hint != null) Hint(stringResource(hint))
         }
         Switch(on, null, enabled = enabled)

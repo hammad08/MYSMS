@@ -19,25 +19,27 @@ import com.school.sms.core.ui.page.PageState
 import com.school.sms.core.ui.theme.RegisterColors
 import com.school.sms.core.ui.R as UiR
 
-/** Everything that goes to parents, for an admin: what can be sent, what waits for them, and what was sent. */
+/** Everything that goes to parents, for an admin: what can be sent, what waits for them, and what was sent. [sendingOn]: false until WhatsApp is connected; then only what was sent can be opened. */
 @Composable
-fun MessagesScreen(state: PageState<NoticeList>, act: NoticesActions, onOpen: (Route) -> Unit, onBack: () -> Unit) {
+fun MessagesScreen(state: PageState<NoticeList>, act: NoticesActions, onOpen: (Route) -> Unit, sendingOn: Boolean = true, onBack: () -> Unit) {
+    val soon = !sendingOn
     val data = state.data
     SendPage(stringResource(R.string.wa_messages), stringResource(R.string.wa_on_whatsapp), onBack, data != null, state.failure, act.refresh) {
         if (data == null) return@SendPage
         item {
             PartTitle(stringResource(R.string.wa_new))
-            WorkRow(painterResource(UiR.drawable.ic_report), stringResource(R.string.wa_new_results), stringResource(R.string.wa_new_results_detail)) { onOpen(Route.SendReportsWizard) }
-            WorkRow(painterResource(UiR.drawable.ic_notice), stringResource(R.string.wa_new_notice), stringResource(R.string.wa_new_notice_detail)) { act.write(null) }
-            WorkRow(painterResource(UiR.drawable.ic_diary), stringResource(R.string.wa_new_diary), stringResource(R.string.wa_new_diary_detail)) { onOpen(Route.DiaryPicker) }
+            if (soon) Hint(stringResource(UiR.string.ui_soon_why), Modifier.padding(16.dp))
+            WorkRow(painterResource(UiR.drawable.ic_report), stringResource(R.string.wa_new_results), stringResource(R.string.wa_new_results_detail), soon = soon) { onOpen(Route.SendReportsWizard) }
+            WorkRow(painterResource(UiR.drawable.ic_notice), stringResource(R.string.wa_new_notice), stringResource(R.string.wa_new_notice_detail), soon = soon) { act.write(null) }
+            WorkRow(painterResource(UiR.drawable.ic_diary), stringResource(R.string.wa_new_diary), stringResource(R.string.wa_new_diary_detail), soon = soon) { onOpen(Route.DiaryPicker) }
         }
         if (data.fromOthers.isNotEmpty() || data.drafts.isNotEmpty()) {
             item { PartTitle(stringResource(R.string.wa_waiting)) }
             items(data.fromOthers, key = { it.id }) { n ->
-                WorkRow(painterResource(UiR.drawable.ic_notice), n.title, stringResource(R.string.wa_written_by, n.createdByName ?: "–", day(n.createdAt)), RegisterColors.Amber, stringResource(R.string.wa_check_it)) { act.send(n.id) }
+                WorkRow(painterResource(UiR.drawable.ic_notice), n.title, stringResource(R.string.wa_written_by, n.createdByName ?: "–", day(n.createdAt)), RegisterColors.Amber, stringResource(R.string.wa_check_it), soon) { act.send(n.id) }
             }
             items(data.drafts, key = { it.id }) { n ->
-                WorkRow(painterResource(UiR.drawable.ic_notice), n.title, stringResource(R.string.wa_yours, day(n.createdAt)), RegisterColors.Amber, stringResource(R.string.wa_send)) { act.send(n.id) }
+                WorkRow(painterResource(UiR.drawable.ic_notice), n.title, stringResource(R.string.wa_yours, day(n.createdAt)), RegisterColors.Amber, stringResource(R.string.wa_send), soon) { act.send(n.id) }
             }
         }
         item { PartTitle(stringResource(R.string.wa_already_sent)) }
@@ -62,5 +64,5 @@ private fun SentLine(b: MessageBatchSummary, onClick: () -> Unit) {
         c.failed > 0 -> stringResource(R.string.wa_not_arrived, sent, c.failed)
         else -> pluralStringResource(R.plurals.wa_sent_to, sent, sent, day(b.createdAt))
     }
-    WorkRow(painterResource(icon), title, detail, if (c.failed > 0) RegisterColors.Red else if (c.pending > 0) RegisterColors.Blue else RegisterColors.Green, if (c.failed > 0) stringResource(R.string.wa_fix_now) else null, onClick)
+    WorkRow(painterResource(icon), title, detail, if (c.failed > 0) RegisterColors.Red else if (c.pending > 0) RegisterColors.Blue else RegisterColors.Green, if (c.failed > 0) stringResource(R.string.wa_fix_now) else null, onClick = onClick)
 }

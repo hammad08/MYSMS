@@ -4,6 +4,7 @@
     <string name="ui_went_wrong">Something went wrong</string>
     <string name="ui_offline">No internet. Check the connection and try again.</string>
     <string name="ui_unexpected">The server could not be used just now. Try again in a moment.</string>
+    <string name="ui_name_needed">Enter a name.</string>
     <string name="ui_no_answer">The school’s server does not answer. Try again in a few minutes.</string>
     <string name="ui_ok">OK</string>
     <string name="ui_close">Close</string>
@@ -89,4 +90,7 @@
     <string name="ui_why_no_class">Not saved at the school: this class is not there. Tap “Correct” and choose a class.</string>
     <string name="ui_remove_new_asks">It was not saved at the school. Removing it also removes the sections, subjects and other setup you added to it on this phone. Students you added stay here, and you can choose another class for them.</string>
     <string name="ui_remove_student_asks">This student was not saved at the school. What you entered will be gone from this phone.</string>
+    <string name="ui_soon">Coming soon</string>
+    <string name="ui_soon_button">%1$s (coming soon)</string>
+    <string name="ui_soon_why">This starts once WhatsApp is connected.</string>
 </resources>

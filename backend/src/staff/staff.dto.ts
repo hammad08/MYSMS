@@ -13,6 +13,11 @@ export class AdminCreateDto {
   @IsOptional() @IsString() @MinLength(10) @MaxLength(72) temporary_password?: string;
 }
 
+/** A new password from the platform owner, for an admin who forgot theirs. */
+export class AdminUpdateDto {
+  @IsString() @MinLength(10) @MaxLength(72) temporary_password!: string;
+}
+
 export class TeacherCreateDto extends AdminCreateDto {
   /** Chosen by a phone that worked without internet. Sent again, the account is not made twice. */
   @IsOptional() @IsUUID() id?: string;

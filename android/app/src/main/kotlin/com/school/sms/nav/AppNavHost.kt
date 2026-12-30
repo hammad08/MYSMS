@@ -71,6 +71,7 @@ import kotlinx.coroutines.delay
 import com.school.sms.feature.home.HomeViewModel
 import com.school.sms.feature.home.TodayState
 import com.school.sms.feature.scanner.CameraScanner
+import com.school.sms.feature.schools.SchoolsRoute
 import com.school.sms.feature.settings.SettingsRoute
 import com.school.sms.feature.students.STUDENT_ID
 import com.school.sms.feature.students.StudentsRoute
@@ -81,18 +82,19 @@ import com.school.sms.core.ui.R as UiR
 
 private const val TRY_AGAIN_MS = 5_000L
 
-/** The role the screens are guarded for. The platform owner has no screens here and never gets past sign-in. */
+/** The role the screens are guarded for. */
 private fun roleOf(me: Me?): Role? = when (me?.role) {
     ApiRole.ADMIN -> Role.ADMIN
     ApiRole.TEACHER -> Role.TEACHER
     ApiRole.GATE -> Role.GATE
-    ApiRole.SUPER_ADMIN, null -> null
+    ApiRole.SUPER_ADMIN -> Role.OWNER
+    null -> null
 }
 
 /**
  * Hosts every route in [RouteCatalog]; screens that are not built yet have a stand-in. Every destination is checked
  * against [RouteGuard] for the role in [session]: forbidden screens render nothing and the user is
- * redirected (signed out to Login, gate to Scanner, teacher to Home). Signing in or out re-runs the check
+ * redirected (signed out to Login, gate to Scanner, teacher to Home, the platform owner to Schools). Signing in or out re-runs the check
  * on the current screen and clears the way back.
  */
 @Composable
@@ -211,6 +213,7 @@ fun AppNavHost(
                                 val back = { navController.popBackStack(route.pattern, inclusive = true); Unit }
                                 val shown = currentMe?.let {
                                     SettingsRoute(route, it, navController::navigate, back, onSignOut, onLanguage) ||
+                                        SchoolsRoute(route, navController::navigate, back, onSignOut, onLanguage) ||
                                         StudentsRoute(route, entry.arguments?.getString(STUDENT_ID), it, navController::navigate, { navController.popBackStack(Route.StudentList.pattern, inclusive = false) }, back) ||
                                         WhatsappRoute(route, it, navController::navigate, { next -> navController.popBackStack(Route.Home.pattern, inclusive = false); next?.let(navController::navigate) }, back) ||
                                         DiaryRoute(route, it, navController::navigate, back) ||

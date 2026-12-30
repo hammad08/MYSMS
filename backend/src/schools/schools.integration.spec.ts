@@ -134,6 +134,31 @@ describe('schools (PGlite)', () => {
     expect((await post(`/schools/00000000-0000-4000-8000-000000000000/admins`, { name: 'n', email: 'q@q.test' })).status).toBe(404);
   });
 
+  it('lists the admins of one school and gives one a new password, which replaces the old one', async () => {
+    const made = await post('/schools', { name: 'Forgetful School', first_admin: { name: 'Nida', email: 'nida@forget.test', temporary_password: 'First-pass-12345' } });
+    const path = `/api/v1/schools/${made.body.id}/admins`;
+    const list = await request(env.t.http).get(path).set('Authorization', await sa());
+    expect(list.status).toBe(200); expect(list.body.pagination.total).toBe(1);
+    expect(list.body.data[0]).toMatchObject({ name: 'Nida', email: 'nida@forget.test', role: 'admin', is_active: true });
+    const patch = async (school: string, id: string, temporary_password: unknown) => request(env.t.http).patch(`/api/v1/schools/${school}/admins/${id}`).set('Authorization', await sa()).send({ temporary_password });
+    const id = list.body.data[0].id, signIn = (password: string) => request(env.t.http).post('/api/v1/auth/login').send({ email: 'nida@forget.test', password });
+    const r = await patch(made.body.id, id, 'Second-pass-12345');
+    expect(r.status).toBe(200); expect(JSON.stringify(r.body)).not.toMatch(/Second-pass/);
+    expect((await signIn('First-pass-12345')).status).toBe(401); expect((await signIn('Second-pass-12345')).body.user.school_id).toBe(made.body.id);
+    const log = (await env.t.db.admin.query<any>(`SELECT * FROM audit_logs WHERE school_id = $1 AND action = 'staff.password_reset'`, [made.body.id])).rows;
+    expect(log).toHaveLength(1); expect(JSON.stringify(log)).not.toMatch(/Second-pass/);
+    // Not through another school, not for a teacher, and not with a short or missing password.
+    expect((await patch(env.A.schoolId, id, 'Third-pass-12345')).status).toBe(404);
+    expect((await patch(env.A.schoolId, env.A.teacherUserId, 'Third-pass-12345')).status).toBe(404);
+    for (const bad of ['short', null, undefined]) expect((await patch(made.body.id, id, bad)).status).toBe(422);
+    expect((await signIn('Second-pass-12345')).status).toBe(200);
+  });
+
+  it('says whether the name or the email is taken', async () => {
+    expect((await post('/schools', { name: 'ALPHA', first_admin: { name: 'n', email: 'free@free.test' } })).body.error.details).toEqual([expect.objectContaining({ field: 'name', code: 'taken' })]);
+    expect((await post('/schools', { name: 'Free name', first_admin: { name: 'n', email: 'hina@green.test' } })).body.error.details).toEqual([]);
+  });
+
   describe('create-school script logic', () => {
     const env0 = { FIRST_ADMIN_PASSWORD: 'Temp-pass-12345' };
     const base = ['--name', 'Pilot School', '--admin-name', 'Head Teacher', '--admin-email', 'Head@Pilot.test'];

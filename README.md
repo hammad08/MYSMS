@@ -21,7 +21,7 @@ The app is in English and Urdu, and most daily work can be done without internet
 - **Exams:** three terms, marks for each subject, grades that each school sets, and a Term 3 result over all three terms
 - **Daily diary:** homework for each class and subject
 - **Messages to parents:** results as a PDF, notices and homework through the WhatsApp Business Cloud API, with the status of each message
-- **Roles:** admin, teacher (only their own classes, and only the sending an admin allows) and a gate phone that can only scan
+- **Roles:** admin, teacher (only their own classes, and only the sending an admin allows), a gate phone that can only scan, and the platform owner, who adds schools and makes logins for their admins
 
 ## How it is built
 
@@ -65,7 +65,7 @@ The code was written with [Claude Code](https://claude.com/claude-code), as the 
 | [`backend/src/`](backend/src) | The server |
 | [`backend/db/migrations/`](backend/db/migrations) | The database, as SQL |
 | [`openapi/`](openapi) | The contract between the app and the server |
-| [`docs/`](docs) | Guides: [setting up a school](docs/set-up-your-school.md), [server](docs/deploy/README.md), [test server](docs/deploy/render.md), [Android release](docs/deploy/android-release.md), [WhatsApp](docs/meta/pilot-checklist.md) |
+| [`docs/`](docs) | Guides: [setting up a school](docs/set-up-your-school.md), [server](docs/deploy/README.md), [test server](docs/deploy/render.md), [the owner login, which adds schools](docs/deploy/render.md#the-owner-login-and-more-schools), [Android release](docs/deploy/android-release.md), [WhatsApp](docs/meta/pilot-checklist.md) |
 
 `backend/src-v1-reference/` is the first version, kept for reference. It does not run.
 

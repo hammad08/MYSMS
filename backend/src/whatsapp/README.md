@@ -10,6 +10,9 @@ Returns `{ batch_id, queued, skipped, duplicates, items[{ student_id, status: qu
 - Variables: build them with `variables.ts` (`resultVariables`, `noticeVariables`, `noticePdfVariables`, `diaryVariables`; Urdu term and pass/fail words live in that one file). Wrong count or a line break gives 422 and nothing is written.
 - Templates with a document header need `media.ref`, a private storage path. The storage task must call `MediaLoaderRegistry.register({ load(ref, { schoolId }) => { data, mimeType } })`; the worker uploads it to Meta once per `ref` and reuses the media id for the other rows.
 
+## Before WhatsApp is connected
+Sending is off until the platform config has a token and a phone number id and Meta has approved at least one template (`SendingReadyService`, `backend/src/staff/`). Until then every route that queues a message (`@SendsNow()`: the three sends and both retries) answers 409, and `GET /me` says `sending_on: false`, so the app shows sending as coming soon. Put `@SendsNow()` on a new route that sends. It turns on by itself. Messages that were queued before this rule existed still wait, and go out once WhatsApp is connected unless an admin cancels them (`POST /messages/batches/{id}/cancel`).
+
 ## Worker
 `OutboxWorker.tick()` claims due rows (`FOR UPDATE SKIP LOCKED`, lease 5 min), sends, writes the outcome. Timer starts with the API unless `NODE_ENV=test` or `WHATSAPP_WORKER=off`. Retries: 3 after the first attempt (1, 5, 15 minutes), only when Meta clearly did not take the message; permanent errors fail at once and wait for `POST /messages/{id}/retry`. `WHATSAPP_GRAPH_BASE_URL` overrides the Graph host (tests point it at `test/fake-meta`).
 

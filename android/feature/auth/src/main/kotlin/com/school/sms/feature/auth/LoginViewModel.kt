@@ -7,13 +7,10 @@ import com.school.sms.core.network.ApiFailure
 import com.school.sms.core.network.ApiResult
 import com.school.sms.core.network.SessionState
 import com.school.sms.core.network.SessionStore
-import com.school.sms.core.network.SignOutCall
 import com.school.sms.core.network.api.AuthApi
 import com.school.sms.core.network.api.ErrorCode
 import com.school.sms.core.network.api.LoginRequest
-import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.apiCall
-import com.school.sms.core.network.tokens
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +31,7 @@ data class LoginUiState(
 
 /** On success the session changes, and the app leaves this screen by itself. */
 @HiltViewModel
-class LoginViewModel @Inject constructor(private val auth: AuthApi, private val session: SessionStore, private val signOutCall: SignOutCall) : ViewModel() {
+class LoginViewModel @Inject constructor(private val auth: AuthApi, private val session: SessionStore) : ViewModel() {
     private val _state = MutableStateFlow(
         LoginUiState(message = R.string.auth_expired.takeIf { (session.state.value as? SessionState.SignedOut)?.expired == true }),
     )
@@ -57,14 +54,10 @@ class LoginViewModel @Inject constructor(private val auth: AuthApi, private val 
         viewModelScope.launch {
             val message = when (val r = apiCall { auth.login(LoginRequest(email, s.password)) }) {
                 is ApiResult.Failure -> messageFor(r.error)
-                is ApiResult.Success ->
-                    if (r.value.user.role == Role.SUPER_ADMIN) {
-                        signOutCall.send(r.value.tokens())
-                        R.string.auth_not_for_app
-                    } else {
-                        session.signIn(r.value)
-                        null
-                    }
+                is ApiResult.Success -> {
+                    session.signIn(r.value)
+                    null
+                }
             }
             _state.update { if (message == null) LoginUiState() else it.copy(busy = false, message = message) }
         }

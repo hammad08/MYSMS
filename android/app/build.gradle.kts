@@ -18,8 +18,8 @@ android {
         applicationId = "com.school.sms"
         minSdk = 26
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.8.0"
+        versionCode = 9
+        versionName = "0.9.0"
     }
     signingConfigs {
         if (signing != null) create("release") {
@@ -77,6 +77,7 @@ dependencies {
     implementation(project(":feature:diary"))
     implementation(project(":feature:whatsapp"))
     implementation(project(":feature:settings"))
+    implementation(project(":feature:schools"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)

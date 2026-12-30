@@ -247,3 +247,40 @@ describe('notices', () => {
     expect((await api.as(B, 'admin', 'get', '/notices/history')).body.data).toEqual([]);
   });
 });
+
+describe('while WhatsApp is not connected', () => {
+  const connect = (on: boolean) => sql(`UPDATE whatsapp_platform_config SET phone_number_id = $1`, [on ? '1234567890' : null]);
+  const approve = (on: boolean) => sql(`UPDATE whatsapp_templates SET status = $1`, [on ? 'approved' : 'draft']);
+  const isOn = async (who: 'admin' | 'teacher') => (await api.get(who, '/me')).body.sending_on;
+  afterEach(async () => { await connect(true); await approve(true); });
+
+  it('refuses everything that would put a message on the queue, and says so in /me', async () => {
+    await sql(`UPDATE guardians SET whatsapp_number = '+923009999991' WHERE student_id = $1`, [kid(3)]); fake.failFor('+923009999991', 'invalid_number');
+    const old = await create({ audience_type: 'student', audience_ref: kid(3) }); await send(old.id, 1); await worker.tick({ limit: 50 });
+    const [failed] = await sql(`SELECT id, batch_id FROM messages WHERE status = 'failed'`), n = await create();
+    expect([await isOn('admin'), await isOn('teacher')]).toEqual([true, true]);
+
+    await connect(false);
+    expect([await isOn('admin'), await isOn('teacher')]).toEqual([false, false]);
+    const refused = [
+      await send(n.id, 4), await api.post('admin', '/messages/results/send', {}), await api.post('admin', `/diary/${n.id}/send`, {}),
+      await api.post('admin', `/messages/${failed.id}/retry`), await api.post('admin', `/messages/batches/${failed.batch_id}/retry-failed`),
+    ];
+    for (const r of refused) { expect(r.status).toBe(409); expect(r.body.error.message).toContain('WhatsApp is not connected'); }
+    expect((await api.post('teacher', '/messages/results/send', {})).status).toBe(403); // without permission that comes first
+    expect((await sql(`SELECT status FROM messages`)).map((m) => m.status)).toEqual(['failed']);
+    expect((await api.get('admin', `/notices/${n.id}`)).body.status).toBe('draft');
+    expect((await preview(n.id)).counts.will_send).toBe(4); // looking sends nothing
+    expect((await api.get('admin', '/messages/batches')).status).toBe(200);
+
+    await connect(true);
+    expect((await send(n.id, 4)).status).toBe(202);
+  });
+
+  it('stays off until Meta has approved a template', async () => {
+    const n = await create(); await approve(false);
+    expect(await isOn('admin')).toBe(false); expect((await send(n.id, 4)).status).toBe(409);
+    await sql(`UPDATE whatsapp_templates SET status = 'approved' WHERE name = 'school_notice' AND language = 'en'`);
+    expect(await isOn('admin')).toBe(true); expect((await send(n.id, 4)).status).toBe(202);
+  });
+});

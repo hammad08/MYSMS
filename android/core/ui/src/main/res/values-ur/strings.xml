@@ -4,6 +4,7 @@
     <string name="ui_went_wrong">کچھ غلط ہو گیا</string>
     <string name="ui_offline">انٹرنیٹ نہیں ہے۔ کنکشن دیکھ کر دوبارہ کوشش کریں۔</string>
     <string name="ui_unexpected">سرور ابھی دستیاب نہیں۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔</string>
+    <string name="ui_name_needed">نام لکھیں۔</string>
     <string name="ui_no_answer">اسکول کا سرور جواب نہیں دے رہا۔ چند منٹ بعد دوبارہ کوشش کریں۔</string>
     <string name="ui_ok">ٹھیک ہے</string>
     <string name="ui_close">بند کریں</string>
@@ -89,4 +90,7 @@
     <string name="ui_why_no_class">اسکول میں محفوظ نہیں ہوا: یہ کلاس موجود نہیں ہے۔ ”درست کریں“ دبا کر کلاس چنیں۔</string>
     <string name="ui_remove_new_asks">یہ اسکول میں محفوظ نہیں ہوا۔ اسے ہٹانے سے وہ سیکشن، مضامین اور باقی ترتیبات بھی ہٹ جائیں گی جو آپ نے اس فون پر اس میں شامل کیں۔ آپ کے شامل کیے ہوئے طالب علم یہیں رہیں گے، اور آپ ان کے لیے دوسری کلاس چن سکتے ہیں۔</string>
     <string name="ui_remove_student_asks">یہ طالب علم اسکول میں محفوظ نہیں ہوا۔ آپ نے جو لکھا وہ اس فون سے مٹ جائے گا۔</string>
+    <string name="ui_soon">جلد آ رہا ہے</string>
+    <string name="ui_soon_button">%1$s (جلد آ رہا ہے)</string>
+    <string name="ui_soon_why">یہ واٹس ایپ جڑنے کے بعد شروع ہوگا۔</string>
 </resources>

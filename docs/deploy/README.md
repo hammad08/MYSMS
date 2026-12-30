@@ -151,7 +151,7 @@ npm run create-school -- --name "My School" --language en --admin-name "Full Nam
 
 ### The platform owner and the WhatsApp details
 
-One account stands above all schools: the platform owner. It holds the WhatsApp connection and is **not** for the app. Create it once, in the same terminal, with a password of at least 12 characters:
+One account stands above all schools: the platform owner. It signs in to the app to add schools and make logins for their admins, and it holds the WhatsApp connection. It sees no students. Create it once, in the same terminal, with a password of at least 12 characters:
 
 ```bash
 read -rs OWNER_PASSWORD && export OWNER_PASSWORD

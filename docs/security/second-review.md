@@ -27,7 +27,7 @@ Date: 2026-12-23. Scope: the server in `backend/src`, its database rules, its li
 ## Open, not high
 
 - **No screen to switch off an admin or a gate phone.** Until there is one, see "Shutting someone out" in the setup guide.
-- **The platform owner's account is not checked on each request**, because it belongs to no school. If it is banned in Supabase, a sign-in that is already open works until its token runs out, normally within an hour, also for creating schools and changing the WhatsApp keys.
+- **The platform owner's account is not checked on each request**, because it belongs to no school. If it is banned in Supabase, a sign-in that is already open works until its token runs out, normally within an hour, also for creating schools, giving admins new passwords and changing the WhatsApp keys. The app keeps this sign-in on the owner's phone like any other, so a lost phone means banning the account or changing its password.
 - **No tool to re-encrypt stored values with a new `FIELD_ENC_KEY`.** Old and new key work side by side, so a new key can be used at once, but the old one cannot be retired.
 - **Request limits are counted in the server's memory.** They start again after a restart and are not shared if there is ever more than one server.
 

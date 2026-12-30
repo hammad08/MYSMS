@@ -88,6 +88,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -179,6 +180,7 @@ import com.school.sms.feature.settings.SettingsScreen
 import com.school.sms.core.ui.page.PageState
 import com.school.sms.feature.settings.SubjectList
 import com.school.sms.feature.settings.SubjectsScreen
+import com.school.sms.feature.settings.SchoolScreen
 import com.school.sms.feature.settings.TeacherActions
 import com.school.sms.feature.settings.TeacherData
 import com.school.sms.feature.settings.TeacherRow
@@ -240,8 +242,8 @@ class ScreensTest {
         if (System.getenv("SCREENS") != null) compose.onRoot().captureRoboImage("build/screens/$name.png", RoborazziOptions(taskType = RoborazziTaskType.Record))
     }
 
-    private fun me(role: Role, permissions: List<String> = emptyList(), sections: List<String> = emptyList()) =
-        Me("u", "Ms. Nadia Hussain", null, role, "s", "Al-Noor Public School", Language.EN, permissions, sections.map { TeacherAssignment(it, "u", null, it, it, "m", "Mathematics") })
+    private fun me(role: Role, permissions: List<String> = emptyList(), sections: List<String> = emptyList(), sendingOn: Boolean = true) =
+        Me("u", "Ms. Nadia Hussain", null, role, "s", "Al-Noor Public School", Language.EN, permissions, sections.map { TeacherAssignment(it, "u", null, it, it, "m", "Mathematics") }, sendingOn = sendingOn)
 
     private fun day(count: Int, vararg open: Int) = TodayState.Loaded(
         AttendanceDayStatus("2026-12-21", false, (0 until count).map { SectionDayStatus("$it", "Class ${it / 2 + 1}", if (it % 2 == 0) "A" else "B", it !in open, StatusCounts(27, 1, 1, 0).takeIf { _ -> it !in open }) }),
@@ -818,6 +820,12 @@ class ScreensTest {
         picture("setup-classes-en")
         tap("Subjects of each class")
         compose.onNodeWithContentDescription("Add a section to Class 4").performClick()
+        compose.onNode(hasText("Section name") and hasSetTextAction()).performTextReplacement(" ")
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Enter a name.").assertExists()
+        assertEquals(listOf<Any?>("subjects"), log)
+        compose.onNode(hasText("Section name") and hasSetTextAction()).performTextReplacement("C")
+        compose.onNodeWithText("Enter a name.").assertDoesNotExist()
         screen("setup-section-en")
         compose.onNodeWithText("Save").performClick()
         compose.onNodeWithText("Cancel").performClick()
@@ -828,6 +836,32 @@ class ScreensTest {
         screen("setup-class-delete-en")
         tap("Delete this class")
         assertEquals(listOf<Any?>("subjects", "4C", "5"), log)
+    }
+
+    @Test fun aClassNeedsAName() {
+        val log = tapped { log -> ClassesScreen(PageState(classList), classes(log), {}, {}, {}, {}) }
+        tap("Add a class")
+        tap("Save")
+        compose.onNodeWithText("Enter a name.").assertExists()
+        screen("setup-class-wrong-en")
+        assertEquals(emptyList<Any?>(), log)
+        compose.onNode(hasText("Class name") and hasSetTextAction()).performTextInput("Class 9")
+        tap("Save")
+        assertEquals(listOf<Any?>("Class 9"), log)
+    }
+
+    @Test fun theSchoolNeedsAName() {
+        val log = tapped { log -> SchoolScreen(PageState(overview.school!!), { n, _, _ -> log += n }, {}, {}) }
+        compose.onNodeWithText("Save").assertIsNotEnabled() // nothing was changed
+        val field = compose.onNode(hasText("School name") and hasSetTextAction())
+        field.performTextReplacement("")
+        tap("Save")
+        compose.onNodeWithText("Enter a name.").assertExists()
+        picture("settings-school-wrong-en")
+        assertEquals(emptyList<Any?>(), log)
+        field.performTextReplacement("Orbit School")
+        tap("Save")
+        assertEquals(listOf<Any?>("Orbit School"), log)
     }
 
     @Test fun classesUrdu() {
@@ -895,16 +929,88 @@ class ScreensTest {
     @Test fun newTeacher() {
         val log = tapped { log -> TeacherScreen(PageState(TeacherData(null)), teacherActions(log), {}, {}) }
         fun type(label: String, text: String) = compose.onNode(hasText(label) and hasSetTextAction()).performTextInput(text)
+        // Nothing is red before the first tap, and a tap says what is missing.
+        compose.onNodeWithText("Enter the teacher's name.").assertDoesNotExist()
+        compose.onNodeWithText("Add teacher").performClick()
+        for (needed in listOf("Enter the teacher's name.", "Enter the teacher's email.", "Enter a password of at least 10 characters.")) compose.onNodeWithText(needed).assertExists()
         type("Teacher's name", "Bilal Khan")
-        type("Email for signing in", "bilal@alnoor.example")
+        type("Email for signing in", "bilal@alnoor")
         type("Password", "too-short")
-        compose.onNodeWithText("Add teacher").assertIsNotEnabled()
+        compose.onNodeWithText("Enter the teacher's name.").assertDoesNotExist()
+        compose.onNodeWithText("Too short. Use at least 10 characters. This has 9.").assertExists()
+        compose.onNodeWithText("This email is not complete. For example name@school.com.").assertExists()
+        compose.onNodeWithText("Notices").performScrollTo()
+        compose.onNodeWithText("Add teacher").performClick()
+        compose.onNodeWithText("Email for signing in").assertIsDisplayed() // back to the first field in red
+        picture("setup-teacher-new-wrong-en")
+        assertEquals(emptyList<Any?>(), log)
+        type("Email for signing in", ".example")
         type("Password", "-no-more")
+        compose.onNodeWithText("Some fields need a look. They are marked in red.").assertDoesNotExist()
         compose.onNodeWithText("Results").performScrollTo().performClick()
         compose.onNodeWithText("Notices").performScrollTo().performClick()
         picture("setup-teacher-new-en")
         compose.onNodeWithText("Add teacher").performClick()
         assertEquals(listOf<Any?>(listOf("Bilal Khan", "bilal@alnoor.example", "too-short-no-more", MaySend(results = true, notices = true))), log)
+    }
+
+    /** Until WhatsApp is connected, what sends to parents is there but grey, and a tap does nothing. */
+    @Test fun homeSendingOff() {
+        val opened = mutableListOf<String>()
+        show("en") { Home(me(Role.ADMIN, sendingOn = false), day(14, 3), opened::add, work = HomeSummary("2026-12-21", emptyList(), emptyList(), school)) }
+        compose.onNodeWithText("Send result cards").performScrollTo().performClick()
+        compose.onNodeWithText("Send a notice").performScrollTo().performClick()
+        assertEquals(emptyList<String>(), opened)
+        compose.onAllNodesWithText("Coming soon").assertCountEquals(2)
+        compose.onNodeWithText("Written by Sara Ahmed").assertDoesNotExist() // a notice that cannot go out yet does not wait for the admin
+        picture("sending-off-home-en")
+    }
+
+    @Test fun homeSendingOffUrdu() {
+        show("ur") { Home(me(Role.ADMIN, sendingOn = false), day(14, 3), work = HomeSummary("2026-12-21", emptyList(), emptyList(), school)) }
+        compose.onNodeWithText("نوٹس بھیجیں").performScrollTo()
+        picture("sending-off-home-ur")
+    }
+
+    @Test fun teacherHomeSendingOff() {
+        val opened = mutableListOf<String>()
+        show("en") { Home(me(Role.TEACHER, listOf("results.send_scoped", "diary.send_scoped"), sendingOn = false), day(2), opened::add) }
+        for (what in listOf("Send result cards", "Send today’s homework", "Write a notice")) compose.onNodeWithText(what).performScrollTo().performClick()
+        assertEquals(emptyList<String>(), opened)
+        picture("sending-off-home-teacher-en")
+    }
+
+    @Test fun newTeacherSendingOff() {
+        show("en") { TeacherScreen(PageState(TeacherData(null)), teacherActions(mutableListOf()), {}, {}, sendingOn = false) }
+        compose.onNodeWithText("Notices").performScrollTo()
+        for (what in listOf("Results", "Daily diary", "Notices")) compose.onNodeWithText(what).assertIsNotEnabled()
+        picture("sending-off-teacher-en")
+    }
+
+    @Test fun newTeacherSendingOffUrdu() {
+        show("ur") { TeacherScreen(PageState(TeacherData(null)), teacherActions(mutableListOf()), {}, {}, sendingOn = false) }
+        compose.onNodeWithText("نوٹس").performScrollTo()
+        picture("sending-off-teacher-ur")
+    }
+
+    @Test fun newTeacherWrongUrdu() {
+        show("ur") { TeacherScreen(PageState(TeacherData(null)), teacherActions(mutableListOf()), {}, {}) }
+        compose.onNode(hasText("پاس ورڈ") and hasSetTextAction()).performTextInput("Sample12")
+        tap("استاد شامل کریں")
+        picture("setup-teacher-new-wrong-ur")
+    }
+
+    @Test fun newPasswordForATeacher() {
+        val log = tapped { log -> TeacherScreen(PageState(teacher), teacherActions(log), {}, {}) }
+        compose.onNodeWithText("Set a new password").performScrollTo().performClick()
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("Sample12")
+        tap("Save")
+        compose.onNodeWithText("Too short. Use at least 10 characters. This has 8.").assertExists()
+        screen("setup-teacher-password-short-en")
+        assertEquals(emptyList<Any?>(), log)
+        compose.onNode(hasText("Password") and hasSetTextAction()).performTextInput("56")
+        tap("Save")
+        assertEquals(listOf<Any?>("Sample1256"), log)
     }
 
     @Test fun attendanceTimes() {
@@ -1286,8 +1392,8 @@ class ScreensTest {
     private fun results(term: Int = 1, locked: Boolean = false) = PageState(SectionResult("5A", term, open(locked), locked, listOf(
         result(1, listOf("42.00", "40.50", "45.00", "41.00"), term), result(2, listOf("30.00", "15.00", "33.00", "28.00"), term), result(3, listOf("35.00", "0", "31.00", "38.00"), term),
     ) + if (locked) emptyList() else listOf(result(4, listOf("44.00", null, null, "40.00"), term))))
-    private fun resultsActions(log: MutableList<Any?> = mutableListOf(), send: Boolean = true) =
-        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {}, { log += "send" }.takeIf { send })
+    private fun resultsActions(log: MutableList<Any?> = mutableListOf(), send: Boolean = true, sendingOn: Boolean = true) =
+        ResultsActions(log::add, { log += "pdf" }, { then -> log += "lock"; then() }, { reason, then -> log += reason; then() }, {}, {}, { log += "send" }.takeIf { send }, sendingOn)
 
     @Test fun classResults() {
         val log = tapped { log -> ResultsScreen(results(), true, resultsActions(log)) {} }
@@ -1300,6 +1406,11 @@ class ScreensTest {
         show("en") { ResultsScreen(results(), true, resultsActions(), 3) {} }
         picture("results-waiting-en")
         compose.onNodeWithText("3 marks here are only on this phone", substring = true).assertIsDisplayed()
+    }
+    @Test fun classResultsSendingOff() {
+        show("en") { ResultsScreen(results(3, true), true, resultsActions(sendingOn = false)) {} }
+        compose.onNodeWithText("Send result cards (coming soon)").assertIsNotEnabled()
+        picture("sending-off-results-en")
     }
     @Test fun classResultsUrdu() { show("ur") { ResultsScreen(results(3, true), true, resultsActions()) {} }; picture("results-term3-ur") }
     @Config(qualifiers = "w914dp-h411dp-land-xhdpi")
@@ -1357,7 +1468,10 @@ class ScreensTest {
         val log = tapped { log -> ResultsScreen(results(locked = true), true, resultsActions(log)) {} }
         compose.onNodeWithText("Send result cards on WhatsApp").performClick()
         compose.onNodeWithText("Unlock marks").performClick()
-        compose.onAllNodesWithText("Unlock marks").onLast().assertIsNotEnabled()
+        tap("Unlock marks")
+        compose.onNodeWithText("Write a reason of at least 3 letters.").assertExists()
+        screen("results-unlock-wrong-en")
+        assertEquals(listOf<Any?>("send"), log)
         compose.onNode(hasText("Reason") and hasSetTextAction()).performTextInput("Wrong mark in Urdu")
         screen("results-unlock-en")
         tap("Unlock marks")

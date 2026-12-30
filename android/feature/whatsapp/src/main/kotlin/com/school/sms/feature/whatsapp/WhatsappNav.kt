@@ -12,6 +12,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.MessageKind
 import com.school.sms.core.network.api.Role
+import com.school.sms.core.network.isSendingOn
 import com.school.sms.core.ui.nav.Route
 import kotlinx.coroutines.delay
 
@@ -33,9 +34,10 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
         Fix.SEND_ANEW -> anew()
     }
     val admin = me.role == Role.ADMIN
-    // The server refuses it too. A teacher gets here only if an admin takes the permission away while the screen is open.
+    // The server refuses it too. A person gets here only if an admin takes the permission away, or WhatsApp is disconnected, while the screen is open.
     val allowed = when (route) {
-        Route.SendReportsWizard, Route.SendReportsOf -> me.maySendResults
+        Route.SendReportsWizard, Route.SendReportsOf -> me.isSendingOn && me.maySendResults
+        Route.SendNoticeWrite, Route.SendNoticeAudience -> me.isSendingOn
         Route.SendReportsStatus -> me.maySendAnything
         else -> true
     }
@@ -75,14 +77,14 @@ fun WhatsappRoute(route: Route, me: Me, onOpen: (String) -> Unit, onHome: (Strin
                     MessageKind.RESULT, null -> onOpen(Route.SendReportsWizard.pattern)
                 }
             }
-            StatusScreen(state, admin, StatusActions({ f, m -> fix(f, m.studentId, m.id, model::retry, again) }, model::retryAll, { onOpen(Route.SendNoticeAudience.path(it)) }, { onHome(null) }, model::refresh), onBack)
+            StatusScreen(state, admin, StatusActions({ f, m -> fix(f, m.studentId, m.id, model::retry, again) }, model::retryAll, { onOpen(Route.SendNoticeAudience.path(it)) }, { onHome(null) }, model::refresh, me.isSendingOn), onBack)
         }
         Route.SendNoticeCompose -> {
             val model = hiltViewModel<NoticesViewModel>()
             val state by model.state.collectAsStateWithLifecycle()
             OnResume(model::refresh)
             val act = NoticesActions({ onOpen(Route.SendNoticeWrite.path(it ?: NEW_NOTICE)) }, { onOpen(Route.SendNoticeAudience.path(it)) }, { onOpen(Route.SendReportsStatus.path(it)) }, model::more, model::refresh)
-            if (admin) MessagesScreen(state, act, { onOpen(it.pattern) }, onBack) else NoticesScreen(state, me.maySendNotices, act, onBack)
+            if (admin) MessagesScreen(state, act, { onOpen(it.pattern) }, me.isSendingOn, onBack) else NoticesScreen(state, me.maySendNotices, act, me.isSendingOn, onBack)
         }
         Route.SendNoticeWrite -> {
             val model = hiltViewModel<WriteNoticeViewModel>()

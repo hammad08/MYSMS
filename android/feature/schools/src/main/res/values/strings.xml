@@ -1,0 +1,39 @@
+<resources>
+    <string name="schools_title">Schools</string>
+    <string name="schools_sign_out">Sign out</string>
+    <string name="schools_add">Add a school</string>
+    <string name="schools_none">No school yet. Add the first one below.</string>
+    <string name="schools_added">Added %1$s</string>
+    <string name="schools_stopped">Stopped: nobody of this school can sign in</string>
+    <string name="schools_name">School name</string>
+    <string name="schools_name_hint">Shown in the app, on report cards and in messages to parents.</string>
+    <string name="schools_language">Language of cards and printed lists</string>
+    <string name="schools_english">English</string>
+    <string name="schools_urdu">اردو</string>
+    <string name="schools_first_admin">The school’s admin</string>
+    <string name="schools_admin_name">Admin’s name</string>
+    <string name="schools_admin_email">Email for signing in</string>
+    <string name="schools_email_hint">One that no other login uses.</string>
+    <string name="schools_password_made">The app makes the password and shows it to you next.</string>
+    <string name="schools_create">Add school and make login</string>
+    <string name="schools_make_login">Make login</string>
+    <string name="schools_admins">Admins</string>
+    <string name="schools_add_admin">Add another admin</string>
+    <string name="schools_apart">Admins see only this school. They add its classes, teachers and students themselves.</string>
+    <string name="schools_new_password">New password</string>
+    <string name="schools_new_password_title">Make a new password for %1$s?</string>
+    <string name="schools_new_password_text">The old password will no longer work. You see the new one next.</string>
+    <string name="schools_login_for">Login for %1$s</string>
+    <string name="schools_email">Email</string>
+    <string name="schools_password">Password</string>
+    <string name="schools_login_once">Send it now or write it down. When you leave this page, the password is not shown again. You can always make a new one.</string>
+    <string name="schools_send_login">Send login</string>
+    <string name="schools_share_text">Your School Rabta login for %1$s\n\nEmail: %2$s\nPassword: %3$s\n\nOpen the School Rabta app and sign in with these. Do not share them.</string>
+    <string name="schools_name_taken">There is already a school with this name. If you have just added it, go back, open it in the list and make a new password.</string>
+    <string name="schools_email_taken">Another login already uses this email. Use a different one.</string>
+    <string name="schools_invalid">Check the names and the email.</string>
+    <plurals name="schools_count">
+        <item quantity="one">%1$d school</item>
+        <item quantity="other">%1$d schools</item>
+    </plurals>
+</resources>

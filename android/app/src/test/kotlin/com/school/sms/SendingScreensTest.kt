@@ -271,6 +271,22 @@ class SendingScreensTest {
         assertEquals(listOf(Route.SendReportsWizard, Route.DiaryPicker), opened)
         for (text in listOf("Term 1 result cards, \u2066Class 5 A\u2069", "Sent to 24 parents, 3 did not arrive", "Fix", "Sent to 281 parents", "Homework diary, \u2066Class 4 B\u2069")) compose.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
     }
+    @Test fun messagesSendingOff() {
+        val opened = mutableListOf<Any>()
+        done.clear()
+        show("en") { MessagesScreen(PageState(messages, loading = false), noticesActions, opened::add, sendingOn = false) {} }
+        for (text in listOf("Result cards", "Notice", "Homework diary")) compose.onNodeWithText(text).performClick()
+        assertEquals(emptyList<Any>(), opened + done)
+        picture("sending-off-messages-en")
+    }
+
+    @Test fun statusSendingOff() {
+        val off = StatusActions(statusActions.fix, statusActions.retryAll, statusActions.sendToOthers, statusActions.home, statusActions.refresh, sendingOn = false)
+        show("en") { StatusScreen(PageState(batch(BatchStatus.entries.first { it != BatchStatus.SENDING }, MessageKind.NOTICE), loading = false), true, off) {} }
+        for (again in listOf("Try again", "Send this notice to others")) compose.onAllNodesWithText(again).assertCountEquals(0)
+        picture("sending-off-status-en")
+    }
+
     @Test fun messagesUrdu() { show("ur") { MessagesScreen(PageState(messages, loading = false), noticesActions, {}) {} }; picture("messages-ur") }
 
     @Test fun noticesUrdu() { show("ur") { NoticesScreen(PageState(list, loading = false), true, noticesActions) {} }; picture("notices-ur") }
@@ -282,9 +298,14 @@ class SendingScreensTest {
 
     @Test fun writeNotice() {
         show("en") { WriteNoticeScreen(PageState(Draft(null), loading = false), { done += it.title }, {}, {}, {}) }
-        compose.onNodeWithText("Next: choose who gets it").assertIsNotEnabled()
+        compose.onNodeWithText("Next: choose who gets it").performClick()
+        for (needed in listOf("Enter a title.", "Write the notice in English, Urdu or both.")) compose.onNodeWithText(needed).assertExists()
+        picture("notice-write-wrong")
+        assertEquals(emptyList<Any?>(), done)
         compose.onNode(hasText("Title") and hasSetTextAction()).performTextInput("Winter holidays")
+        compose.onNodeWithText("Enter a title.").assertDoesNotExist()
         compose.onNodeWithContentDescription("Notice in English").performTextInput("The school is closed.")
+        compose.onNodeWithText("Write the notice in English, Urdu or both.").assertDoesNotExist()
         compose.onNodeWithText("Next: choose who gets it").performClick()
         assertEquals(listOf("Winter holidays"), done)
         picture("notice-write")

@@ -50,6 +50,13 @@ class SetupTest {
     private fun day(text: String) = LocalDate.parse(text)
     private fun session(id: String, start: String, end: String, current: Boolean = false) = Session(id, id, start, end, current)
 
+    @Test fun `a new teacher needs a name, a whole email and ten characters`() {
+        assertEquals(TeacherField.entries, teacherProblems(" ", "", ""))
+        assertEquals(listOf(TeacherField.PASSWORD), teacherProblems("Sana", "sana@green.example", "Sample12"))
+        assertEquals(emptyList<TeacherField>(), teacherProblems("Sana", "sana.k@mail.green.example", "Sample1256"))
+        for (email in listOf("sana", "sana@", "@school.com", "sana@school", "sana@school.", "sana@@school.com")) assertEquals(email, listOf(TeacherField.EMAIL), teacherProblems("Sana", email, "Sample1256"))
+    }
+
     @Test fun `a school year is named after its dates`() {
         assertEquals("2026-27", sessionName(day("2026-04-01"), day("2027-03-31")))
         assertEquals("2099-00", sessionName(day("2099-04-01"), day("2100-03-31")))

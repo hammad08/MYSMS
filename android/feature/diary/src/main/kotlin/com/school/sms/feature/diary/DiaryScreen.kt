@@ -214,6 +214,7 @@ private fun Editor(state: DiaryState, d: Draft, act: DiaryActions, leave: (() ->
     val locale = LocalConfiguration.current.locales[0]
     var picking by remember(d.subjectId) { mutableStateOf(false) }
     var removing by remember(d.subjectId) { mutableStateOf(false) }
+    var checked by remember(d.subjectId) { mutableStateOf(false) }
     val focus = remember(d.subjectId) { FocusRequester() }
     // Homework that exists already is tapped where it needs a change.
     LaunchedEffect(d.subjectId) { if (d.from == null) focus.requestFocus() }
@@ -233,12 +234,12 @@ private fun Editor(state: DiaryState, d: Draft, act: DiaryActions, leave: (() ->
         }
         ProvideTextStyle(LocalTextStyle.current.ownDirection()) {
             val words = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-            SchoolTextField(d.homework, { act.write(d.copy(homework = it.take(HOMEWORK))) }, stringResource(R.string.diary_homework), Modifier.focusRequester(focus), enabled = !state.busy, singleLine = false, keyboardOptions = words)
+            SchoolTextField(d.homework, { act.write(d.copy(homework = it.take(HOMEWORK))) }, stringResource(R.string.diary_homework), Modifier.focusRequester(focus), error = if (checked && d.homework.isBlank()) stringResource(R.string.diary_homework_needed) else null, enabled = !state.busy, singleLine = false, keyboardOptions = words)
             SchoolTextField(d.note, { act.write(d.copy(note = it.take(NOTE))) }, stringResource(R.string.diary_note), enabled = !state.busy, singleLine = false, keyboardOptions = words)
         }
         SecondaryButton(d.deadline?.let { stringResource(R.string.diary_hand_in, SchoolTime.shortDate(it, locale)) } ?: stringResource(R.string.diary_hand_in_none), { picking = true }, Modifier.fillMaxWidth(), !state.busy)
         Problem(state.message)
-        PrimaryButton(stringResource(R.string.diary_save, d.subject), act.save, Modifier.fillMaxWidth(), enabled = d.homework.isNotBlank() && d.changed, loading = state.busy)
+        PrimaryButton(stringResource(R.string.diary_save, d.subject), { checked = true; if (d.homework.isBlank()) focus.requestFocus() else act.save() }, Modifier.fillMaxWidth(), enabled = d.homework.isBlank() || d.changed, loading = state.busy)
         if (d.from != null && !state.gone) DangerButton(stringResource(R.string.diary_remove), { removing = true }, Modifier.fillMaxWidth(), !state.busy)
         CancelButton { leave { act.write(null) } }
     }
@@ -284,6 +285,10 @@ private fun Send(state: DiaryState, act: DiaryActions) {
         }
         if (!state.maySend || current && state.sent != null) return@Column
         val count = pluralStringResource(R.plurals.diary_parents, state.parents, state.parents)
+        if (!state.sendingOn) {
+            PrimaryButton(stringResource(UiR.string.ui_soon_button, stringResource(R.string.diary_send, count)), {}, Modifier.fillMaxWidth(), enabled = false)
+            return@Column Note(stringResource(UiR.string.ui_soon_why))
+        }
         val yes = asked != null
         val text = when {
             current -> stringResource(if (yes) R.string.diary_send_missed_yes else R.string.diary_send_missed)

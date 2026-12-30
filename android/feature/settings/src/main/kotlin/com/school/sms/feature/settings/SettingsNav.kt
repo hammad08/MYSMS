@@ -6,6 +6,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.school.sms.core.network.api.Me
+import com.school.sms.core.network.isSendingOn
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.page.PageState
 import com.school.sms.core.ui.page.PageViewModel
@@ -23,7 +24,7 @@ fun SettingsRoute(route: Route, me: Me, onOpen: (String) -> Unit, onBack: () -> 
         Route.SettingsSubjects -> Loaded(hiltViewModel<SubjectsViewModel>()) { m, s -> SubjectsScreen(s, m::add, m::save, m::clearMessage, { onOpen(Route.SettingsStructure.pattern) }, onBack, m::refresh) }
         Route.SettingsTeachers -> Loaded(hiltViewModel<TeachersViewModel>()) { m, s -> TeachersScreen(s, { onOpen(Route.SettingsTeacher.path(it)) }, onBack, m::refresh) }
         Route.SettingsTeacher -> Loaded(hiltViewModel<TeacherViewModel>()) { m, s ->
-            TeacherScreen(s, TeacherActions(m::create, m::rename, m::allowSending, m::allowSignIn, m::setPassword, m::give, m::take, m::clearMessage), onBack, m::refresh)
+            TeacherScreen(s, TeacherActions(m::create, m::rename, m::allowSending, m::allowSignIn, m::setPassword, m::give, m::take, m::clearMessage), onBack, m::refresh, me.isSendingOn)
         }
         Route.SettingsLateCutoff -> Loaded(hiltViewModel<AttendanceTimesViewModel>()) { m, s -> AttendanceTimesScreen(s, m::save, onBack, m::refresh) }
         Route.SettingsAdmission -> Loaded(hiltViewModel<NumberingViewModel>()) { m, s -> NumberingScreen(s, m::save, onBack, m::refresh) }

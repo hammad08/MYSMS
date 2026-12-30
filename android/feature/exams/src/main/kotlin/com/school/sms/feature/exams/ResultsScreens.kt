@@ -79,6 +79,8 @@ class ResultsActions(
     val student: (String) -> Unit, val pdf: () -> Unit, val lock: (then: () -> Unit) -> Unit, val unlock: (reason: String, then: () -> Unit) -> Unit, val clear: () -> Unit, val retry: () -> Unit,
     /** Null for a teacher whom no admin allowed to send results. */
     val send: (() -> Unit)?,
+    /** False until WhatsApp is connected: the button is there, but grey. */
+    val sendingOn: Boolean = true,
 )
 
 internal val StudentResult.label get() = sectionLabel(student.className, student.sectionName)
@@ -116,7 +118,7 @@ fun ResultsScreen(state: PageState<SectionResult>, admin: Boolean, act: ResultsA
                             HorizontalDivider(color = RegisterColors.Rule)
                             Column(Modifier.navigationBarsPadding().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp), Arrangement.spacedBy(8.dp)) {
                                 if (!asking) Problem(state.message)
-                                act.send?.let { send -> PrimaryButton(stringResource(R.string.results_send), send, Modifier.fillMaxWidth(), enabled = data.complete && !state.busy) }
+                                act.send?.let { send -> PrimaryButton(stringResource(if (act.sendingOn) R.string.results_send else R.string.results_send_soon), send, Modifier.fillMaxWidth(), enabled = act.sendingOn && data.complete && !state.busy) }
                                 if (admin) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     SecondaryButton(stringResource(R.string.results_pdf), act.pdf, Modifier.weight(1f), enabled = data.complete && !state.busy)
                                     val locked = data.publication.status == PublicationStatusStatus.PUBLISHED
@@ -148,18 +150,23 @@ private fun lockText(p: PublicationStatus): String {
     }
 }
 
+/** The server takes no shorter reason. */
+private const val REASON_LENGTH = 3
+
 @Composable
 private fun LockPanel(state: PageState<SectionResult>, data: SectionResult, room: String, act: ResultsActions, onClose: () -> Unit) = BottomPanel(onClose) {
     val locked = remember { data.publication.status == PublicationStatusStatus.PUBLISHED }
     var reason by remember { mutableStateOf("") }
+    var checked by remember { mutableStateOf(false) }
+    val short = reason.trim().length < REASON_LENGTH
     PanelTitle(stringResource(if (locked) R.string.results_unlock_title else R.string.results_lock_title, termName(data.termNo), room))
     Text(stringResource(if (locked && data.termNo == 3) R.string.results_unlock_text_3 else if (locked) R.string.results_unlock_text else if (data.termNo == 3) R.string.results_lock_text_3 else R.string.results_lock_text), style = MaterialTheme.typography.bodyLarge)
     if (locked) {
-        SchoolTextField(reason, { reason = it.take(200) }, stringResource(R.string.results_reason))
+        SchoolTextField(reason, { reason = it.take(200) }, stringResource(R.string.results_reason), error = if (checked && short) stringResource(R.string.results_reason_short, REASON_LENGTH) else null)
         Hint(stringResource(R.string.results_unlock_log))
     }
     Problem(state.message)
-    if (locked) PrimaryButton(stringResource(R.string.results_unlock), { act.unlock(reason, onClose) }, Modifier.fillMaxWidth(), enabled = reason.trim().length >= 3, loading = state.busy)
+    if (locked) PrimaryButton(stringResource(R.string.results_unlock), { checked = true; if (!short) act.unlock(reason, onClose) }, Modifier.fillMaxWidth(), loading = state.busy)
     else PrimaryButton(stringResource(R.string.results_lock), { act.lock(onClose) }, Modifier.fillMaxWidth(), loading = state.busy)
     SecondaryButton(stringResource(if (locked) R.string.results_keep else com.school.sms.core.ui.R.string.ui_cancel), onClose, Modifier.fillMaxWidth())
 }

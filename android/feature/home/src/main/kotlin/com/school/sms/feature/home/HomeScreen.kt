@@ -46,7 +46,9 @@ import com.school.sms.core.network.api.HomeSummary
 import com.school.sms.core.network.api.Me
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.network.api.SectionDayStatus
+import com.school.sms.core.network.isSendingOn
 import com.school.sms.core.ui.SchoolTime
+import com.school.sms.core.ui.components.ComingSoon
 import com.school.sms.core.ui.components.HeaderButton
 import com.school.sms.core.ui.components.LanguageSwitch
 import com.school.sms.core.ui.components.SecondaryButton
@@ -56,6 +58,7 @@ import com.school.sms.core.ui.components.sectionLabel
 import com.school.sms.core.ui.messageText
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.page.Heading
+import com.school.sms.core.ui.page.Hint
 import com.school.sms.core.ui.theme.RegisterColors
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -97,7 +100,7 @@ fun HomeScreen(
     }
     val second: @Composable () -> Unit = {
         if (setup != null) ManageSchool(open) else {
-            if (admin) Attention(today, phone, work?.school, open)
+            if (admin) Attention(today, phone, work?.school, me.isSendingOn, open)
             else {
                 OnPhone(phone, open)
                 TeacherWork(work, onOpen)
@@ -223,7 +226,7 @@ private fun OnPhone(phone: PhoneState, open: (Route) -> Unit) {
 }
 
 @Composable
-private fun Attention(today: TodayState, phone: PhoneState, school: HomeSchool?, open: (Route) -> Unit) {
+private fun Attention(today: TodayState, phone: PhoneState, school: HomeSchool?, sendingOn: Boolean, open: (Route) -> Unit) {
     val left = (today as? TodayState.Loaded)?.status?.takeUnless { it.dayOff }?.sections.orEmpty().filterNot { it.saved }
     Heading(stringResource(R.string.home_attention))
     OnPhone(phone, open)
@@ -235,7 +238,8 @@ private fun Attention(today: TodayState, phone: PhoneState, school: HomeSchool?,
             if (more > 0) stringResource(R.string.home_and_more, names, more) else names, RegisterColors.Amber,
         ) { open(Route.AttendanceHome) }
     }
-    val notices = school?.noticesToCheck ?: 0
+    // A notice that nobody can send yet does not wait for the admin.
+    val notices = school?.noticesToCheck?.takeIf { sendingOn } ?: 0
     if (notices > 0) WorkRow(
         painterResource(UiR.drawable.ic_notice), pluralStringResource(R.plurals.home_notices, notices, notices), school?.noticeFrom?.let { stringResource(R.string.home_written_by, it) }, RegisterColors.Amber,
     ) { open(Route.SendNoticeCompose) }
@@ -321,27 +325,33 @@ private fun SetupGuide(school: HomeSchool, open: (Route) -> Unit) {
     }
 }
 
-/** What this person may send. A teacher who may not send notices writes them for the admin. */
+/** What this person may send. A teacher who may not send notices writes them for the admin. All of it is grey until WhatsApp is connected. */
 @Composable
 private fun Sending(me: Me, onOpen: (String) -> Unit) {
     val admin = me.role == Role.ADMIN
+    val soon = !me.isSendingOn
     fun may(what: String) = admin || "$what.send_scoped" in me.permissions
     val cards = listOfNotNull(
         Triple(R.string.home_send_reports, R.string.home_send_reports_detail, Route.SendReportsWizard.pattern).takeIf { may("results") },
         Triple(R.string.home_send_notice, R.string.home_send_notice_detail, if (admin) Route.SendNoticeWrite.path(NEW) else Route.SendNoticeCompose.pattern).takeIf { may("notices") },
     )
     Heading(stringResource(R.string.home_send))
+    if (soon) Hint(stringResource(UiR.string.ui_soon_why), Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp))
     if (cards.isNotEmpty()) Row(Modifier.height(IntrinsicSize.Min).padding(16.dp), Arrangement.spacedBy(10.dp)) {
         cards.forEach { (title, detail, path) ->
-            Surface({ onOpen(path) }, Modifier.weight(1f).fillMaxHeight(), shape = MaterialTheme.shapes.small, color = Color.White, contentColor = RegisterColors.Ink, border = BorderStroke(1.5.dp, RegisterColors.Blue)) {
+            Surface(
+                { onOpen(path) }, Modifier.weight(1f).fillMaxHeight(), enabled = !soon, shape = MaterialTheme.shapes.small, color = if (soon) RegisterColors.Ground else Color.White,
+                contentColor = if (soon) RegisterColors.Quiet else RegisterColors.Ink, border = BorderStroke(1.5.dp, if (soon) RegisterColors.Rule else RegisterColors.Blue),
+            ) {
                 Column(Modifier.padding(12.dp)) {
                     Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
                     Text(stringResource(detail), color = RegisterColors.Quiet, style = MaterialTheme.typography.bodyMedium)
+                    if (soon) ComingSoon(Modifier.padding(top = 8.dp))
                 }
             }
         }
     }
     if (!admin && cards.isNotEmpty()) HorizontalDivider(color = RegisterColors.Rule)
-    if (!admin && may("diary")) WorkRow(painterResource(UiR.drawable.ic_diary), stringResource(R.string.home_send_diary), stringResource(R.string.home_send_diary_detail)) { onOpen(Route.DiaryPicker.pattern) }
-    if (!may("notices")) WorkRow(painterResource(UiR.drawable.ic_notice), stringResource(R.string.home_write_notice), stringResource(R.string.home_write_notice_detail)) { onOpen(Route.SendNoticeCompose.pattern) }
+    if (!admin && may("diary")) WorkRow(painterResource(UiR.drawable.ic_diary), stringResource(R.string.home_send_diary), stringResource(R.string.home_send_diary_detail), soon = soon) { onOpen(Route.DiaryPicker.pattern) }
+    if (!may("notices")) WorkRow(painterResource(UiR.drawable.ic_notice), stringResource(R.string.home_write_notice), stringResource(R.string.home_write_notice_detail), soon = soon) { onOpen(Route.SendNoticeCompose.pattern) }
 }

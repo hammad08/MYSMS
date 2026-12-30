@@ -3,6 +3,7 @@ import { ApiError } from '../common/errors/api-error';
 import { AuthContext } from '../tenancy/auth-context';
 import { RequestContext } from '../tenancy/request-context';
 import { TenantTx } from '../tenancy/tenant-tx';
+import { SendingReadyService } from '../staff/sending-ready.service';
 import { JwtVerifier, TokenRejected } from './jwt-verifier.service';
 import { sendPermissions, PERMISSIONS } from './permissions';
 import { timeToHHMM } from '../schools/school.mapper';
@@ -14,6 +15,8 @@ export interface MeResponse {
   assignments: { id: string; user_id: string; teacher_name: string | null; section_id: string; section_label: string | null; subject_id: string | null; subject_name: string | null }[];
   /** After this time a scanned card means late. Absent for super_admin. */
   late_cutoff?: string;
+  /** False until WhatsApp is connected: the app then shows everything that sends to parents as coming soon. Absent for super_admin. */
+  sending_on?: boolean;
 }
 export interface TokenPairResponse { access_token: string; refresh_token: string; token_type: 'Bearer'; expires_in: number; user: MeResponse }
 
@@ -25,6 +28,7 @@ export class AuthService {
     private readonly verifier: JwtVerifier,
     private readonly ctx: RequestContext,
     private readonly tx: TenantTx,
+    private readonly ready: SendingReadyService,
   ) {}
 
   async login(email: string, password: string): Promise<TokenPairResponse> {
@@ -47,6 +51,7 @@ export class AuthService {
     if (auth.role === 'super_admin') {
       return { id: auth.userId, name: auth.displayName ?? auth.email ?? 'Super admin', email: auth.email, role: auth.role, school_id: null, school_name: null, preferred_language: 'en', assignments: [], ...base };
     }
+    const sendingOn = await this.ready.isOn();
     return this.tx.run(async (db) => {
       const staff = await db.staffProfile.findFirst({ where: { authUserId: auth.userId, isActive: true, deletedAt: null } });
       const school = await db.school.findFirst({ where: { id: auth.schoolId!, deletedAt: null } });
@@ -65,6 +70,7 @@ export class AuthService {
         preferred_language: staff.preferredLanguage === 'ur' ? 'ur' : 'en',
         permissions: auth.role === 'teacher' ? [...base.permissions, ...sendPermissions(staff)] : base.permissions,
         late_cutoff: settings ? timeToHHMM(settings.lateCutoff) : '08:30',
+        sending_on: sendingOn,
         assignments: rows.map((a) => ({
           id: a.id, user_id: auth.userId, teacher_name: staff.name, section_id: a.sectionId,
           section_label: `${a.section.class.name} ${a.section.name}`, subject_id: a.subjectId, subject_name: a.subject?.name ?? null,

@@ -88,7 +88,9 @@
     <string name="results_open">نمبر کھلے ہیں۔ رزلٹ کارڈ بھیجنے پر بند ہو جاتے ہیں۔</string>
     <string name="results_pdf">PDF لیں</string>
     <string name="results_send">رزلٹ کارڈ واٹس ایپ پر بھیجیں</string>
+    <string name="results_send_soon">رزلٹ کارڈ بھیجیں (جلد آ رہا ہے)</string>
     <string name="results_reason">وجہ</string>
+    <string name="results_reason_short">وجہ لکھیں، کم از کم %1$d حروف۔</string>
     <string name="results_result">نتیجہ</string>
     <string name="results_term3">ٹرم 3</string>
     <string name="results_title">کلاس کے نتائج</string>

@@ -8,6 +8,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.school.sms.core.network.api.Me
+import com.school.sms.core.network.isSendingOn
 import com.school.sms.core.network.api.Role
 import com.school.sms.core.ui.nav.Route
 import com.school.sms.core.ui.printPdf
@@ -70,7 +71,7 @@ fun ExamsRoute(route: Route, me: Me, onOpen: (String) -> Unit, onBack: () -> Uni
                 state, admin,
                 ResultsActions(
                     { onOpen(Route.ExamsStudentReport.path("${state.data!!.termNo}", it)) }, { model.pdf({ it.pdf(context) }) { context.printPdf(name, it) } }, model::lock, model::unlock, model::clearMessage, model::refresh,
-                    { onOpen(Route.SendReportsOf.path("${state.data!!.termNo}", state.data!!.sectionId)) }.takeIf { admin || "results.send_scoped" in me.permissions },
+                    { onOpen(Route.SendReportsOf.path("${state.data!!.termNo}", state.data!!.sectionId)) }.takeIf { admin || "results.send_scoped" in me.permissions }, me.isSendingOn,
                 ),
                 waiting, locking, onBack,
             )

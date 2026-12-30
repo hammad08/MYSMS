@@ -10,6 +10,8 @@ import { Client } from 'pg';
 import { AppConfig, loadConfig } from './common/config/config';
 import { HostedEnvError, HostedPlan, planHosted } from './hosting/hosted-env';
 import { alone, migrate, MigrationFile, pendingMigrations, readMigrations, setAppPassword } from './hosting/migrate';
+import { HttpSupabaseAdminClient } from './auth/supabase/http-clients';
+import { makePlatformOwner } from './hosting/platform-owner';
 import { checkSigningKeys, ensurePrivateBucket } from './hosting/supabase-check';
 
 const ROOT = join(__dirname, '..');
@@ -99,6 +101,7 @@ async function start() {
       .catch((e: Error) => { say(`The database could not be asked for its version: ${e.message}. If this is the first start, SETUP_DB_PASSWORD is missing`); return [] as string[]; }); // e.g. paused: start anyway, /health tells
     if (pending.length) throw new Error(`The database is older than this version (${pending.join(', ')}). Set SETUP_DB_PASSWORD once more, so that it is brought up to date`);
   }
+  if (plan.platformOwner) await makePlatformOwner(plan.platformOwner, new HttpSupabaseAdminClient(loadConfig(process.env)), say);
   await import('./main');
 }
 
